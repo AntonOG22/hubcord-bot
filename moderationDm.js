@@ -12,7 +12,7 @@
 // the notice silently doesn't arrive — that must never block the real
 // moderation action itself, so every call site awaits this AFTER deciding
 // to act, and ignores failure.
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { brandFooter } = require('./brand');
 const { getEmoji } = require('./emoji');
 
@@ -25,7 +25,7 @@ const ACTION_INFO = {
   ban: { verb: 'banned', emoji: '🔨', emojiKey: 'mod_ban', color: 0xed4245 },
 };
 
-async function sendModerationDm(client, target, guild, { action, reason, moderatorTag, durationText }) {
+async function sendModerationDm(client, target, guild, { action, reason, moderatorTag, durationText, appealButton }) {
   const info = ACTION_INFO[action];
   if (!info || !target) return;
 
@@ -40,7 +40,16 @@ async function sendModerationDm(client, target, guild, { action, reason, moderat
     if (moderatorTag) embed.addFields({ name: 'Moderator', value: moderatorTag, inline: true });
     if (durationText) embed.addFields({ name: 'Duration', value: durationText, inline: true });
 
-    await target.send({ embeds: [embed] });
+    // Only ever set for a ban, and only when the server turned appeals on
+    // (see appeals.js) — a Link button works fine in a DM without needing
+    // any interaction handling, since it just opens a URL.
+    const components = appealButton
+      ? [new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(appealButton.url).setLabel(appealButton.label).setEmoji('📝')
+        )]
+      : [];
+
+    await target.send({ embeds: [embed], components });
   } catch (err) {
     console.error(`Could not DM ${action} notice to ${target.tag || target.user?.tag || target.id}:`, err.message);
   }

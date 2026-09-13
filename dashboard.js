@@ -47,6 +47,8 @@ const music = require('./music');
 const chatBridge = require('./bridge');
 const aiAutomod = require('./aiAutomod');
 const { sendModerationDm } = require('./moderationDm');
+const appeals = require('./appeals');
+const translate = require('./translate');
 const { fillPlaceholders } = require('./placeholders');
 const { applyColorCodes, stripColorCodes, applyLinkMasking } = require('./textFormatting');
 const { getEmoji } = require('./emoji');
@@ -329,6 +331,14 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       return res.redirect(`/?auth_error=cooldown&retry=${retrySeconds}`);
     }
 
+    // Only ever used to send someone back to the ban-appeal page they came
+    // from — a fixed, narrow prefix check, not an open redirect to whatever
+    // the query string says.
+    const { returnTo } = req.query;
+    if (typeof returnTo === 'string' && /^\/appeal\/[a-f0-9]{40}$/.test(returnTo)) {
+      req.session.returnTo = returnTo;
+    }
+
     const oauthState = crypto.randomBytes(16).toString('hex');
     req.session.oauthState = oauthState;
     res.redirect(getAuthorizeUrl({ clientId, redirectUri: getRedirectUri(req), state: oauthState }));
@@ -359,7 +369,9 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       req.session.accessToken = token.access_token;
 
       clearLoginFailures(req.ip);
-      res.redirect('/dashboard');
+      const dest = req.session.returnTo || '/dashboard';
+      req.session.returnTo = null;
+      res.redirect(dest);
     } catch (err) {
       console.error('OAuth callback failed:', err.message);
       recordLoginFailure(req.ip);
@@ -370,6 +382,126 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
   app.get('/auth/logout', (req, res) => {
     req.session = null;
     res.redirect('/');
+  });
+
+  // ---------- Ban appeals (public page + API) ----------
+  // This page is deliberately its own tiny standalone frontend (not part of
+  // the main dashboard SPA) — the person visiting it was just banned, they
+  // are not a server manager, and the only thing they need is: log in as
+  // themselves, see why they were banned, write their case. See appeals.js
+  // for how the token is created and validated.
+
+  app.get('/appeal/:token', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'appeal.html'));
+  });
+
+  app.get('/api/appeal/:token', (req, res) => {
+    const record = appeals.getAppealByToken(req.params.token);
+    if (!record) return res.status(404).json({ error: 'This appeal link is invalid or has expired.' });
+    if (!req.session?.userId) return res.status(401).json({ error: 'login_required' });
+    if (req.session.userId !== record.userId) {
+      return res.status(403).json({ error: "This appeal link isn't for your account — please log in as the account that was banned." });
+    }
+    const guild = client.guilds.cache.get(record.guildId);
+    const config = appeals.getConfig(record.guildId);
+    res.json({
+      status: record.status,
+      reason: record.reason,
+      guildName: guild?.name || 'the server',
+      customMessage: config.customMessage,
+      message: record.message,
+      createdAt: record.createdAt,
+    });
+  });
+
+  app.post('/api/appeal/:token', async (req, res) => {
+    if (!req.session?.userId) return res.status(401).json({ error: 'login_required' });
+    const { message } = req.body || {};
+    if (!message || typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ error: 'Please write a message explaining your appeal.' });
+    }
+    try {
+      const record = appeals.submitAppeal(req.params.token, req.session.userId, message.trim().slice(0, 2000));
+      const config = appeals.getConfig(record.guildId);
+      if (config.notifyChannelId) {
+        const channel = await client.channels.fetch(config.notifyChannelId).catch(() => null);
+        if (channel) {
+          const embed = new EmbedBuilder()
+            .setColor(0xf0b132)
+            .setTitle('📝 New Ban Appeal')
+            .setDescription(
+              `**User:** ${record.userTag} (${record.userId})\n**Original reason:** ${record.reason || 'No reason given'}\n\n**Their appeal:**\n${record.message.slice(0, 1000)}`
+            )
+            .setFooter(brandFooter(client, record.guildId, 'Review and decide from the dashboard'))
+            .setTimestamp();
+          await channel.send({ embeds: [embed] }).catch(() => {});
+        }
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/appeals/config', requireGuildAccess, (req, res) => {
+    res.json(appeals.getConfig(req.guildId));
+  });
+
+  app.post('/api/appeals/config', requireGuildAccess, (req, res) => {
+    const patch = req.body || {};
+    if (patch.notifyChannelId && !req.guild.channels.cache.has(patch.notifyChannelId)) {
+      return res.status(400).json({ error: 'That channel is not in this server.' });
+    }
+    const config = appeals.updateConfig(req.guildId, patch);
+    audit(req.guildId, 'Updated ban appeal settings', Object.keys(patch).join(', '));
+    res.json(config);
+  });
+
+  app.get('/api/appeals', requireGuildAccess, (req, res) => {
+    res.json(appeals.listAppeals(req.guildId));
+  });
+
+  app.post('/api/appeals/:token/decide', requireGuildAccess, async (req, res) => {
+    const { decision } = req.body || {};
+    if (decision !== 'accept' && decision !== 'deny') return res.status(400).json({ error: 'decision must be accept or deny' });
+    try {
+      const record = appeals.decideAppeal(req.guildId, req.params.token, decision, req.session.username);
+      if (decision === 'accept') {
+        await req.guild.bans.remove(record.userId, 'Ban appeal accepted').catch(() => {});
+      }
+      try {
+        const user = await client.users.fetch(record.userId);
+        const embed = new EmbedBuilder()
+          .setColor(decision === 'accept' ? 0x57f287 : 0xed4245)
+          .setTitle(decision === 'accept' ? '✅ Your ban appeal was accepted' : '❌ Your ban appeal was denied')
+          .setDescription(
+            decision === 'accept'
+              ? `You've been unbanned from **${req.guild.name}**.`
+              : `Your appeal for **${req.guild.name}** was reviewed and denied.`
+          )
+          .setFooter(brandFooter(client, req.guildId))
+          .setTimestamp();
+        await user.send({ embeds: [embed] }).catch(() => {});
+      } catch {
+        // best-effort — a closed DM or no shared server must never fail the decision itself
+      }
+      audit(req.guildId, 'Ban appeal decided', `${record.userTag} — ${decision}`);
+      res.json({ ok: true, status: record.status });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // ---------- Auto-translate ----------
+
+  app.get('/api/translate/config', requireGuildAccess, (req, res) => {
+    res.json(translate.getConfig(req.guildId));
+  });
+
+  app.post('/api/translate/config', requireGuildAccess, (req, res) => {
+    const config = translate.updateConfig(req.guildId, req.body || {});
+    audit(req.guildId, 'Updated auto-translate settings', config.enabled ? 'enabled' : 'disabled');
+    res.json(config);
   });
 
   app.get('/api/me', requireAuth, (req, res) => {
@@ -1185,10 +1317,11 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     if (!userId) return res.status(400).json({ error: 'userId is required' });
     try {
       const user = await client.users.fetch(userId);
+      const appealButton = appeals.maybeCreateAppealInvite(req.guild, user, reason);
       // Sent before the ban, not after — once banned, the bot and this user
       // very likely no longer share a server, and Discord won't reliably
       // deliver a DM at that point.
-      await sendModerationDm(client, user, req.guild, { action: 'ban', reason, moderatorTag: req.session.username });
+      await sendModerationDm(client, user, req.guild, { action: 'ban', reason, moderatorTag: req.session.username, appealButton });
       await req.guild.members.ban(userId, {
         reason: reason || 'No reason given',
         deleteMessageSeconds: (parseInt(deleteMessageDays, 10) || 0) * 86400,

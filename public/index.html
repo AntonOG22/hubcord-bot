@@ -306,6 +306,33 @@
             <div id="role-list" class="scroll-list"></div>
           </section>
 
+          <section class="card wide">
+            <h2>Ban Appeals</h2>
+            <p class="muted small">When on, anyone banned gets a DM with a link to appeal — they log in with Discord first (proving it's really their account), then write their case. Decide each one below; accepting auto-unbans and DMs them.</p>
+
+            <div class="toggle-row">
+              <span class="toggle-label">Enabled</span>
+              <label class="toggle-switch">
+                <input id="appeals-toggle" type="checkbox" />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <label class="field-label" for="appeals-notify-channel">Post new appeals in</label>
+            <select id="appeals-notify-channel"><option value="">— none —</option></select>
+
+            <label class="field-label" for="appeals-custom-message">Message shown on the appeal page</label>
+            <textarea id="appeals-custom-message" rows="2"></textarea>
+
+            <label class="field-label" for="appeals-cooldown">Cooldown before a re-banned user gets a fresh link (hours)</label>
+            <input id="appeals-cooldown" type="number" min="1" max="720" value="24" />
+
+            <button id="appeals-config-save-btn" class="secondary-button">Save Settings</button>
+            <p id="appeals-config-feedback" class="feedback-text"></p>
+
+            <div id="appeals-list" class="scroll-list" style="margin-top:16px"></div>
+          </section>
+
         </div>
       </section>
 
@@ -539,6 +566,20 @@
             <p id="verification-feedback" class="feedback-text"></p>
           </section>
 
+          <section class="card">
+            <h2>Auto-Translate</h2>
+            <p class="muted small">React with a country flag emoji on any message to get it translated and posted as a reply — off by default.</p>
+            <div class="toggle-row">
+              <span class="toggle-label">Enabled</span>
+              <label class="toggle-switch">
+                <input id="translate-toggle" type="checkbox" />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <button id="translate-save-btn" class="secondary-button">Save</button>
+            <p id="translate-feedback" class="feedback-text"></p>
+          </section>
+
         </div>
       </section>
 
@@ -678,6 +719,14 @@
                 <label class="field-label" for="ticket-autoclose">Auto-close after inactivity (hours, 0 = off)</label>
                 <input id="ticket-autoclose" type="number" min="0" max="720" value="0" />
               </div>
+            </div>
+
+            <div class="toggle-row">
+              <span class="toggle-label">AI summary when a ticket closes <span class="muted small">(posted as a message in the closed ticket)</span></span>
+              <label class="toggle-switch">
+                <input id="ticket-ai-summary-toggle" type="checkbox" />
+                <span class="toggle-slider"></span>
+              </label>
             </div>
 
             <button id="ticket-config-save-btn" class="primary-button">Save Global Settings</button>
@@ -1593,6 +1642,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

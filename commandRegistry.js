@@ -9,6 +9,7 @@ const { PermissionFlagsBits, EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRow
 const { brandFooter } = require('./brand');
 const { sendModerationDm } = require('./moderationDm');
 const { isProtectedTarget } = require('./ownerProtection');
+const appeals = require('./appeals');
 
 const warnings = require('./warnings');
 const modCases = require('./modCases');
@@ -106,7 +107,8 @@ cmd({
     if (!member) throw new Error('Could not find that member.');
     const reason = args.slice(1).join(' ') || 'No reason given';
     if (!isProtectedTarget(message.author.id, member.id)) {
-      await sendModerationDm(message.client, member, message.guild, { action: 'ban', reason, moderatorTag: message.author.tag });
+      const appealButton = appeals.maybeCreateAppealInvite(message.guild, member.user, reason);
+      await sendModerationDm(message.client, member, message.guild, { action: 'ban', reason, moderatorTag: message.author.tag, appealButton });
       await member.ban({ reason });
     }
     return `${getEmoji(message.guild.id, 'mod_ban', message.client)} Banned **${member.user.tag}** (${reason})`;

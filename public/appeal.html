@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ban Appeal — Emerald</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="stylesheet" href="style.css?v=4" />
+<style>
+  body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .appeal-shell { width: 100%; max-width: 520px; }
+  .appeal-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 20px; }
+  .appeal-brand img { width: 28px; height: 28px; }
+  .appeal-state { display: none; }
+  .appeal-state.active { display: block; }
+  .appeal-reason-box { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px 14px; margin: 12px 0; font-size: 14px; }
+  .appeal-status-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-bottom: 12px; }
+  .appeal-status-submitted { background: rgba(240,177,50,0.15); color: #f0b132; }
+  .appeal-status-accepted { background: rgba(87,242,135,0.15); color: #57f287; }
+  .appeal-status-denied { background: rgba(237,66,69,0.15); color: #ed4245; }
+</style>
+</head>
+<body>
+  <div class="appeal-shell">
+    <div class="appeal-brand"><img src="favicon.svg" alt="" />Emerald</div>
+
+    <section class="card wide">
+
+      <div id="appeal-loading" class="appeal-state active">
+        <p class="muted">Loading…</p>
+      </div>
+
+      <div id="appeal-login" class="appeal-state">
+        <h2>Log in to appeal this ban</h2>
+        <p class="muted small">To make sure only the banned account can submit an appeal, please log in with the Discord account that was banned.</p>
+        <a id="appeal-login-btn" href="#" class="discord-login-btn">Login with Discord</a>
+      </div>
+
+      <div id="appeal-wrong-account" class="appeal-state">
+        <h2>Wrong account</h2>
+        <p id="appeal-wrong-account-text" class="muted small"></p>
+      </div>
+
+      <div id="appeal-invalid" class="appeal-state">
+        <h2>Link invalid or expired</h2>
+        <p class="muted small">This appeal link no longer works. If you still need to appeal, ask a server staff member for a new one.</p>
+      </div>
+
+      <div id="appeal-form" class="appeal-state">
+        <h2 id="appeal-guild-name">Ban Appeal</h2>
+        <div class="appeal-reason-box">
+          <strong>Reason given for the ban:</strong>
+          <div id="appeal-reason">No reason given.</div>
+        </div>
+        <p id="appeal-custom-message" class="muted small"></p>
+        <label class="field-label" for="appeal-message">Your appeal</label>
+        <textarea id="appeal-message" rows="6" placeholder="Explain why you believe this ban should be reconsidered…"></textarea>
+        <button id="appeal-submit-btn" class="primary-button">Submit Appeal</button>
+        <p id="appeal-feedback" class="feedback-text"></p>
+      </div>
+
+      <div id="appeal-submitted" class="appeal-state">
+        <span class="appeal-status-badge appeal-status-submitted">Submitted</span>
+        <h2>Your appeal has been sent</h2>
+        <p class="muted small">Server staff will review it. You'll get a DM from the bot once a decision is made.</p>
+      </div>
+
+      <div id="appeal-decided" class="appeal-state">
+        <span id="appeal-decided-badge" class="appeal-status-badge"></span>
+        <h2 id="appeal-decided-title"></h2>
+        <p id="appeal-decided-text" class="muted small"></p>
+      </div>
+
+    </section>
+  </div>
+
+  <script src="appeal.js"></script>
+</body>
+</html>

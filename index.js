@@ -30,6 +30,7 @@ const { setupBridgeListener } = require('./bridge');
 const { setupMusic } = require('./music');
 const { setupTicTacToe } = require('./ticTacToe');
 const { setupImposter } = require('./imposter');
+const { setupTranslate } = require('./translate');
 
 patchConsole();
 
@@ -121,6 +122,7 @@ client.once('ready', async () => {
   setupMusic(client);
   setupTicTacToe(client);
   setupImposter(client);
+  setupTranslate(client);
 
   setupCommandHandler(client, { client });
   setupSlashCommands(client, { client });

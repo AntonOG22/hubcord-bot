@@ -30,8 +30,16 @@ const configStore = makeGuildStore('ticket-config.json', () => ({
   welcomeMessage: "Thanks for reaching out, {user}! Support will be with you shortly.\nDescribe your issue below and a staff member will help soon.",
   maxOpenPerUser: 1,
   autoCloseHours: 0, // 0 = disabled
+  aiSummaryEnabled: false, // opt-in: post a short AI-written summary when a ticket closes (see summarizeAndPost)
   panels: [],
 }));
+
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+// Same cheap/reliable model aiAutomod.js and aiAgent.js's default use — a
+// ticket summary is a small, non-interactive request, no reason to reach
+// for anything bigger.
+const SUMMARY_MODEL = 'openai/gpt-oss-20b';
+const SUMMARY_TIMEOUT_MS = 20_000;
 
 const stateStore = makeGuildStore('tickets-state.json', () => ({ nextNumber: 1, tickets: [] }));
 
@@ -135,6 +143,54 @@ async function generateTranscript(channel) {
   messages.reverse();
   const lines = messages.map((m) => `[${m.createdAt.toISOString()}] ${m.author.tag}: ${m.content || '(no text / embed / attachment)'}`);
   return lines.join('\n') || '(no messages)';
+}
+
+// Fire-and-forget: called after a ticket closes, never awaited by the close
+// flow itself — a slow or failed AI call must never delay or break the
+// actual close action. Reuses the same transcript generateTranscript()
+// already builds for the manual "Transcript" button.
+async function summarizeAndPost(channel, guildId) {
+  if (!process.env.GROQ_API_KEY) return;
+  const transcript = await generateTranscript(channel).catch(() => null);
+  if (!transcript || transcript === '(no messages)') return;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SUMMARY_TIMEOUT_MS);
+  try {
+    const res = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: SUMMARY_MODEL,
+        messages: [
+          {
+            role: 'system',
+            content: 'Summarize this support ticket transcript in 2-4 short sentences: what the user needed, and how it was resolved (or say it looks unresolved, if the transcript ends without one). Plain text, no markdown headers or bullet points.',
+          },
+          { role: 'user', content: transcript.slice(0, 8000) },
+        ],
+        temperature: 0.3,
+        reasoning_effort: 'low',
+        reasoning_format: 'hidden',
+      }),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const summary = data.choices?.[0]?.message?.content?.trim();
+    if (!summary) return;
+
+    const embed = new EmbedBuilder()
+      .setColor(0x8e6fff)
+      .setTitle('🧠 AI Summary')
+      .setDescription(summary.slice(0, 1500))
+      .setFooter(brandFooter(clientRef, guildId));
+    await channel.send({ embeds: [embed] }).catch(() => {});
+  } catch (err) {
+    console.error('Ticket AI summary failed:', err.message);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 // ---------- Ticket lifecycle ----------
@@ -257,6 +313,10 @@ async function performClose(guild, ticket, closedByTag) {
     .setTimestamp();
 
   await channel.send({ embeds: [embed], components: [closedControlsRow(guild.id)] }).catch(() => {});
+
+  if (config.aiSummaryEnabled) {
+    summarizeAndPost(channel, guild.id); // not awaited — see its own comment
+  }
 }
 
 async function performReopen(guild, ticket) {

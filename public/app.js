@@ -1613,6 +1613,7 @@ function init() {
     populateRoleSelect(document.getElementById('ticket-support-role-2'), { withNone: true }),
     populateRoleSelect(document.getElementById('ticket-support-role-3'), { withNone: true }),
   ]).then(refreshTicketConfig);
+  populateChannelSelect(document.getElementById('appeals-notify-channel'), { withNone: true }).then(refreshAppealsConfig);
   createMenuOptionsEditor(document.getElementById('ticket-panel-menu-options'), []).then((editor) => { newPanelMenuEditor = editor; });
 
   refreshMusicSettings();
@@ -1667,6 +1668,8 @@ function init() {
   document.getElementById('settings-save-btn').addEventListener('click', saveGuildSettings);
   document.getElementById('joinleave-save-btn').addEventListener('click', saveJoinLeaveConfig);
   document.getElementById('ticket-config-save-btn').addEventListener('click', saveTicketConfig);
+  document.getElementById('appeals-config-save-btn').addEventListener('click', saveAppealsConfig);
+  document.getElementById('translate-save-btn').addEventListener('click', saveTranslateConfig);
   document.getElementById('ticket-panel-add-btn').addEventListener('click', addTicketPanel);
   document.getElementById('ticket-panel-menu-editor-save').addEventListener('click', saveMenuOptionsEditor);
   document.getElementById('ticket-panel-menu-editor-cancel').addEventListener('click', cancelMenuOptionsEditor);
@@ -1731,6 +1734,9 @@ function refreshEverything() {
   refreshJoinLeaveConfig();
   refreshFeatureToggles();
   refreshTicketConfig();
+  refreshAppealsConfig();
+  refreshAppealsList();
+  refreshTranslateConfig();
   refreshMusicStatus();
   refreshMusicHistory();
 }
@@ -1945,6 +1951,113 @@ async function unbanUser(userId) {
   } else {
     const data = await res.json();
     alert(`Failed: ${data.error}`);
+  }
+}
+
+async function refreshAppealsConfig() {
+  const res = await api('/api/appeals/config');
+  if (!res.ok) return;
+  const config = await res.json();
+  document.getElementById('appeals-toggle').checked = !!config.enabled;
+  document.getElementById('appeals-notify-channel').value = config.notifyChannelId || '';
+  document.getElementById('appeals-custom-message').value = config.customMessage || '';
+  document.getElementById('appeals-cooldown').value = config.cooldownHours || 24;
+}
+
+async function saveAppealsConfig() {
+  const feedback = document.getElementById('appeals-config-feedback');
+  const patch = {
+    enabled: document.getElementById('appeals-toggle').checked,
+    notifyChannelId: document.getElementById('appeals-notify-channel').value || null,
+    customMessage: document.getElementById('appeals-custom-message').value,
+    cooldownHours: parseInt(document.getElementById('appeals-cooldown').value, 10) || 24,
+  };
+  const res = await api('/api/appeals/config', { method: 'POST', body: JSON.stringify(patch) });
+  if (res.ok) {
+    setFeedback(feedback, 'Saved!', true);
+    refreshAuditLog();
+  } else {
+    const data = await res.json();
+    setFeedback(feedback, `Failed: ${data.error}`, false);
+  }
+}
+
+const APPEAL_STATUS_LABELS = {
+  pending: 'Awaiting submission',
+  submitted: 'Needs a decision',
+  accepted: 'Accepted',
+  denied: 'Denied',
+};
+
+async function refreshAppealsList() {
+  const res = await api('/api/appeals');
+  const el = document.getElementById('appeals-list');
+  if (!res.ok) return;
+  const list = await res.json();
+
+  if (list.length === 0) {
+    el.innerHTML = '<span class="empty-hint">No ban appeals yet.</span>';
+    return;
+  }
+
+  el.innerHTML = list
+    .map(
+      (a) => `
+      <div class="list-row">
+        <div class="list-main">
+          <div class="list-title">${escapeHtml(a.userTag)} <span class="muted small">— ${escapeHtml(APPEAL_STATUS_LABELS[a.status] || a.status)}</span></div>
+          <div class="list-sub">Ban reason: ${a.reason ? escapeHtml(a.reason) : 'No reason given'}</div>
+          ${a.message ? `<div class="list-sub">Their appeal: ${escapeHtml(a.message)}</div>` : ''}
+        </div>
+        ${
+          a.status === 'submitted'
+            ? `<div class="list-actions">
+                <button class="secondary-button" data-appeal-decide="${escapeHtml(a.token)}" data-decision="accept">Accept</button>
+                <button class="danger-button" data-appeal-decide="${escapeHtml(a.token)}" data-decision="deny">Deny</button>
+              </div>`
+            : ''
+        }
+      </div>`
+    )
+    .join('');
+
+  el.querySelectorAll('[data-appeal-decide]').forEach((btn) => {
+    btn.addEventListener('click', () => decideAppeal(btn.dataset.appealDecide, btn.dataset.decision));
+  });
+}
+
+async function decideAppeal(token, decision) {
+  if (decision === 'accept' && !confirm('Accept this appeal? The user will be unbanned immediately.')) return;
+  if (decision === 'deny' && !confirm('Deny this appeal?')) return;
+  const res = await api(`/api/appeals/${token}/decide`, { method: 'POST', body: JSON.stringify({ decision }) });
+  if (res.ok) {
+    refreshAppealsList();
+    refreshBans();
+    refreshAuditLog();
+  } else {
+    const data = await res.json();
+    alert(`Failed: ${data.error}`);
+  }
+}
+
+async function refreshTranslateConfig() {
+  const res = await api('/api/translate/config');
+  if (!res.ok) return;
+  const config = await res.json();
+  document.getElementById('translate-toggle').checked = !!config.enabled;
+}
+
+async function saveTranslateConfig() {
+  const feedback = document.getElementById('translate-feedback');
+  const res = await api('/api/translate/config', {
+    method: 'POST',
+    body: JSON.stringify({ enabled: document.getElementById('translate-toggle').checked }),
+  });
+  if (res.ok) {
+    setFeedback(feedback, 'Saved!', true);
+    refreshAuditLog();
+  } else {
+    setFeedback(feedback, 'Failed to save.', false);
   }
 }
 
@@ -3635,6 +3748,7 @@ async function refreshTicketConfig() {
   document.getElementById('ticket-welcome-message').value = config.welcomeMessage || '';
   document.getElementById('ticket-max-open').value = config.maxOpenPerUser || 1;
   document.getElementById('ticket-autoclose').value = config.autoCloseHours || 0;
+  document.getElementById('ticket-ai-summary-toggle').checked = !!config.aiSummaryEnabled;
 
   ticketPanelsCache = config.panels || [];
   renderTicketPanels();
@@ -3764,6 +3878,7 @@ async function saveTicketConfig() {
     welcomeMessage: document.getElementById('ticket-welcome-message').value,
     maxOpenPerUser: parseInt(document.getElementById('ticket-max-open').value, 10) || 1,
     autoCloseHours: parseInt(document.getElementById('ticket-autoclose').value, 10) || 0,
+    aiSummaryEnabled: document.getElementById('ticket-ai-summary-toggle').checked,
   };
 
   const res = await api('/api/tickets/config', { method: 'POST', body: JSON.stringify(patch) });
