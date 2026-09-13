@@ -653,45 +653,62 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
   const pendingActions = [];
 
   for (let i = 0; i < MAX_TOOL_ITERATIONS; i++) {
-    const resp = await fetch(GROQ_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: MODEL,
-        messages,
-        tools: TOOLS.map(toGroqTool),
-        tool_choice: 'auto',
-        temperature: 0.3,
-        // gpt-oss is a reasoning model — 'low' effort keeps its internal
-        // "thinking" short instead of burning a large chunk of this
-        // account's tight tokens-per-minute budget on every turn, and
-        // 'hidden' keeps that reasoning out of the reply text entirely
-        // (only the final answer / tool calls end up in the response).
-        reasoning_effort: 'low',
-        reasoning_format: 'hidden',
-      }),
-    });
+    let resp;
+    try {
+      resp = await fetch(GROQ_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: MODEL,
+          messages,
+          tools: TOOLS.map(toGroqTool),
+          tool_choice: 'auto',
+          temperature: 0.3,
+          // gpt-oss is a reasoning model — 'low' effort keeps its internal
+          // "thinking" short instead of burning a large chunk of this
+          // account's tight tokens-per-minute budget on every turn, and
+          // 'hidden' keeps that reasoning out of the reply text entirely
+          // (only the final answer / tool calls end up in the response).
+          reasoning_effort: 'low',
+          reasoning_format: 'hidden',
+        }),
+      });
 
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => '');
-      console.error(`Groq API error ${resp.status}: ${errText.slice(0, 300)}`);
-      // 429s here are routine, not a bug — the tool-calling request (full
-      // tool schema + history on every turn) is token-heavy relative to this
-      // account's tokens-per-minute budget for this model, so this is worth
-      // surfacing as its own clear message rather than the generic
-      // "something went wrong" every other failure gets.
-      if (resp.status === 429) {
-        const retryMatch = errText.match(/try again in ([\d.]+)s/i);
-        const retrySeconds = retryMatch ? Math.ceil(parseFloat(retryMatch[1])) : null;
-        const err = new Error(
-          retrySeconds
-            ? `The AI is rate-limited right now — try again in about ${retrySeconds}s.`
-            : 'The AI is rate-limited right now — try again in a few seconds.'
-        );
-        err.userFacing = true;
-        throw err;
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => '');
+        console.error(`Groq API error ${resp.status}: ${errText.slice(0, 300)}`);
+        // 429s here are routine, not a bug — the tool-calling request (full
+        // tool schema + history on every turn) is token-heavy relative to this
+        // account's tokens-per-minute budget for this model, so this is worth
+        // surfacing as its own clear message rather than the generic
+        // "something went wrong" every other failure gets.
+        if (resp.status === 429) {
+          const retryMatch = errText.match(/try again in ([\d.]+)s/i);
+          const retrySeconds = retryMatch ? Math.ceil(parseFloat(retryMatch[1])) : null;
+          const err = new Error(
+            retrySeconds
+              ? `The AI is rate-limited right now — try again in about ${retrySeconds}s.`
+              : 'The AI is rate-limited right now — try again in a few seconds.'
+          );
+          err.userFacing = true;
+          throw err;
+        }
+        throw new Error('AI agent request failed');
       }
-      throw new Error('AI agent request failed');
+    } catch (err) {
+      // If a tool already ran (or is sitting there awaiting confirmation)
+      // this turn, that actually happened — a follow-up Groq call failing
+      // here (very often the same tight rate limit, hit a second time right
+      // after the call that decided to run the tool) shouldn't be reported
+      // as a hard failure that makes it look like nothing happened at all.
+      if (actions.length > 0 || pendingActions.length > 0) {
+        return {
+          reply: "Done — I took the action(s) below, but couldn't get a follow-up summary from the AI just now (it hit a rate limit). See the log below for exactly what happened.",
+          actions,
+          pendingActions,
+        };
+      }
+      throw err;
     }
 
     const data = await resp.json();
