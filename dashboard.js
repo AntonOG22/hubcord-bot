@@ -1012,6 +1012,13 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     guildConfig.updateConfig(req.guildId, { lastFullSetupAt: Date.now() });
 
     const created = { categories: 0, channels: 0 };
+    // Every created channel's id/name/type/category goes back in the
+    // response — the AI agent uses this to immediately follow up and wire
+    // the new channels into the bot's own settings (mod-log, counting,
+    // announcements, etc.) via update_guild_config and friends, instead of
+    // this tool only ever building empty Discord structure with none of the
+    // bot's own features actually pointed at it.
+    const createdChannels = [];
     try {
       for (const cat of clean) {
         const category = await req.guild.channels.create({ name: cat.name, type: ChannelType.GuildCategory });
@@ -1019,15 +1026,16 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
         for (const ch of cat.channels) {
           const opts = { name: ch.name, type: ch.type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id };
           if (opts.type === ChannelType.GuildText && ch.topic) opts.topic = ch.topic;
-          await req.guild.channels.create(opts);
+          const channel = await req.guild.channels.create(opts);
           created.channels++;
+          createdChannels.push({ id: channel.id, name: channel.name, type: ch.type, categoryName: cat.name });
         }
       }
       audit(req.guildId, 'Full server setup (AI)', `${created.categories} categories, ${created.channels} channels`);
-      res.json({ ok: true, ...created });
+      res.json({ ok: true, ...created, createdChannels });
     } catch (err) {
       audit(req.guildId, 'Full server setup (AI) — partial failure', `${created.categories} categories, ${created.channels} channels before erroring`);
-      res.status(500).json({ error: err.message, ...created });
+      res.status(500).json({ error: err.message, ...created, createdChannels });
     }
   });
 

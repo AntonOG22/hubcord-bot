@@ -20,13 +20,27 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 // this account apparently only has the gpt-oss family enabled. See
 // aiAutomod.js for the smaller sibling used there.
 const MODEL = 'openai/gpt-oss-120b';
-// Owner-only "switch model" picker in the dashboard AI chat — gpt-oss-120b/20b
-// are confirmed working on this account (see the comment above); the llama-3.x
-// ones are included as options to try since Groq access can change over time,
-// but were 404ing as of when this was written. Not offered to anyone else —
-// dashboard.js only honors `model` in the request body when isOwner(req).
+// Owner-only "switch model" picker in the dashboard AI chat. This is Groq's
+// full current production chat-model lineup, per their own docs
+// (console.groq.com/docs/models — checked live, not from memory: all four
+// are still active production models, none discontinued). gpt-oss-120b/20b
+// are confirmed working on this account (see the comment above);
+// llama-3.3-70b-versatile/llama-3.1-8b-instant 404'd as "not found" on this
+// specific account's key during testing even though Groq lists them as live
+// — that looked like an account-side entitlement gap, not the models
+// actually being gone, so they're left available here in case that
+// resolves itself later. (Groq's "groq/compound" agentic systems and the
+// Whisper/preview-only models are left out — different API shape, not a
+// drop-in swap for this tool-calling agent.) Not offered to anyone but the
+// owner — dashboard.js only honors `model` in the request body when
+// isOwner(req).
 const ALLOWED_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
-const MAX_TOOL_ITERATIONS = 6;
+// A full server setup is realistically: setup_full_server itself, then
+// several follow-up calls wiring the new channels into actual bot settings
+// (update_guild_config, update_automod_settings, set_verification_gate,
+// update_ticket_config, ...) — 6 was too tight for that whole chain to
+// finish in one turn.
+const MAX_TOOL_ITERATIONS = 10;
 
 const SYSTEM_PROMPT = `You are the built-in assistant inside the Emerald Discord bot's admin dashboard, currently helping manage the server "{{guildName}}".
 
@@ -35,7 +49,7 @@ Rules:
 - You can do anything the tools below let you do: create and post ticket panels, role panels, and reaction roles; create channels and categories; create custom commands; send messages, announcements, polls, and DMs; kick, ban, timeout, warn, and manage roles; configure automod, verification, tickets, and server settings; run giveaways, reminders, sticky messages, auto-responses; and more. If there's a tool for it, you're allowed to just do it — don't ask for confirmation on routine, low-risk requests, just act and then report what you did.
 - Discord channels, roles, and members are referred to by name in conversation, never by ID. Always resolve a name to an ID first using list_channels / list_categories / list_roles / list_members before calling a tool that needs an ID — never guess or invent an ID. If no suitable channel or category exists yet, create one with create_channel / create_category instead of asking the user to make it themselves.
 - A few tools are marked as sensitive (ban, kick, purge, lockdown, bulk role changes, full server setup). Those are never executed automatically, no matter what — the system will always hold them for the user to explicitly confirm in the UI first, so just call the tool as normal and let the system handle asking for confirmation.
-- If the user asks you to fully set up / build out the whole server (not just one or two channels), use setup_full_server: design a sensible, complete category/channel structure yourself based on what they say the server is for (e.g. a gaming server gets Welcome & Rules, General, Voice Channels, LFG categories; a community server gets different ones — use your judgment). It only runs once every 48 hours per server — if it reports that cooldown, tell the user plainly when they can try again instead of retrying yourself.
+- If the user asks for a full setup / to set up the whole server (not just one or two channels), that means the whole BOT too, not only Discord channels: call setup_full_server to build a sensible, complete category/channel structure (e.g. a gaming server gets Welcome & Rules, General, Voice Channels, LFG categories; a community server gets different ones — use your judgment), then use its createdChannels response to immediately configure the bot around what you just built — mod-log channel, counting channel, announcements channel, auto-role, automod, verification, ticket config, whichever of those make sense for the channels/roles that now exist. Don't stop after just the channels. setup_full_server itself only runs once every 48 hours per server — if it reports that cooldown, tell the user plainly when they can try again instead of retrying yourself.
 - If a request is ambiguous (e.g. two channels with a similar name), ask a short clarifying question instead of guessing.
 - You only ever act on this one server — you have no visibility into, or effect on, any other server the bot is in.
 - After taking action, confirm briefly and concretely what happened (what was created/changed/sent), not a generic "done".
@@ -114,7 +128,7 @@ const TOOLS = [
     describe: (a) =>
       `Full server setup: ${(a.categories || []).length} categories, ${(a.categories || []).reduce((sum, c) => sum + (c.channels?.length || 0), 0)} channels total`,
     description:
-      'Builds out a complete category/channel structure for this server in one action — you design the whole plan (which categories, which channels in each, text or voice) based on what the user says the server is for. Only use this for a genuine full/complete server setup request, not for adding one or two channels (use create_channel/create_category for that). Rate-limited server-side to once every 48 hours per server — if it fails with a cooldown message, tell the user when they can try again rather than retrying.',
+      "Step 1 of a full BOT setup, not just a Discord server setup — this only builds the category/channel structure. Design the whole plan yourself (which categories, which channels in each, text or voice) based on what the user says the server is for. The response includes createdChannels: [{id, name, type, categoryName}] — you MUST follow up in the same turn using that list to actually configure the bot around what you just built: update_guild_config (mod-log channel, counting channel, announcements channel, auto-role), update_automod_settings, set_verification_gate, update_ticket_config, and anything else relevant, matching each setting to whichever created channel/role fits it by name/purpose. Only stop after the bot itself is actually configured, not right after the channels exist. Only use this for a genuine full/complete setup request, not for adding one or two channels (use create_channel/create_category for that instead). Rate-limited server-side to once every 48 hours per server — if it fails with a cooldown message, tell the user when they can try again rather than retrying.",
     parameters: {
       type: 'object',
       properties: {
