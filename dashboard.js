@@ -633,6 +633,20 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
             thumbnail: e.thumbnail?.url || null,
             fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })),
           })),
+          // Buttons/select menus attached under the message (ticket panels,
+          // role panels, giveaways, polls, etc.) — shown for a faithful
+          // preview, not wired to be clickable here.
+          componentRows: (m.components || []).map((row) =>
+            (row.components || []).map((c) => ({
+              type: c.type, // 2 = button, 3-8 = various select menus
+              label: c.label || null,
+              style: c.style || null, // button style: 1 Primary, 2 Secondary, 3 Success, 4 Danger, 5 Link
+              url: c.url || null,
+              disabled: !!c.disabled,
+              placeholder: c.placeholder || null,
+              emoji: c.emoji ? (c.emoji.id ? `<:${c.emoji.name}:${c.emoji.id}>` : c.emoji.name) : null,
+            }))
+          ),
         }));
       res.json(messages);
     } catch (err) {

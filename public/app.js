@@ -962,6 +962,23 @@ function renderPreviewEmbed(e) {
     </div>`;
 }
 
+// Renders one action row's buttons/select menus — a faithful visual
+// reconstruction, not wired to actually do anything when clicked (these are
+// historical messages from arbitrary channels; making them functional would
+// mean re-triggering real ticket/role/giveaway button logic from here).
+function renderPreviewComponentRow(row) {
+  const parts = row.map((c) => {
+    if (c.type === 2) {
+      const label = `${c.emoji ? `${escapeHtml(c.emoji)} ` : ''}${escapeHtml(c.label || '')}`;
+      return `<span class="server-preview-component-btn" data-style="${c.style || 2}" title="${c.url ? escapeHtml(c.url) : 'Button'}">${label || '(button)'}</span>`;
+    }
+    // Select menus (string/user/role/channel/mentionable) — shown as a
+    // disabled-looking dropdown with their placeholder text.
+    return `<span class="server-preview-component-select">${escapeHtml(c.placeholder || 'Select menu')}</span>`;
+  });
+  return `<div class="server-preview-component-row">${parts.join('')}</div>`;
+}
+
 function renderPreviewMessageRow(m) {
   const time = new Date(m.timestamp).toLocaleString();
   const attachments = (m.attachments || [])
@@ -972,6 +989,9 @@ function renderPreviewMessageRow(m) {
     )
     .join('');
   const embeds = (m.embeds || []).map(renderPreviewEmbed).join('');
+  const components = (m.componentRows || []).length
+    ? `<div class="server-preview-components">${m.componentRows.map(renderPreviewComponentRow).join('')}</div>`
+    : '';
   return `
     <div class="server-preview-message" data-message-id="${m.id}">
       <img class="avatar" src="${escapeHtml(m.authorAvatar)}" alt="" />
@@ -980,6 +1000,7 @@ function renderPreviewMessageRow(m) {
         ${m.content ? `<div class="server-preview-message-content">${linkifyEscaped(m.content)}</div>` : ''}
         ${attachments}
         ${embeds}
+        ${components}
       </div>
       <button type="button" class="server-preview-message-delete" data-preview-delete-message="${m.id}" title="Delete message">✕</button>
     </div>`;

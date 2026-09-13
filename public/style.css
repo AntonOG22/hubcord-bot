@@ -2360,3 +2360,42 @@ input[type="radio"]:checked::after {
     height: 320px;
   }
 }
+
+.server-preview-components {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.server-preview-component-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.server-preview-component-btn {
+  font-size: 0.8rem;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: default;
+  color: #fff;
+  font-weight: 500;
+}
+
+.server-preview-component-btn[data-style="1"] { background: var(--discord); }
+.server-preview-component-btn[data-style="2"] { background: var(--surface-3); color: var(--text); border-color: var(--border); }
+.server-preview-component-btn[data-style="3"] { background: #248046; }
+.server-preview-component-btn[data-style="4"] { background: var(--red); }
+.server-preview-component-btn[data-style="5"] { background: var(--surface-3); color: var(--text); border-color: var(--border); text-decoration: underline; }
+
+.server-preview-component-select {
+  font-size: 0.8rem;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-3);
+  color: var(--text-muted);
+  min-width: 200px;
+}
