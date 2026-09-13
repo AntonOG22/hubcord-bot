@@ -132,19 +132,15 @@ const TOOLS = [
     name: 'setup_full_server',
     method: 'POST',
     path: '/api/server-setup',
-    // Deliberately NOT sensitive, unlike ban/kick/purge/lockdown: this tool
-    // only ever CREATES new, empty structure (never deletes/bans/mutes
-    // anything that already exists), it's already hard-capped (10
-    // categories/15 channels) and rate-limited to once per 48h server-side.
-    // Marking it sensitive would pause the whole turn for user confirmation
-    // right after this one call — breaking the chain this tool depends on
-    // (see below: it needs several MORE tool calls right after it, in the
-    // same turn, to actually finish the job), since a confirmed sensitive
-    // action runs standalone and never continues the agent loop afterward.
+    // Not sensitive (unlike ban/kick/purge/lockdown): only ever creates new
+    // empty structure, already capped (10 categories/15 channels) and
+    // rate-limited to 48h server-side. Full behavior guidance lives in
+    // SYSTEM_PROMPT, not repeated here — every word here is resent on every
+    // single call, and the tool schema is already the dominant cost against
+    // this account's tight tokens-per-minute budget.
     describe: (a) =>
       `Full server setup: ${(a.categories || []).length} categories, ${(a.categories || []).reduce((sum, c) => sum + (c.channels?.length || 0), 0)} channels total`,
-    description:
-      "Step 1 of a full BOT setup, not just a Discord server setup — this only builds the category/channel structure. Design the whole plan yourself (which categories, which channels in each, text or voice) based on what the user says the server is for. The response includes createdChannels: [{id, name, type, categoryName}] — you MUST follow up in the SAME turn using that list to actually finish the job: update_guild_config (mod-log channel, counting channel, announcements channel, auto-role), update_automod_settings, set_verification_gate, update_ticket_config + create_ticket_panel + post_ticket_panel if the user wants a ticket system, create_role_panel/post_role_panel or create_reaction_role for self-assign roles if relevant, and anything else the user actually asked for (\"with a ticket panel and everything\" means build the ticket panel too, don't just configure where tickets would go). Keep calling tools until everything the user described actually exists and is configured — stopping right after the channels exist is an incomplete job. Only use this tool itself for a genuine full/complete setup request, not for adding one or two channels (use create_channel/create_category for that instead). Rate-limited server-side to once every 48 hours per server — if it fails with a cooldown message, tell the user when they can try again rather than retrying.",
+    description: 'Step 1 of a full setup: creates the category/channel structure only. See system instructions for the required follow-up steps. Once per 48h/server.',
     parameters: {
       type: 'object',
       properties: {
@@ -713,6 +709,72 @@ function callInternalApi({ port, method, path, guildId, cookieHeader, body }) {
   });
 }
 
+// Sending all ~52 tools' full schemas on every single call was measured at
+// ~5000 tokens by itself — against this account's 8000 tokens-per-minute
+// Groq budget, that's most of the budget gone before any real work happens,
+// and exactly why a simple "make me a ticket panel" request hit the rate
+// limit after just one lookup call. Always-relevant tools stay available;
+// everything else is only included if the conversation actually looks like
+// it needs that category (simple keyword match — no extra model call, so it
+// doesn't cost anything itself). "Full setup"-shaped requests intentionally
+// skip filtering entirely, since those genuinely need broad tool access.
+const ALWAYS_INCLUDED_TOOLS = new Set([
+  'list_channels', 'list_categories', 'list_roles', 'find_members',
+  'get_guild_config', 'update_guild_config',
+  'create_channel', 'create_category', 'setup_full_server', 'send_message',
+]);
+const TOOL_KEYWORDS = {
+  ticket: ['update_ticket_config', 'create_ticket_panel', 'post_ticket_panel', 'close_ticket'],
+  panel: ['create_role_panel', 'add_role_to_panel', 'post_role_panel', 'create_ticket_panel', 'post_ticket_panel'],
+  role: ['add_role_to_member', 'remove_role_from_member', 'bulk_role_assign', 'create_role_panel', 'add_role_to_panel', 'post_role_panel', 'create_reaction_role'],
+  reaction: ['create_reaction_role'],
+  automod: ['update_automod_settings'],
+  filter: ['update_automod_settings'],
+  verif: ['set_verification_gate', 'post_verification_button'],
+  kick: ['kick_member'],
+  ban: ['ban_member', 'unban_user'],
+  timeout: ['timeout_member'],
+  mute: ['timeout_member'],
+  warn: ['warn_member', 'clear_warnings'],
+  purge: ['purge_messages'],
+  lockdown: ['set_lockdown'],
+  slowmode: ['set_slowmode'],
+  announce: ['send_announcement_template'],
+  poll: ['create_poll'],
+  dm: ['send_dm'],
+  sticky: ['set_sticky_message'],
+  autoresponse: ['add_autoresponse'],
+  trigger: ['add_autoresponse'],
+  giveaway: ['start_giveaway'],
+  remind: ['schedule_reminder'],
+  rate: ['add_rate_command'],
+  command: ['create_custom_command', 'remove_custom_command', 'list_custom_commands', 'set_command_prefix', 'toggle_command'],
+  prefix: ['set_command_prefix'],
+  welcome: ['update_join_leave_messages', 'get_join_leave_messages'],
+  join: ['update_join_leave_messages', 'get_join_leave_messages'],
+  leave: ['update_join_leave_messages', 'get_join_leave_messages'],
+  feature: ['list_features', 'toggle_feature'],
+  counting: ['reset_counting_game'],
+  fun: ['post_fun_content'],
+  meme: ['post_fun_content'],
+  member: ['find_members'],
+};
+const FULL_SETUP_KEYWORDS = ['setup_full_server', 'full setup', 'full server', 'komplett', 'einricht', 'alles ein', 'set up the whole', 'set up the server', 'with everything', 'drum und dran'];
+
+function selectRelevantTools(userMessage, history) {
+  const text = `${userMessage} ${(history || []).slice(-6).map((m) => m.content).join(' ')}`.toLowerCase();
+  if (FULL_SETUP_KEYWORDS.some((kw) => text.includes(kw))) return TOOLS; // genuinely needs broad access
+
+  const selected = new Set(ALWAYS_INCLUDED_TOOLS);
+  for (const [keyword, names] of Object.entries(TOOL_KEYWORDS)) {
+    if (text.includes(keyword)) names.forEach((n) => selected.add(n));
+  }
+  // Nothing beyond the always-included core matched — the request is
+  // probably broad/ambiguous, safer to send everything than guess wrong.
+  if (selected.size <= ALWAYS_INCLUDED_TOOLS.size + 2) return TOOLS;
+  return TOOLS.filter((t) => selected.has(t.name));
+}
+
 // Runs one user turn to completion, including any number of tool-call
 // round-trips, and returns the final natural-language reply plus a log of
 // every action actually taken (or attempted).
@@ -728,6 +790,7 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
 
   const actions = [];
   const pendingActions = [];
+  const relevantTools = selectRelevantTools(userMessage, history);
 
   for (let i = 0; i < MAX_TOOL_ITERATIONS; i++) {
     let resp;
@@ -738,7 +801,7 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
         body: JSON.stringify({
           model: activeModel,
           messages,
-          tools: TOOLS.map(toGroqTool),
+          tools: relevantTools.map(toGroqTool),
           tool_choice: 'auto',
           temperature: 0.3,
           // gpt-oss is a reasoning model — 'low' effort keeps its internal
