@@ -49,6 +49,13 @@ const ALLOWED_MODELS = [
 // update_ticket_config, ...) — 6 was too tight for that whole chain to
 // finish in one turn.
 const MAX_TOOL_ITERATIONS = 10;
+// Hard ceilings so a single stuck connection can never hang a whole chat
+// turn (see callInternalApi's comment — this is the other half of that
+// fix). GROQ_TIMEOUT_MS bounds one API call; TURN_DEADLINE_MS bounds the
+// entire multi-step turn (several Groq calls + tool calls), so even a slow
+// chain of otherwise-healthy steps still always returns to the browser.
+const GROQ_TIMEOUT_MS = 25_000;
+const TURN_DEADLINE_MS = 60_000;
 
 const SYSTEM_PROMPT = `You are the built-in assistant inside the Emerald Discord bot's admin dashboard, currently helping manage the server "{{guildName}}".
 
@@ -674,6 +681,14 @@ function buildPath(pathTemplate, args) {
   });
 }
 
+// A previous outage traced back to exactly this: neither this call nor the
+// Groq fetch below had any timeout, so if either connection ever just hung
+// instead of erroring (flaky network, a stuck socket), the await here would
+// wait forever — one bad tool call was enough to hang an entire chat turn,
+// and with it the Express request handling it. Every internal round-trip
+// now has a hard ceiling and always settles the promise one way or another.
+const INTERNAL_API_TIMEOUT_MS = 10_000;
+
 function callInternalApi({ port, method, path, guildId, cookieHeader, body }) {
   return new Promise((resolve, reject) => {
     const payload = body != null ? JSON.stringify(body) : null;
@@ -704,6 +719,9 @@ function callInternalApi({ port, method, path, guildId, cookieHeader, body }) {
       });
     });
     request.on('error', reject);
+    request.setTimeout(INTERNAL_API_TIMEOUT_MS, () => {
+      request.destroy(new Error(`Internal request to ${path} timed out after ${INTERNAL_API_TIMEOUT_MS}ms`));
+    });
     if (payload) request.write(payload);
     request.end();
   });
@@ -791,13 +809,30 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
   const actions = [];
   const pendingActions = [];
   const relevantTools = selectRelevantTools(userMessage, history);
+  const turnStartedAt = Date.now();
 
   for (let i = 0; i < MAX_TOOL_ITERATIONS; i++) {
+    if (Date.now() - turnStartedAt > TURN_DEADLINE_MS) {
+      // Several otherwise-healthy steps can still add up to a long turn —
+      // stop and hand back whatever's been done rather than let one request
+      // run indefinitely.
+      return {
+        reply: actions.length
+          ? "Done — I took the action(s) below, but this was taking a while so I stopped there. Tell me to continue if there's more to do."
+          : "This is taking longer than expected, so I stopped. Try again, maybe with a smaller request.",
+        actions,
+        pendingActions,
+      };
+    }
+
     let resp;
+    const groqController = new AbortController();
+    const groqTimeout = setTimeout(() => groqController.abort(), GROQ_TIMEOUT_MS);
     try {
       resp = await fetch(GROQ_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        signal: groqController.signal,
         body: JSON.stringify({
           model: activeModel,
           messages,
@@ -836,6 +871,7 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
         throw new Error('AI agent request failed');
       }
     } catch (err) {
+      const timedOut = err.name === 'AbortError';
       // If a tool already ran (or is sitting there awaiting confirmation)
       // this turn, that actually happened — a follow-up Groq call failing
       // here (very often the same tight rate limit, hit a second time right
@@ -843,12 +879,21 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
       // as a hard failure that makes it look like nothing happened at all.
       if (actions.length > 0 || pendingActions.length > 0) {
         return {
-          reply: "Done — I took the action(s) below, but couldn't get a follow-up summary from the AI just now (it hit a rate limit). See the log below for exactly what happened.",
+          reply: timedOut
+            ? "Done — I took the action(s) below, but the AI took too long to respond just now. See the log below for exactly what happened."
+            : "Done — I took the action(s) below, but couldn't get a follow-up summary from the AI just now (it hit a rate limit). See the log below for exactly what happened.",
           actions,
           pendingActions,
         };
       }
+      if (timedOut) {
+        const timeoutErr = new Error('The AI took too long to respond — try again.');
+        timeoutErr.userFacing = true;
+        throw timeoutErr;
+      }
       throw err;
+    } finally {
+      clearTimeout(groqTimeout);
     }
 
     const data = await resp.json();
@@ -900,16 +945,26 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
         const resolvedPath = buildPath(tool.path, argsForRequest);
         const isGet = tool.method === 'GET';
         const query = isGet && Object.keys(argsForRequest).length ? `?${new URLSearchParams(argsForRequest).toString()}` : '';
-        const dispatched = await callInternalApi({
-          port,
-          method: tool.method,
-          path: resolvedPath + query,
-          guildId,
-          cookieHeader,
-          body: isGet ? null : argsForRequest,
-        });
-        resultBody = dispatched.body;
-        status = dispatched.status;
+        try {
+          const dispatched = await callInternalApi({
+            port,
+            method: tool.method,
+            path: resolvedPath + query,
+            guildId,
+            cookieHeader,
+            body: isGet ? null : argsForRequest,
+          });
+          resultBody = dispatched.body;
+          status = dispatched.status;
+        } catch (err) {
+          // Times out (see callInternalApi) or a raw connection error — tell
+          // the model it failed like any other tool error instead of letting
+          // it kill the whole turn, so it can explain that to the user or
+          // try a different approach instead of the request just dying.
+          console.error(`Tool ${tool.name} failed:`, err.message);
+          resultBody = { error: `Request failed: ${err.message}` };
+          status = 504;
+        }
       }
 
       actions.push({ tool: call.function.name, args, status, ok: status >= 200 && status < 300 });
