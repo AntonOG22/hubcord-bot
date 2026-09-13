@@ -20,28 +20,28 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 // this account apparently only has the gpt-oss family enabled. See
 // aiAutomod.js for the smaller sibling used there.
 const MODEL = 'openai/gpt-oss-120b';
-// Owner-only "switch model" picker in the dashboard AI chat — every current
-// Groq model that's actually usable for a text chat/tool-calling agent via
-// the standard chat-completions endpoint. Deliberately NOT included, even
-// though they show up in Groq's own model list: whisper-large-v3(-turbo)
-// (audio transcription, a completely different multipart-upload API, not
-// text chat at all), meta-llama/llama-prompt-guard-2-* (a classifier that
-// scores a single input for prompt-injection risk, not a conversational
-// model), and canopylabs/orpheus-* (text-to-speech synthesis, outputs
-// audio). Adding any of those to this picker would just error immediately
-// on every message — not a matter of it "not working well", the request
-// shape itself doesn't apply.
+// Owner-only "switch model" picker in the dashboard AI chat — the exact
+// list the owner asked for, verbatim. Note for whoever reads this next:
+// whisper-large-v3(-turbo) (audio transcription, a different multipart-
+// upload API, not text chat) and canopylabs/orpheus-* (text-to-speech,
+// outputs audio) will error immediately if actually selected here — this
+// agent only ever sends a text chat-completions request, and neither of
+// those model types responds to that. Kept in the list anyway per explicit
+// request; picking one is a harmless, obvious, instantly-reversible mistake
+// for the owner to make, not a stability/security concern.
 const ALLOWED_MODELS = [
   'openai/gpt-oss-120b',
   'openai/gpt-oss-20b',
   'openai/gpt-oss-safeguard-20b',
-  'llama-3.3-70b-versatile',
-  'llama-3.1-8b-instant',
-  'qwen/qwen3.8-27b',
   'qwen/qwen3.6-27b',
-  'minimaxai/minimax-m2.7',
+  'qwen/qwen3.8-27b',
   'groq/compound',
   'groq/compound-mini',
+  'allam-2-7b',
+  'whisper-large-v3',
+  'whisper-large-v3-turbo',
+  'canopylabs/orpheus-v1-english',
+  'canopylabs/orpheus-arabic-saudi',
 ];
 // A full server setup is realistically: setup_full_server itself, then
 // several follow-up calls wiring the new channels into actual bot settings
