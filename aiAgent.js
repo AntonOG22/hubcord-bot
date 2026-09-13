@@ -20,21 +20,29 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 // this account apparently only has the gpt-oss family enabled. See
 // aiAutomod.js for the smaller sibling used there.
 const MODEL = 'openai/gpt-oss-120b';
-// Owner-only "switch model" picker in the dashboard AI chat. This is Groq's
-// full current production chat-model lineup, per their own docs
-// (console.groq.com/docs/models — checked live, not from memory: all four
-// are still active production models, none discontinued). gpt-oss-120b/20b
-// are confirmed working on this account (see the comment above);
-// llama-3.3-70b-versatile/llama-3.1-8b-instant 404'd as "not found" on this
-// specific account's key during testing even though Groq lists them as live
-// — that looked like an account-side entitlement gap, not the models
-// actually being gone, so they're left available here in case that
-// resolves itself later. (Groq's "groq/compound" agentic systems and the
-// Whisper/preview-only models are left out — different API shape, not a
-// drop-in swap for this tool-calling agent.) Not offered to anyone but the
-// owner — dashboard.js only honors `model` in the request body when
-// isOwner(req).
-const ALLOWED_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+// Owner-only "switch model" picker in the dashboard AI chat — every current
+// Groq model that's actually usable for a text chat/tool-calling agent via
+// the standard chat-completions endpoint. Deliberately NOT included, even
+// though they show up in Groq's own model list: whisper-large-v3(-turbo)
+// (audio transcription, a completely different multipart-upload API, not
+// text chat at all), meta-llama/llama-prompt-guard-2-* (a classifier that
+// scores a single input for prompt-injection risk, not a conversational
+// model), and canopylabs/orpheus-* (text-to-speech synthesis, outputs
+// audio). Adding any of those to this picker would just error immediately
+// on every message — not a matter of it "not working well", the request
+// shape itself doesn't apply.
+const ALLOWED_MODELS = [
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'openai/gpt-oss-safeguard-20b',
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+  'qwen/qwen3.8-27b',
+  'qwen/qwen3.6-27b',
+  'minimaxai/minimax-m2.7',
+  'groq/compound',
+  'groq/compound-mini',
+];
 // A full server setup is realistically: setup_full_server itself, then
 // several follow-up calls wiring the new channels into actual bot settings
 // (update_guild_config, update_automod_settings, set_verification_gate,
