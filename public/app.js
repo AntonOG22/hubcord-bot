@@ -575,10 +575,21 @@ document.getElementById('switch-server-link').addEventListener('click', (e) => {
 
 // ---------- Helpers ----------
 
+// Note: setting textContent then reading innerHTML back only gets the DOM
+// to encode &, <, > — a bare " or ' is perfectly valid inside a text node so
+// the browser leaves it alone. That's fine when this output only ever lands
+// between tags, but this app also interpolates it straight into HTML
+// ATTRIBUTES everywhere (src="${escapeHtml(...)}", title="...", value="...",
+// etc.) — and in an attribute, an unescaped " breaks out of it. Any Discord
+// user can put a " in an attachment filename, a message, a custom command
+// name... so without this, that's a real stored XSS into the owner's
+// authenticated dashboard session. Escaping both quote characters here means
+// every existing call site is safe in both contexts at once, instead of
+// auditing/fixing each interpolation individually.
 function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
-  return div.innerHTML;
+  return div.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
 function setFeedback(el, text, ok) {
