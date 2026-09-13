@@ -2067,7 +2067,9 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       res.json(result);
     } catch (err) {
       console.error('AI agent error:', err.message);
-      res.status(500).json({ failed: true });
+      // err.userFacing (e.g. a rate-limit notice) is safe to show as-is —
+      // everything else stays a flat generic message, same as before.
+      res.status(err.userFacing ? 429 : 500).json({ failed: true, message: err.userFacing ? err.message : undefined });
     }
   });
 

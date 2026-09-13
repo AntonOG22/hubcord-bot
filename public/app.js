@@ -3794,7 +3794,8 @@ aiForm.addEventListener('submit', async (e) => {
     });
     thinking.remove();
     if (!res.ok) {
-      addAiMessage('error', 'Failed — try again.');
+      const errData = await res.json().catch(() => ({}));
+      addAiMessage('error', errData.message || 'Failed — try again.');
       return;
     }
     const data = await res.json();

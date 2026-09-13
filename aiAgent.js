@@ -668,6 +668,22 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
     if (!resp.ok) {
       const errText = await resp.text().catch(() => '');
       console.error(`Groq API error ${resp.status}: ${errText.slice(0, 300)}`);
+      // 429s here are routine, not a bug — the tool-calling request (full
+      // tool schema + history on every turn) is token-heavy relative to this
+      // account's tokens-per-minute budget for this model, so this is worth
+      // surfacing as its own clear message rather than the generic
+      // "something went wrong" every other failure gets.
+      if (resp.status === 429) {
+        const retryMatch = errText.match(/try again in ([\d.]+)s/i);
+        const retrySeconds = retryMatch ? Math.ceil(parseFloat(retryMatch[1])) : null;
+        const err = new Error(
+          retrySeconds
+            ? `The AI is rate-limited right now — try again in about ${retrySeconds}s.`
+            : 'The AI is rate-limited right now — try again in a few seconds.'
+        );
+        err.userFacing = true;
+        throw err;
+      }
       throw new Error('AI agent request failed');
     }
 
