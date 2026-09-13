@@ -132,11 +132,19 @@ const TOOLS = [
     name: 'setup_full_server',
     method: 'POST',
     path: '/api/server-setup',
-    sensitive: true,
+    // Deliberately NOT sensitive, unlike ban/kick/purge/lockdown: this tool
+    // only ever CREATES new, empty structure (never deletes/bans/mutes
+    // anything that already exists), it's already hard-capped (10
+    // categories/15 channels) and rate-limited to once per 48h server-side.
+    // Marking it sensitive would pause the whole turn for user confirmation
+    // right after this one call — breaking the chain this tool depends on
+    // (see below: it needs several MORE tool calls right after it, in the
+    // same turn, to actually finish the job), since a confirmed sensitive
+    // action runs standalone and never continues the agent loop afterward.
     describe: (a) =>
       `Full server setup: ${(a.categories || []).length} categories, ${(a.categories || []).reduce((sum, c) => sum + (c.channels?.length || 0), 0)} channels total`,
     description:
-      "Step 1 of a full BOT setup, not just a Discord server setup — this only builds the category/channel structure. Design the whole plan yourself (which categories, which channels in each, text or voice) based on what the user says the server is for. The response includes createdChannels: [{id, name, type, categoryName}] — you MUST follow up in the same turn using that list to actually configure the bot around what you just built: update_guild_config (mod-log channel, counting channel, announcements channel, auto-role), update_automod_settings, set_verification_gate, update_ticket_config, and anything else relevant, matching each setting to whichever created channel/role fits it by name/purpose. Only stop after the bot itself is actually configured, not right after the channels exist. Only use this for a genuine full/complete setup request, not for adding one or two channels (use create_channel/create_category for that instead). Rate-limited server-side to once every 48 hours per server — if it fails with a cooldown message, tell the user when they can try again rather than retrying.",
+      "Step 1 of a full BOT setup, not just a Discord server setup — this only builds the category/channel structure. Design the whole plan yourself (which categories, which channels in each, text or voice) based on what the user says the server is for. The response includes createdChannels: [{id, name, type, categoryName}] — you MUST follow up in the SAME turn using that list to actually finish the job: update_guild_config (mod-log channel, counting channel, announcements channel, auto-role), update_automod_settings, set_verification_gate, update_ticket_config + create_ticket_panel + post_ticket_panel if the user wants a ticket system, create_role_panel/post_role_panel or create_reaction_role for self-assign roles if relevant, and anything else the user actually asked for (\"with a ticket panel and everything\" means build the ticket panel too, don't just configure where tickets would go). Keep calling tools until everything the user described actually exists and is configured — stopping right after the channels exist is an incomplete job. Only use this tool itself for a genuine full/complete setup request, not for adding one or two channels (use create_channel/create_category for that instead). Rate-limited server-side to once every 48 hours per server — if it fails with a cooldown message, tell the user when they can try again rather than retrying.",
     parameters: {
       type: 'object',
       properties: {

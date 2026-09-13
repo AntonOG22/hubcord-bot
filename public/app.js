@@ -4217,6 +4217,7 @@ const AI_ACTION_LABELS = {
   create_reaction_role: 'Created reaction role',
   create_category: 'Created category',
   create_channel: 'Created channel',
+  setup_full_server: 'Built out the full server structure',
   send_message: 'Sent message',
   send_announcement_template: 'Sent announcement',
   create_poll: 'Created poll',
