@@ -968,6 +968,68 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     }
   });
 
+  // Builds out an entire category/channel structure in one request — the AI
+  // agent's setup_full_server tool designs the plan, this just executes it.
+  // Server-side 48h cooldown per guild (not just a UI nicety) so a chatty
+  // conversation can't accidentally re-run this and pile up duplicate
+  // categories/channels; also hard-caps counts so a runaway/malicious plan
+  // can't spam a server anywhere near Discord's own 500-channel limit.
+  const SERVER_SETUP_COOLDOWN_MS = 48 * 60 * 60 * 1000;
+  const SERVER_SETUP_MAX_CATEGORIES = 10;
+  const SERVER_SETUP_MAX_CHANNELS_PER_CATEGORY = 15;
+
+  app.post('/api/server-setup', requireGuildAccess, async (req, res) => {
+    const { categories } = req.body || {};
+    if (!Array.isArray(categories) || categories.length === 0) {
+      return res.status(400).json({ error: 'Provide at least one category with channels.' });
+    }
+
+    const config = guildConfig.getConfig(req.guildId);
+    if (config.lastFullSetupAt && Date.now() - config.lastFullSetupAt < SERVER_SETUP_COOLDOWN_MS) {
+      const hoursLeft = Math.ceil((SERVER_SETUP_COOLDOWN_MS - (Date.now() - config.lastFullSetupAt)) / (60 * 60 * 1000));
+      return res.status(429).json({ error: `A full server setup already ran recently — try again in about ${hoursLeft}h.` });
+    }
+
+    const clean = categories
+      .slice(0, SERVER_SETUP_MAX_CATEGORIES)
+      .map((c) => ({
+        name: String(c?.name || '').trim().slice(0, 90),
+        channels: Array.isArray(c?.channels)
+          ? c.channels
+              .slice(0, SERVER_SETUP_MAX_CHANNELS_PER_CATEGORY)
+              .map((ch) => ({ name: String(ch?.name || '').trim().slice(0, 90), type: ch?.type === 'voice' ? 'voice' : 'text', topic: ch?.topic ? String(ch.topic).slice(0, 1024) : null }))
+              .filter((ch) => ch.name)
+          : [],
+      }))
+      .filter((c) => c.name && c.channels.length > 0);
+
+    if (clean.length === 0) return res.status(400).json({ error: 'No valid categories with channels were provided.' });
+
+    // The cooldown is set BEFORE creating anything — a failure partway
+    // through still leaves a real, visible partial structure behind, so it
+    // shouldn't be immediately retryable into a duplicate mess either.
+    guildConfig.updateConfig(req.guildId, { lastFullSetupAt: Date.now() });
+
+    const created = { categories: 0, channels: 0 };
+    try {
+      for (const cat of clean) {
+        const category = await req.guild.channels.create({ name: cat.name, type: ChannelType.GuildCategory });
+        created.categories++;
+        for (const ch of cat.channels) {
+          const opts = { name: ch.name, type: ch.type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id };
+          if (opts.type === ChannelType.GuildText && ch.topic) opts.topic = ch.topic;
+          await req.guild.channels.create(opts);
+          created.channels++;
+        }
+      }
+      audit(req.guildId, 'Full server setup (AI)', `${created.categories} categories, ${created.channels} channels`);
+      res.json({ ok: true, ...created });
+    } catch (err) {
+      audit(req.guildId, 'Full server setup (AI) — partial failure', `${created.categories} categories, ${created.channels} channels before erroring`);
+      res.status(500).json({ error: err.message, ...created });
+    }
+  });
+
   app.get('/api/activity', requireGuildAccess, (req, res) => {
     res.json(getEvents(req.guildId));
   });

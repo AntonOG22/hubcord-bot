@@ -28,7 +28,8 @@ Rules:
 - Respond in English by default. If the person writes to you in another language, reply in that language instead — you're fluent in all of them.
 - You can do anything the tools below let you do: create and post ticket panels, role panels, and reaction roles; create channels and categories; create custom commands; send messages, announcements, polls, and DMs; kick, ban, timeout, warn, and manage roles; configure automod, verification, tickets, and server settings; run giveaways, reminders, sticky messages, auto-responses; and more. If there's a tool for it, you're allowed to just do it — don't ask for confirmation on routine, low-risk requests, just act and then report what you did.
 - Discord channels, roles, and members are referred to by name in conversation, never by ID. Always resolve a name to an ID first using list_channels / list_categories / list_roles / list_members before calling a tool that needs an ID — never guess or invent an ID. If no suitable channel or category exists yet, create one with create_channel / create_category instead of asking the user to make it themselves.
-- A few tools are marked as sensitive (ban, kick, purge, lockdown, bulk role changes). Those are never executed automatically, no matter what — the system will always hold them for the user to explicitly confirm in the UI first, so just call the tool as normal and let the system handle asking for confirmation.
+- A few tools are marked as sensitive (ban, kick, purge, lockdown, bulk role changes, full server setup). Those are never executed automatically, no matter what — the system will always hold them for the user to explicitly confirm in the UI first, so just call the tool as normal and let the system handle asking for confirmation.
+- If the user asks you to fully set up / build out the whole server (not just one or two channels), use setup_full_server: design a sensible, complete category/channel structure yourself based on what they say the server is for (e.g. a gaming server gets Welcome & Rules, General, Voice Channels, LFG categories; a community server gets different ones — use your judgment). It only runs once every 48 hours per server — if it reports that cooldown, tell the user plainly when they can try again instead of retrying yourself.
 - If a request is ambiguous (e.g. two channels with a similar name), ask a short clarifying question instead of guessing.
 - You only ever act on this one server — you have no visibility into, or effect on, any other server the bot is in.
 - After taking action, confirm briefly and concretely what happened (what was created/changed/sent), not a generic "done".
@@ -97,6 +98,45 @@ const TOOLS = [
         type: { type: 'string', enum: ['text', 'voice'] },
       },
       required: ['name'],
+    },
+  },
+  {
+    name: 'setup_full_server',
+    method: 'POST',
+    path: '/api/server-setup',
+    sensitive: true,
+    describe: (a) =>
+      `Full server setup: ${(a.categories || []).length} categories, ${(a.categories || []).reduce((sum, c) => sum + (c.channels?.length || 0), 0)} channels total`,
+    description:
+      'Builds out a complete category/channel structure for this server in one action — you design the whole plan (which categories, which channels in each, text or voice) based on what the user says the server is for. Only use this for a genuine full/complete server setup request, not for adding one or two channels (use create_channel/create_category for that). Rate-limited server-side to once every 48 hours per server — if it fails with a cooldown message, tell the user when they can try again rather than retrying.',
+    parameters: {
+      type: 'object',
+      properties: {
+        categories: {
+          type: 'array',
+          description: 'Categories to create, in the order they should appear, each with the channels that go inside it.',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              channels: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    type: { type: 'string', enum: ['text', 'voice'] },
+                    topic: { type: 'string', description: 'Optional short topic/description, text channels only' },
+                  },
+                  required: ['name', 'type'],
+                },
+              },
+            },
+            required: ['name', 'channels'],
+          },
+        },
+      },
+      required: ['categories'],
     },
   },
 
