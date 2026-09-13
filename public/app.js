@@ -146,7 +146,10 @@ wireImageUpload('leavemsg-image-file', 'leavemsg-image', 'leavemsg-image-feedbac
 //  - Every other field — a real Discord mention (<@id> / <@&id>) is spliced
 //    in at the cursor, so it works fine mixed into a longer message.
 const MENTION_ID_ONLY_FIELDS = new Set(['warn-user-id', 'dm-user-id', 'fun-target']);
-const MENTION_EXCLUDED_FIELDS = new Set(['member-search', 'feature-search-input', 'cmd-search']);
+// preview-message-input and preview-member-search get their own guild-scoped
+// wiring below (Server Preview) — the shared one always uses selectedGuildId,
+// which can be a different server than the one open in that panel.
+const MENTION_EXCLUDED_FIELDS = new Set(['member-search', 'feature-search-input', 'cmd-search', 'preview-message-input', 'preview-member-search']);
 
 let mentionRolesCache = { guildId: null, roles: [] };
 
@@ -869,8 +872,13 @@ function renderPreviewChannelList() {
   });
 }
 
+let previewOldestMessageId = null; // for "load older messages" pagination
+let previewHasMoreMessages = true;
+
 async function selectPreviewChannel(channelId) {
   previewActiveChannelId = channelId;
+  previewOldestMessageId = null;
+  previewHasMoreMessages = true;
   renderPreviewChannelList();
   const channel = previewChannels.find((c) => c.id === channelId);
   document.getElementById('preview-channel-header').textContent = `${PREVIEW_CHANNEL_TYPE_ICON[channel?.type] || '#'} ${channel?.name || ''}`;
@@ -893,37 +901,131 @@ async function selectPreviewChannel(channelId) {
     return;
   }
   const messages = await res.json();
-  renderPreviewMessages(messages);
+  if (messages.length < 50) previewHasMoreMessages = false;
+  if (messages.length) previewOldestMessageId = messages[0].id;
+  renderPreviewMessages(messages, { append: false });
 }
 
-function renderPreviewMessages(messages) {
+async function loadOlderPreviewMessages() {
+  if (!previewActiveChannelId || !previewOldestMessageId) return;
+  const res = await fetch(
+    `/api/admin/preview/${previewGuildId}/messages?channelId=${previewActiveChannelId}&limit=50&before=${previewOldestMessageId}`,
+    { credentials: 'same-origin' }
+  );
+  if (!res.ok) return;
+  const older = await res.json();
+  if (older.length < 50) previewHasMoreMessages = false;
+  if (older.length) previewOldestMessageId = older[0].id;
+  renderPreviewMessages(older, { append: 'before' });
+}
+
+// Escapes plain text but turns bare URLs into real clickable links — done as
+// one pass so a URL's own characters never get treated as HTML.
+function linkifyEscaped(text) {
+  const urlPattern = /https?:\/\/[^\s<]+[^\s<.,)!?'"]/g;
+  let result = '';
+  let lastIndex = 0;
+  let match;
+  while ((match = urlPattern.exec(text))) {
+    result += escapeHtml(text.slice(lastIndex, match.index));
+    const url = match[0];
+    result += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>`;
+    lastIndex = match.index + url.length;
+  }
+  result += escapeHtml(text.slice(lastIndex));
+  return result;
+}
+
+function renderPreviewEmbed(e) {
+  const fields = (e.fields || [])
+    .map(
+      (f) => `
+      <div class="server-preview-embed-field">
+        <div class="server-preview-embed-field-name">${escapeHtml(f.name)}</div>
+        <div class="server-preview-embed-field-value">${linkifyEscaped(f.value)}</div>
+      </div>`
+    )
+    .join('');
+  const title = e.title
+    ? e.url
+      ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener">${escapeHtml(e.title)}</a>`
+      : escapeHtml(e.title)
+    : '';
+  return `
+    <div class="server-preview-embed" style="border-left-color:${e.color || 'var(--border)'}">
+      ${e.author ? `<div class="server-preview-embed-author">${escapeHtml(e.author)}</div>` : ''}
+      ${title ? `<div class="server-preview-embed-title">${title}</div>` : ''}
+      ${e.description ? `<div class="server-preview-embed-description">${linkifyEscaped(e.description)}</div>` : ''}
+      ${fields}
+      ${e.image ? `<img class="server-preview-embed-image" src="${escapeHtml(e.image)}" alt="" />` : ''}
+      ${e.footer ? `<div class="server-preview-embed-footer">${escapeHtml(e.footer)}</div>` : ''}
+    </div>`;
+}
+
+function renderPreviewMessageRow(m) {
+  const time = new Date(m.timestamp).toLocaleString();
+  const attachments = (m.attachments || [])
+    .map((a) =>
+      a.contentType && a.contentType.startsWith('image/')
+        ? `<img class="server-preview-message-attachment" src="${escapeHtml(a.url)}" alt="${escapeHtml(a.name)}" />`
+        : `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>`
+    )
+    .join('');
+  const embeds = (m.embeds || []).map(renderPreviewEmbed).join('');
+  return `
+    <div class="server-preview-message" data-message-id="${m.id}">
+      <img class="avatar" src="${escapeHtml(m.authorAvatar)}" alt="" />
+      <div class="server-preview-message-body">
+        <div class="server-preview-message-meta"><strong>${escapeHtml(m.authorTag)}</strong>${m.bot ? ' 🤖' : ''} · ${escapeHtml(time)}</div>
+        ${m.content ? `<div class="server-preview-message-content">${linkifyEscaped(m.content)}</div>` : ''}
+        ${attachments}
+        ${embeds}
+      </div>
+      <button type="button" class="server-preview-message-delete" data-preview-delete-message="${m.id}" title="Delete message">✕</button>
+    </div>`;
+}
+
+function wirePreviewMessageDeleteButtons(scope) {
+  scope.querySelectorAll('[data-preview-delete-message]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('Delete this message?')) return;
+      const messageId = btn.dataset.previewDeleteMessage;
+      const res = await fetch(`/api/admin/preview/${previewGuildId}/channels/${previewActiveChannelId}/messages/${messageId}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      if (res.ok) btn.closest('.server-preview-message')?.remove();
+    });
+  });
+}
+
+function renderPreviewMessages(messages, { append } = {}) {
   const messagesEl = document.getElementById('preview-messages');
-  if (messages.length === 0) {
-    messagesEl.innerHTML = '<p class="muted small">No messages yet.</p>';
+
+  if (!append) {
+    if (messages.length === 0) {
+      messagesEl.innerHTML = '<p class="muted small">No messages yet.</p>';
+      return;
+    }
+    messagesEl.innerHTML =
+      (previewHasMoreMessages ? '<button type="button" class="secondary-button server-preview-load-older" id="preview-load-older">Load older messages</button>' : '') +
+      messages.map(renderPreviewMessageRow).join('');
+    document.getElementById('preview-load-older')?.addEventListener('click', loadOlderPreviewMessages);
+    wirePreviewMessageDeleteButtons(messagesEl);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
     return;
   }
-  messagesEl.innerHTML = messages
-    .map((m) => {
-      const time = new Date(m.timestamp).toLocaleString();
-      const attachments = (m.attachments || [])
-        .map((a) =>
-          a.contentType && a.contentType.startsWith('image/')
-            ? `<img class="server-preview-message-attachment" src="${escapeHtml(a.url)}" alt="${escapeHtml(a.name)}" />`
-            : `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>`
-        )
-        .join('');
-      return `
-        <div class="server-preview-message">
-          <img class="avatar" src="${escapeHtml(m.authorAvatar)}" alt="" />
-          <div class="server-preview-message-body">
-            <div class="server-preview-message-meta"><strong>${escapeHtml(m.authorTag)}</strong>${m.bot ? ' 🤖' : ''} · ${escapeHtml(time)}</div>
-            ${m.content ? `<div class="server-preview-message-content">${escapeHtml(m.content)}</div>` : ''}
-            ${attachments}
-          </div>
-        </div>`;
-    })
-    .join('');
-  messagesEl.scrollTop = messagesEl.scrollHeight;
+
+  // Prepending older messages — keep the scroll position steady on the
+  // message that was at the top before, instead of jumping the view.
+  const anchor = messagesEl.querySelector('.server-preview-message, .server-preview-load-older');
+  const anchorOffset = anchor ? anchor.offsetTop - messagesEl.scrollTop : 0;
+  document.getElementById('preview-load-older')?.remove();
+  const html = (previewHasMoreMessages ? '<button type="button" class="secondary-button server-preview-load-older" id="preview-load-older">Load older messages</button>' : '') + messages.map(renderPreviewMessageRow).join('');
+  messagesEl.insertAdjacentHTML('afterbegin', html);
+  document.getElementById('preview-load-older')?.addEventListener('click', loadOlderPreviewMessages);
+  wirePreviewMessageDeleteButtons(messagesEl);
+  if (anchor) messagesEl.scrollTop = anchor.offsetTop - anchorOffset;
 }
 
 async function sendPreviewMessage() {
@@ -945,8 +1047,98 @@ async function sendPreviewMessage() {
 
 document.getElementById('preview-message-send')?.addEventListener('click', sendPreviewMessage);
 document.getElementById('preview-message-input')?.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') sendPreviewMessage();
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendPreviewMessage();
+  }
 });
+
+// This composer needs its own @mention autocomplete because the page-wide
+// one (wireMentionAutocomplete, above) always searches/sends against
+// selectedGuildId — the guild picked in the main dashboard switcher, which
+// can easily be a different server than the one currently open in this
+// preview panel.
+function wirePreviewMentionAutocomplete() {
+  const input = document.getElementById('preview-message-input');
+  if (!input) return;
+  let dropdown = null;
+  let debounceTimer = null;
+  let atIndex = -1;
+
+  function close() {
+    if (dropdown) {
+      dropdown.remove();
+      dropdown = null;
+    }
+  }
+
+  function select(type, id) {
+    const value = input.value;
+    const caret = input.selectionStart;
+    const token = type === 'role' ? `<@&${id}> ` : `<@${id}> `;
+    input.value = value.slice(0, atIndex) + token + value.slice(caret);
+    const newCaret = atIndex + token.length;
+    input.focus();
+    input.setSelectionRange(newCaret, newCaret);
+    close();
+  }
+
+  function render(members, roles) {
+    close();
+    const rows = [
+      ...roles.map((r) => ({ type: 'role', id: r.id, label: r.name, color: r.color })),
+      ...members.map((m) => ({ type: 'user', id: m.id, label: m.tag, avatar: m.avatar })),
+    ].slice(0, 10);
+    if (rows.length === 0) return;
+
+    dropdown = document.createElement('div');
+    dropdown.className = 'mention-dropdown';
+    dropdown.innerHTML = rows
+      .map(
+        (r) => `
+      <div class="mention-result" data-type="${r.type}" data-id="${r.id}">
+        ${r.type === 'role' ? `<span class="mention-role-dot" style="background:${r.color || '#99aab5'}"></span>` : `<img src="${r.avatar}" alt="" />`}
+        <span class="mention-label">${escapeHtml(r.label)}</span>
+        <span class="mention-tag mention-tag-${r.type}">${r.type === 'role' ? 'Role' : 'User'}</span>
+      </div>`
+      )
+      .join('');
+    document.body.appendChild(dropdown);
+    const rect = input.getBoundingClientRect();
+    dropdown.style.left = `${rect.left}px`;
+    dropdown.style.top = `${rect.bottom + 4}px`;
+    dropdown.style.width = `${Math.max(rect.width, 220)}px`;
+    dropdown.querySelectorAll('[data-id]').forEach((row) => {
+      row.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        select(row.dataset.type, row.dataset.id);
+      });
+    });
+  }
+
+  input.addEventListener('input', () => {
+    const value = input.value;
+    const caret = input.selectionStart;
+    const textBeforeCaret = value.slice(0, caret);
+    const foundAt = textBeforeCaret.lastIndexOf('@');
+    if (foundAt === -1 || /\s/.test(textBeforeCaret.slice(foundAt + 1))) {
+      close();
+      return;
+    }
+    atIndex = foundAt;
+    const query = textBeforeCaret.slice(foundAt + 1);
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(async () => {
+      if (!previewGuildId) return;
+      const membersRes = await previewApi(`/api/members?search=${encodeURIComponent(query)}`);
+      const members = membersRes.ok ? await membersRes.json() : [];
+      const matchingRoles = query ? previewRolesCache.filter((r) => r.name.toLowerCase().includes(query.toLowerCase())) : previewRolesCache;
+      render(members, matchingRoles.slice(0, 5));
+    }, 200);
+  });
+  input.addEventListener('blur', () => setTimeout(close, 150));
+}
+wirePreviewMentionAutocomplete();
 
 async function refreshPreviewMembers(query) {
   const container = document.getElementById('preview-member-list');
@@ -965,8 +1157,17 @@ async function refreshPreviewMembers(query) {
         .join('');
       return `
         <div class="server-preview-member">
-          <div class="server-preview-member-name">${escapeHtml(m.tag)}</div>
+          <div class="server-preview-member-name">${escapeHtml(m.tag)}${m.bot ? ' 🤖' : ''}</div>
           <div>${roleChips}</div>
+          ${
+            m.bot
+              ? ''
+              : `<div class="server-preview-member-actions">
+                  <button type="button" data-preview-mod="timeout" data-user="${m.id}">Timeout 10m</button>
+                  <button type="button" data-preview-mod="kick" data-user="${m.id}">Kick</button>
+                  <button type="button" class="danger" data-preview-mod="ban" data-user="${m.id}">Ban</button>
+                </div>`
+          }
         </div>`;
     })
     .join('');
@@ -979,6 +1180,26 @@ async function refreshPreviewMembers(query) {
         body: JSON.stringify({ userId: chip.dataset.user, roleId: chip.dataset.role }),
       });
       if (res.ok) refreshPreviewMembers(document.getElementById('preview-member-search').value);
+    });
+  });
+
+  container.querySelectorAll('[data-preview-mod]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.previewMod;
+      const userId = btn.dataset.user;
+      if (action === 'ban' && !confirm('Ban this member?')) return;
+      if (action === 'kick' && !confirm('Kick this member?')) return;
+      const path = action === 'timeout' ? '/api/moderation/timeout' : `/api/moderation/${action}`;
+      const body = action === 'timeout' ? { userId, minutes: 10, reason: 'Owner server preview' } : { userId, reason: 'Owner server preview' };
+      const res = await previewApi(path, { method: 'POST', body: JSON.stringify(body) });
+      const feedback = document.getElementById('preview-feedback');
+      if (res.ok) {
+        setFeedback(feedback, `${action} applied.`, true);
+        if (action === 'kick' || action === 'ban') refreshPreviewMembers(document.getElementById('preview-member-search').value);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setFeedback(feedback, data.error || `Failed to ${action}.`, false);
+      }
     });
   });
 }

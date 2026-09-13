@@ -574,6 +574,26 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     res.json({ guildName: guild.name, guildIcon: guild.iconURL({ size: 64 }), categories, channels });
   });
 
+  // Turns raw <@id>/<@&id>/<#id> mention syntax into readable @Name/#name text
+  // for display — best-effort: an ID that isn't cached (member left, role/
+  // channel deleted) is left as the original raw mention rather than
+  // guessed at.
+  function resolveMentionsForDisplay(guild, content) {
+    return (content || '')
+      .replace(/<@!?(\d+)>/g, (raw, id) => {
+        const member = guild.members.cache.get(id);
+        return member ? `@${member.displayName}` : raw;
+      })
+      .replace(/<@&(\d+)>/g, (raw, id) => {
+        const role = guild.roles.cache.get(id);
+        return role ? `@${role.name}` : raw;
+      })
+      .replace(/<#(\d+)>/g, (raw, id) => {
+        const channel = guild.channels.cache.get(id);
+        return channel ? `#${channel.name}` : raw;
+      });
+  }
+
   app.get('/api/admin/preview/:guildId/messages', requireOwner, async (req, res) => {
     const guild = client.guilds.cache.get(req.params.guildId);
     if (!guild) return res.status(404).json({ error: 'Bot is not in that server' });
@@ -585,7 +605,12 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       const channel = await client.channels.fetch(channelId);
       if (!channel?.isTextBased()) return res.status(400).json({ error: 'That channel has no messages' });
       const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 100);
-      const fetched = await channel.messages.fetch({ limit });
+      // `before` (a message ID) pages further back in history — the "Load
+      // older messages" button on the client passes the currently-oldest
+      // loaded message's ID here.
+      const fetchOptions = { limit };
+      if (req.query.before) fetchOptions.before = req.query.before;
+      const fetched = await channel.messages.fetch(fetchOptions);
       const messages = [...fetched.values()]
         .reverse() // Discord.js returns newest-first; the UI wants oldest-first like a real chat log
         .map((m) => ({
@@ -594,11 +619,37 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
           authorTag: m.author.tag,
           authorAvatar: m.author.displayAvatarURL({ size: 32 }),
           bot: m.author.bot,
-          content: m.content,
+          content: resolveMentionsForDisplay(guild, m.content),
           timestamp: m.createdAt,
           attachments: [...m.attachments.values()].map((a) => ({ url: a.url, name: a.name, contentType: a.contentType })),
+          embeds: m.embeds.map((e) => ({
+            title: e.title || null,
+            description: e.description ? resolveMentionsForDisplay(guild, e.description) : null,
+            url: e.url || null,
+            color: e.color != null ? `#${e.color.toString(16).padStart(6, '0')}` : null,
+            author: e.author?.name || null,
+            footer: e.footer?.text || null,
+            image: e.image?.url || null,
+            thumbnail: e.thumbnail?.url || null,
+            fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })),
+          })),
         }));
       res.json(messages);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/admin/preview/:guildId/channels/:channelId/messages/:messageId', requireOwner, async (req, res) => {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: 'Bot is not in that server' });
+    try {
+      const channel = await client.channels.fetch(req.params.channelId);
+      if (!channel?.isTextBased()) return res.status(400).json({ error: 'Invalid channel' });
+      const message = await channel.messages.fetch(req.params.messageId);
+      await message.delete();
+      audit(guild.id, 'Deleted message (owner server preview)', `#${channel.name}`);
+      res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
