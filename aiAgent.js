@@ -15,11 +15,14 @@
 const http = require('http');
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-// The account confirmed this exact model works via Groq's own Playground —
-// llama-3.x models kept 404ing as "not found" even after a fresh key, so
-// this account apparently only has the gpt-oss family enabled. See
-// aiAutomod.js for the smaller sibling used there.
-const MODEL = 'openai/gpt-oss-120b';
+// gpt-oss-120b kept hitting this account's 8000-tokens-per-minute ceiling
+// after just one or two tool-calling round-trips, even with the trimmed
+// tool schema — a single non-trivial multi-step request (a few Groq calls,
+// each resending the growing conversation) can approach that limit on its
+// own. aiAutomod.js's smaller model (gpt-oss-20b) never has this problem,
+// so the agent now defaults to it too — same model family, same account,
+// just cheaper per call, which matters far more here than raw capability.
+const MODEL = 'openai/gpt-oss-20b';
 // Owner-only "switch model" picker in the dashboard AI chat — the exact
 // list the owner asked for, verbatim. Note for whoever reads this next:
 // whisper-large-v3(-turbo) (audio transcription, a different multipart-
@@ -968,11 +971,16 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
       }
 
       actions.push({ tool: call.function.name, args, status, ok: status >= 200 && status < 300 });
+      // Every tool result gets resent in full on every subsequent Groq call
+      // this turn (the conversation only grows) — a multi-step task can
+      // otherwise burn through the tight per-minute token budget on
+      // resending its own earlier lookups alone. 1200 chars is still plenty
+      // for the model to work with (IDs, names, short confirmations).
       messages.push({
         role: 'tool',
         tool_call_id: call.id,
         name: call.function.name,
-        content: JSON.stringify(resultBody ?? {}).slice(0, 4000),
+        content: JSON.stringify(resultBody ?? {}).slice(0, 1200),
       });
     }
   }
