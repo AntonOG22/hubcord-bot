@@ -302,9 +302,10 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
   // or fill storage, even though they're otherwise correctly auth-gated.
   // Keyed by session userId (falls back to IP pre-login, though both routes
   // already require a session via requireGuildAccess).
-  function makeRateLimiter({ windowMs, max }) {
+  function makeRateLimiter({ windowMs, max, exemptOwner }) {
     const hits = new Map(); // key -> array of timestamps
     return function rateLimit(req, res, next) {
+      if (exemptOwner && isOwner(req)) return next(); // the one real owner account never gets throttled
       const key = req.session?.userId || req.ip;
       const now = Date.now();
       const recent = (hits.get(key) || []).filter((t) => now - t < windowMs);
@@ -318,7 +319,7 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       next();
     };
   }
-  const aiChatRateLimit = makeRateLimiter({ windowMs: 60 * 1000, max: 12 }); // ~1 msg/5s sustained
+  const aiChatRateLimit = makeRateLimiter({ windowMs: 60 * 1000, max: 12, exemptOwner: true }); // ~1 msg/5s sustained for everyone else, unlimited for the owner
   const uploadRateLimit = makeRateLimiter({ windowMs: 60 * 1000, max: 20 });
 
   app.get('/auth/login', (req, res) => {
@@ -2336,7 +2337,7 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       console.error('AI agent used without GROQ_API_KEY configured');
       return res.status(503).json({ failed: true });
     }
-    const { message, history } = req.body || {};
+    const { message, history, model } = req.body || {};
     if (!message || typeof message !== 'string' || !message.trim()) {
       return res.status(400).json({ failed: true });
     }
@@ -2345,6 +2346,9 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
           .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
           .slice(-20)
       : [];
+    // Only the owner can pick a different model — everyone else always gets
+    // aiAgent.js's own default, regardless of what a request body claims.
+    const modelOverride = isOwner(req) && aiAgent.ALLOWED_MODELS.includes(model) ? model : undefined;
 
     try {
       const result = await aiAgent.runAgentTurn({
@@ -2355,6 +2359,7 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
         guildName: req.guild.name,
         history: safeHistory,
         userMessage: message.trim().slice(0, 2000),
+        model: modelOverride,
       });
       if (result.actions.length) {
         audit(req.guildId, 'AI agent', `"${message.trim().slice(0, 100)}" → ${result.actions.map((a) => a.tool).join(', ')}`);

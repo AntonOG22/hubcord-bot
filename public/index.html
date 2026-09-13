@@ -1569,6 +1569,12 @@
         </div>
         <button id="ai-close-btn" class="ai-close-btn" aria-label="Close">✕</button>
       </div>
+      <select id="ai-model-select" class="hidden" title="Model (owner only)">
+        <option value="openai/gpt-oss-120b">gpt-oss-120b</option>
+        <option value="openai/gpt-oss-20b">gpt-oss-20b</option>
+        <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+        <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+      </select>
       <div id="ai-messages" class="ai-messages">
         <div class="ai-msg ai-msg-assistant">Hi! I can create panels, moderate members, change settings, send messages — anything this dashboard can do. What do you need?</div>
       </div>
@@ -1579,6 +1585,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

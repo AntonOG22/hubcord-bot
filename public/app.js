@@ -1564,6 +1564,7 @@ function init() {
   document.getElementById('topbar-avatar').src = me.avatar;
   document.getElementById('topbar-username').textContent = me.username;
   document.getElementById('admin-nav-button').classList.toggle('hidden', !me.isOwner);
+  document.getElementById('ai-model-select').classList.toggle('hidden', !me.isOwner);
   refreshGuildSelect();
 
   if (initialized) {
@@ -4316,7 +4317,7 @@ aiForm.addEventListener('submit', async (e) => {
   try {
     const res = await api('/api/ai/chat', {
       method: 'POST',
-      body: JSON.stringify({ message: text, history: aiHistory }),
+      body: JSON.stringify({ message: text, history: aiHistory, model: document.getElementById('ai-model-select').value }),
     });
     thinking.remove();
     if (!res.ok) {

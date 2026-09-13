@@ -20,6 +20,12 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 // this account apparently only has the gpt-oss family enabled. See
 // aiAutomod.js for the smaller sibling used there.
 const MODEL = 'openai/gpt-oss-120b';
+// Owner-only "switch model" picker in the dashboard AI chat — gpt-oss-120b/20b
+// are confirmed working on this account (see the comment above); the llama-3.x
+// ones are included as options to try since Groq access can change over time,
+// but were 404ing as of when this was written. Not offered to anyone else —
+// dashboard.js only honors `model` in the request body when isOwner(req).
+const ALLOWED_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
 const MAX_TOOL_ITERATIONS = 6;
 
 const SYSTEM_PROMPT = `You are the built-in assistant inside the Emerald Discord bot's admin dashboard, currently helping manage the server "{{guildName}}".
@@ -680,7 +686,8 @@ function callInternalApi({ port, method, path, guildId, cookieHeader, body }) {
 // Runs one user turn to completion, including any number of tool-call
 // round-trips, and returns the final natural-language reply plus a log of
 // every action actually taken (or attempted).
-async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, history, userMessage }) {
+async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, history, userMessage, model }) {
+  const activeModel = ALLOWED_MODELS.includes(model) ? model : MODEL;
   if (!apiKey) throw new Error('AI agent is not configured (missing API key)');
 
   const messages = [
@@ -699,7 +706,7 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
-          model: MODEL,
+          model: activeModel,
           messages,
           tools: TOOLS.map(toGroqTool),
           tool_choice: 'auto',
@@ -851,4 +858,4 @@ async function confirmAction({ port, cookieHeader, guildId, tool: toolName, args
   return { tool: toolName, status: dispatched.status, ok: dispatched.status >= 200 && dispatched.status < 300, body: dispatched.body };
 }
 
-module.exports = { runAgentTurn, confirmAction, TOOLS };
+module.exports = { runAgentTurn, confirmAction, TOOLS, ALLOWED_MODELS };
