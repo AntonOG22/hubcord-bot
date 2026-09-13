@@ -2009,6 +2009,13 @@ input[type="radio"]:checked::after {
 .server-preview {
   display: grid;
   grid-template-columns: 220px 1fr 240px;
+  /* Without this, an implicit "auto" row sizes to its tallest child's
+     natural content height instead of the 560px set below — so a channel
+     list or member list longer than that just grew the whole grid (or got
+     clipped by overflow:hidden) instead of scrolling inside its own bounded
+     560px column. This pins the row to that exact height so each column's
+     own overflow-y:auto actually has something to scroll within. */
+  grid-template-rows: 560px;
   gap: 1px;
   margin-top: 14px;
   height: 560px;

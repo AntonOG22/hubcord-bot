@@ -172,7 +172,12 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       httpOnly: true,
     })
   );
-  app.use(express.static(path.join(__dirname, 'public')));
+  // no-cache (NOT no-store) means the browser still keeps a local copy but
+  // must always revalidate it with the server first (a fast 304 if nothing
+  // changed) instead of trusting a stale copy — otherwise a deploy that
+  // changes app.js/style.css can silently keep serving the old versions to
+  // anyone who already has them cached, with no visible sign anything's wrong.
+  app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
   const startedAt = Date.now();
 
