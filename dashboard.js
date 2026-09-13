@@ -538,6 +538,105 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     res.json({ channels });
   });
 
+  // ---------- Server Preview (owner-only, read-only Discord-like browser view) ----------
+  // Lets the owner browse any server the bot is in the same shape Discord
+  // itself renders it (categories, channels, recent messages) without
+  // needing to actually open Discord. Nothing here is hidden from that
+  // server's own members or admins — it's the same owner-only admin panel
+  // as everything else on this page, just a nicer way to look at servers
+  // the owner isn't personally a member/admin of. Sending messages, moving
+  // channels, and managing roles from this view reuse the exact same
+  // guild-scoped routes every other admin already has (requireGuildAccess
+  // already lets the owner act on any server the bot is in via the
+  // x-guild-id header) — this section only adds the two things that don't
+  // exist anywhere else yet: reading message history, and reordering channels.
+  app.get('/api/admin/preview/:guildId/structure', requireOwner, (req, res) => {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: 'Bot is not in that server' });
+
+    const categories = guild.channels.cache
+      .filter((c) => c.type === ChannelType.GuildCategory)
+      .sort((a, b) => a.position - b.position)
+      .map((c) => ({ id: c.id, name: c.name, position: c.position }));
+
+    const channels = guild.channels.cache
+      .filter((c) => c.type !== ChannelType.GuildCategory)
+      .sort((a, b) => a.position - b.position)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        parentId: c.parentId,
+        position: c.position,
+        isText: typeof c.isTextBased === 'function' && c.isTextBased(),
+      }));
+
+    res.json({ guildName: guild.name, guildIcon: guild.iconURL({ size: 64 }), categories, channels });
+  });
+
+  app.get('/api/admin/preview/:guildId/messages', requireOwner, async (req, res) => {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: 'Bot is not in that server' });
+    const channelId = req.query.channelId;
+    const channelMeta = channelId && guild.channels.cache.get(channelId);
+    if (!channelMeta) return res.status(400).json({ error: 'Invalid channel' });
+
+    try {
+      const channel = await client.channels.fetch(channelId);
+      if (!channel?.isTextBased()) return res.status(400).json({ error: 'That channel has no messages' });
+      const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 100);
+      const fetched = await channel.messages.fetch({ limit });
+      const messages = [...fetched.values()]
+        .reverse() // Discord.js returns newest-first; the UI wants oldest-first like a real chat log
+        .map((m) => ({
+          id: m.id,
+          authorId: m.author.id,
+          authorTag: m.author.tag,
+          authorAvatar: m.author.displayAvatarURL({ size: 32 }),
+          bot: m.author.bot,
+          content: m.content,
+          timestamp: m.createdAt,
+          attachments: [...m.attachments.values()].map((a) => ({ url: a.url, name: a.name, contentType: a.contentType })),
+        }));
+      res.json(messages);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Swaps a channel's position with its immediate neighbor within the same
+  // category (or top-level, if it has none) — a simple, safe "move up/down"
+  // rather than freeform drag-and-drop, which would need a lot more client
+  // logic for comparatively little real benefit here.
+  app.post('/api/admin/preview/:guildId/channels/reorder', requireOwner, async (req, res) => {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: 'Bot is not in that server' });
+    const { channelId, direction } = req.body || {};
+    const channel = guild.channels.cache.get(channelId);
+    if (!channel) return res.status(400).json({ error: 'Invalid channel' });
+    if (direction !== 'up' && direction !== 'down') return res.status(400).json({ error: 'direction must be "up" or "down"' });
+
+    try {
+      const siblings = [...guild.channels.cache
+        .filter((c) => c.parentId === channel.parentId && c.type === channel.type)
+        .values()]
+        .sort((a, b) => a.position - b.position);
+      const idx = siblings.findIndex((c) => c.id === channelId);
+      const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (swapIdx < 0 || swapIdx >= siblings.length) return res.json({ ok: true }); // already at that edge, nothing to do
+
+      const other = siblings[swapIdx];
+      await guild.channels.setPositions([
+        { channel: channel.id, position: other.position },
+        { channel: other.id, position: channel.position },
+      ]);
+      audit(guild.id, 'Reordered channel (owner server preview)', `${channel.name} moved ${direction}`);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   app.post('/api/admin/announcement', requireOwner, async (req, res) => {
     const { guildId, channelId, title, message } = req.body || {};
     if (!guildId || !channelId || !title || !message) {

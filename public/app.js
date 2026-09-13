@@ -736,6 +736,7 @@ function setupTabs() {
 // it is a UX nicety layered on top of the real, always-on server check, not
 // a replacement for it.
 let adminPollTimer = null;
+let adminGuildsCache = []; // populated by loadAdminOverview(), reused by the Server Preview search below
 
 function enterAdminTab() {
   loadAdminOverview();
@@ -761,6 +762,233 @@ function leaveAdminTab() {
   }
 }
 
+// ---------- Server Preview (owner-only Discord-like browser view) ----------
+// Deliberately does NOT use the shared api() helper / selectedGuildId — the
+// owner could have a totally different server open in the main dashboard
+// switcher while previewing this one, and api() always stamps whatever
+// selectedGuildId currently is onto the x-guild-id header. This has its own
+// small fetch wrapper so preview actions always target the previewed
+// server, never whatever's selected elsewhere on the page.
+let previewGuildId = null;
+let previewChannels = [];
+let previewCategories = [];
+let previewActiveChannelId = null;
+let previewRolesCache = [];
+
+function previewApi(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (previewGuildId) headers['x-guild-id'] = previewGuildId;
+  return fetch(path, { ...options, credentials: 'same-origin', headers });
+}
+
+function populatePreviewGuildOptions() {
+  const list = document.getElementById('preview-guild-options');
+  if (!list) return;
+  list.innerHTML = adminGuildsCache.map((g) => `<option value="${escapeHtml(g.name)}" data-id="${g.id}"></option>`).join('');
+}
+
+document.getElementById('preview-guild-search')?.addEventListener('change', (e) => {
+  const match = adminGuildsCache.find((g) => g.name === e.target.value);
+  if (match) loadPreviewGuild(match.id);
+});
+
+async function loadPreviewGuild(guildId) {
+  const feedback = document.getElementById('preview-feedback');
+  setFeedback(feedback, '', true);
+  previewGuildId = guildId;
+  previewActiveChannelId = null;
+
+  const [structureRes, rolesRes] = await Promise.all([
+    fetch(`/api/admin/preview/${guildId}/structure`, { credentials: 'same-origin' }),
+    previewApi('/api/roles'),
+  ]);
+  if (!structureRes.ok) {
+    const data = await structureRes.json().catch(() => ({}));
+    setFeedback(feedback, data.error || 'Could not load that server.', false);
+    return;
+  }
+  const structure = await structureRes.json();
+  previewCategories = structure.categories;
+  previewChannels = structure.channels;
+  previewRolesCache = rolesRes.ok ? await rolesRes.json() : [];
+
+  document.getElementById('preview-empty-hint').classList.add('hidden');
+  document.getElementById('preview-shell').classList.remove('hidden');
+  document.getElementById('preview-guild-name').textContent = structure.guildName;
+
+  renderPreviewChannelList();
+  document.getElementById('preview-channel-header').textContent = '— select a channel —';
+  document.getElementById('preview-messages').innerHTML = '';
+  document.getElementById('preview-message-input').disabled = true;
+  document.getElementById('preview-message-send').disabled = true;
+  refreshPreviewMembers('');
+}
+
+const PREVIEW_CHANNEL_TYPE_ICON = { 0: '#', 5: '📢', 2: '🔊', 13: '🔊' }; // GuildText, GuildAnnouncement, GuildVoice, GuildStageVoice
+
+function renderPreviewChannelList() {
+  const container = document.getElementById('preview-channel-list');
+  const topLevel = previewChannels.filter((c) => !c.parentId).sort((a, b) => a.position - b.position);
+  const byCategory = [...previewCategories].sort((a, b) => a.position - b.position);
+
+  const channelRow = (c) => `
+    <div class="server-preview-channel-row">
+      <button type="button" class="server-preview-channel-btn ${c.id === previewActiveChannelId ? 'active' : ''}" data-preview-channel="${c.id}">
+        ${PREVIEW_CHANNEL_TYPE_ICON[c.type] || '#'} ${escapeHtml(c.name)}
+      </button>
+      <button type="button" class="server-preview-move-btn" data-preview-move="${c.id}" data-dir="up" title="Move up">▲</button>
+      <button type="button" class="server-preview-move-btn" data-preview-move="${c.id}" data-dir="down" title="Move down">▼</button>
+    </div>`;
+
+  let html = topLevel.map(channelRow).join('');
+  for (const cat of byCategory) {
+    const inCat = previewChannels.filter((c) => c.parentId === cat.id).sort((a, b) => a.position - b.position);
+    html += `<div class="server-preview-category">${escapeHtml(cat.name)}</div>${inCat.map(channelRow).join('')}`;
+  }
+  container.innerHTML = html || '<p class="muted small">No channels.</p>';
+
+  container.querySelectorAll('[data-preview-channel]').forEach((btn) => {
+    btn.addEventListener('click', () => selectPreviewChannel(btn.dataset.previewChannel));
+  });
+  container.querySelectorAll('[data-preview-move]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await fetch(`/api/admin/preview/${previewGuildId}/channels/reorder`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channelId: btn.dataset.previewMove, direction: btn.dataset.dir }),
+      });
+      const structureRes = await fetch(`/api/admin/preview/${previewGuildId}/structure`, { credentials: 'same-origin' });
+      if (structureRes.ok) {
+        const structure = await structureRes.json();
+        previewCategories = structure.categories;
+        previewChannels = structure.channels;
+        renderPreviewChannelList();
+      }
+    });
+  });
+}
+
+async function selectPreviewChannel(channelId) {
+  previewActiveChannelId = channelId;
+  renderPreviewChannelList();
+  const channel = previewChannels.find((c) => c.id === channelId);
+  document.getElementById('preview-channel-header').textContent = `${PREVIEW_CHANNEL_TYPE_ICON[channel?.type] || '#'} ${channel?.name || ''}`;
+
+  const input = document.getElementById('preview-message-input');
+  const sendBtn = document.getElementById('preview-message-send');
+  const canSend = !!channel?.isText;
+  input.disabled = !canSend;
+  sendBtn.disabled = !canSend;
+
+  const messagesEl = document.getElementById('preview-messages');
+  if (!channel?.isText) {
+    messagesEl.innerHTML = '<p class="muted small">This channel has no text messages to show.</p>';
+    return;
+  }
+  messagesEl.innerHTML = '<p class="muted small">Loading…</p>';
+  const res = await fetch(`/api/admin/preview/${previewGuildId}/messages?channelId=${channelId}&limit=50`, { credentials: 'same-origin' });
+  if (!res.ok) {
+    messagesEl.innerHTML = '<p class="muted small">Could not load messages.</p>';
+    return;
+  }
+  const messages = await res.json();
+  renderPreviewMessages(messages);
+}
+
+function renderPreviewMessages(messages) {
+  const messagesEl = document.getElementById('preview-messages');
+  if (messages.length === 0) {
+    messagesEl.innerHTML = '<p class="muted small">No messages yet.</p>';
+    return;
+  }
+  messagesEl.innerHTML = messages
+    .map((m) => {
+      const time = new Date(m.timestamp).toLocaleString();
+      const attachments = (m.attachments || [])
+        .map((a) =>
+          a.contentType && a.contentType.startsWith('image/')
+            ? `<img class="server-preview-message-attachment" src="${escapeHtml(a.url)}" alt="${escapeHtml(a.name)}" />`
+            : `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>`
+        )
+        .join('');
+      return `
+        <div class="server-preview-message">
+          <img class="avatar" src="${escapeHtml(m.authorAvatar)}" alt="" />
+          <div class="server-preview-message-body">
+            <div class="server-preview-message-meta"><strong>${escapeHtml(m.authorTag)}</strong>${m.bot ? ' 🤖' : ''} · ${escapeHtml(time)}</div>
+            ${m.content ? `<div class="server-preview-message-content">${escapeHtml(m.content)}</div>` : ''}
+            ${attachments}
+          </div>
+        </div>`;
+    })
+    .join('');
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function sendPreviewMessage() {
+  const input = document.getElementById('preview-message-input');
+  const text = input.value.trim();
+  if (!text || !previewActiveChannelId) return;
+  const res = await previewApi('/api/send', {
+    method: 'POST',
+    body: JSON.stringify({ channelId: previewActiveChannelId, message: text }),
+  });
+  if (res.ok) {
+    input.value = '';
+    selectPreviewChannel(previewActiveChannelId); // reload so the sent message shows up
+  } else {
+    const data = await res.json().catch(() => ({}));
+    setFeedback(document.getElementById('preview-feedback'), data.error || 'Failed to send.', false);
+  }
+}
+
+document.getElementById('preview-message-send')?.addEventListener('click', sendPreviewMessage);
+document.getElementById('preview-message-input')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendPreviewMessage();
+});
+
+async function refreshPreviewMembers(query) {
+  const container = document.getElementById('preview-member-list');
+  if (!previewGuildId) return;
+  const res = await previewApi(`/api/members?search=${encodeURIComponent(query || '')}`);
+  if (!res.ok) return;
+  const members = await res.json();
+
+  container.innerHTML = members
+    .map((m) => {
+      const roleChips = previewRolesCache
+        .map((r) => {
+          const has = m.roles.some((mr) => mr.id === r.id);
+          return `<span class="server-preview-role-chip ${has ? 'has-role' : ''}" style="color:${has ? r.color : ''}" data-preview-role-toggle data-user="${m.id}" data-role="${r.id}" data-has="${has}">${escapeHtml(r.name)}</span>`;
+        })
+        .join('');
+      return `
+        <div class="server-preview-member">
+          <div class="server-preview-member-name">${escapeHtml(m.tag)}</div>
+          <div>${roleChips}</div>
+        </div>`;
+    })
+    .join('');
+
+  container.querySelectorAll('[data-preview-role-toggle]').forEach((chip) => {
+    chip.addEventListener('click', async () => {
+      const hasRole = chip.dataset.has === 'true';
+      const res = await previewApi(hasRole ? '/api/roles/remove' : '/api/roles/add', {
+        method: 'POST',
+        body: JSON.stringify({ userId: chip.dataset.user, roleId: chip.dataset.role }),
+      });
+      if (res.ok) refreshPreviewMembers(document.getElementById('preview-member-search').value);
+    });
+  });
+}
+
+let previewMemberSearchTimer = null;
+document.getElementById('preview-member-search')?.addEventListener('input', (e) => {
+  clearTimeout(previewMemberSearchTimer);
+  previewMemberSearchTimer = setTimeout(() => refreshPreviewMembers(e.target.value), 300);
+});
+
 async function loadAdminOverview() {
   const res = await api('/api/admin/overview');
   if (!res.ok) {
@@ -770,6 +998,8 @@ async function loadAdminOverview() {
     return;
   }
   const data = await res.json();
+  adminGuildsCache = data.guilds;
+  populatePreviewGuildOptions();
 
   document.getElementById('admin-total-guilds').textContent = data.totalGuilds;
   document.getElementById('admin-total-members').textContent = data.totalMembers.toLocaleString();

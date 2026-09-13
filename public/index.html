@@ -1518,6 +1518,40 @@
             <p class="muted small">Jump straight into any server's full dashboard — moderation, tickets, automod, everything — regardless of your own permissions there. The switch on each row hides the Emerald watermark on that server's embeds only (join/leave messages, tickets, role panels, everything) — official announcements/broadcasts always keep it, since that's what proves they're really from the Emerald team.</p>
             <div id="admin-guild-list" class="scroll-list tall"></div>
           </section>
+
+          <section class="card wide">
+            <h2>Server Preview</h2>
+            <p class="muted small">A live, Discord-shaped view of any server the bot is in — channels, recent messages, sending as Emerald, moving channels, and managing roles, all from here instead of opening Discord itself.</p>
+
+            <label class="field-label" for="preview-guild-search">Server</label>
+            <input id="preview-guild-search" type="text" list="preview-guild-options" placeholder="Type a server name…" autocomplete="off" />
+            <datalist id="preview-guild-options"></datalist>
+
+            <div id="preview-empty-hint" class="muted small" style="margin-top:12px">Pick a server above to load it.</div>
+
+            <div id="preview-shell" class="server-preview hidden">
+              <div class="server-preview-sidebar">
+                <div class="server-preview-guild-name" id="preview-guild-name"></div>
+                <div id="preview-channel-list" class="server-preview-channels"></div>
+              </div>
+
+              <div class="server-preview-main">
+                <div class="server-preview-header" id="preview-channel-header">— select a channel —</div>
+                <div id="preview-messages" class="server-preview-messages"></div>
+                <div class="server-preview-composer">
+                  <input id="preview-message-input" type="text" placeholder="Message as Emerald…" maxlength="2000" disabled />
+                  <button id="preview-message-send" class="primary-button" disabled>Send</button>
+                </div>
+              </div>
+
+              <div class="server-preview-members">
+                <label class="field-label" for="preview-member-search">Members &amp; Roles</label>
+                <input id="preview-member-search" type="text" placeholder="Search members…" autocomplete="off" />
+                <div id="preview-member-list" class="server-preview-member-list"></div>
+              </div>
+            </div>
+            <p id="preview-feedback" class="feedback-text"></p>
+          </section>
         </div>
       </section>
 

@@ -2003,3 +2003,226 @@ input[type="radio"]:checked::after {
     bottom: 16px;
   }
 }
+
+/* ---------- Server Preview (owner-only Discord-like view) ---------- */
+
+.server-preview {
+  display: grid;
+  grid-template-columns: 220px 1fr 240px;
+  gap: 1px;
+  margin-top: 14px;
+  height: 560px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.server-preview-sidebar,
+.server-preview-main,
+.server-preview-members {
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.server-preview-sidebar {
+  overflow-y: auto;
+  padding: 10px 0;
+}
+
+.server-preview-guild-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 4px 12px 10px;
+  color: var(--text);
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 6px;
+}
+
+.server-preview-category {
+  padding: 8px 10px 2px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-faint);
+}
+
+.server-preview-channel-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+}
+
+.server-preview-channel-btn {
+  flex: 1;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  padding: 6px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.server-preview-channel-btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.server-preview-channel-btn.active {
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.server-preview-move-btn {
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.server-preview-move-btn:hover {
+  color: var(--text);
+}
+
+.server-preview-header {
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.server-preview-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.server-preview-message {
+  display: flex;
+  gap: 10px;
+}
+
+.server-preview-message img.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.server-preview-message-body {
+  min-width: 0;
+}
+
+.server-preview-message-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 1px;
+}
+
+.server-preview-message-meta strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.server-preview-message-content {
+  font-size: 0.88rem;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.server-preview-message-attachment {
+  display: block;
+  margin-top: 4px;
+  max-width: 260px;
+  border-radius: var(--radius-sm);
+}
+
+.server-preview-composer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.server-preview-composer input {
+  flex: 1;
+}
+
+.server-preview-composer button {
+  margin: 0;
+}
+
+.server-preview-members {
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+
+.server-preview-member-list {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.server-preview-member {
+  background: var(--surface-3);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+}
+
+.server-preview-member-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.server-preview-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  margin: 2px 4px 0 0;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.server-preview-role-chip.has-role {
+  color: var(--text);
+  border-color: currentColor;
+}
+
+@media (max-width: 900px) {
+  .server-preview {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .server-preview-sidebar,
+  .server-preview-main,
+  .server-preview-members {
+    height: 320px;
+  }
+}
