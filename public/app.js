@@ -979,28 +979,71 @@ function renderPreviewComponentRow(row) {
   return `<div class="server-preview-component-row">${parts.join('')}</div>`;
 }
 
+function renderPreviewAttachment(a) {
+  const type = a.contentType || '';
+  const blur = a.spoiler ? ' server-preview-spoiler' : '';
+  if (a.isVoiceMessage) {
+    return `<div class="server-preview-voice-message">🎤 Voice message${a.duration ? ` (${Math.round(a.duration)}s)` : ''} — <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener">play</a></div>`;
+  }
+  if (type.startsWith('image/')) {
+    return `<img class="server-preview-message-attachment${blur}" src="${escapeHtml(a.url)}" alt="${escapeHtml(a.name)}" title="${a.spoiler ? 'Spoiler — click to view in a new tab' : escapeHtml(a.name)}" />`;
+  }
+  if (type.startsWith('video/')) {
+    return `<video class="server-preview-message-attachment${blur}" src="${escapeHtml(a.url)}" controls></video>`;
+  }
+  if (type.startsWith('audio/')) {
+    return `<audio src="${escapeHtml(a.url)}" controls></audio>`;
+  }
+  return `<a class="server-preview-file" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">📎 ${escapeHtml(a.name)}</a>`;
+}
+
 function renderPreviewMessageRow(m) {
+  if (m.system) {
+    const time = new Date(m.timestamp).toLocaleString();
+    return `<div class="server-preview-system-message" data-message-id="${m.id}">${escapeHtml(m.systemText || '')} <span class="server-preview-message-meta">· ${escapeHtml(time)}</span></div>`;
+  }
+
   const time = new Date(m.timestamp).toLocaleString();
-  const attachments = (m.attachments || [])
-    .map((a) =>
-      a.contentType && a.contentType.startsWith('image/')
-        ? `<img class="server-preview-message-attachment" src="${escapeHtml(a.url)}" alt="${escapeHtml(a.name)}" />`
-        : `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>`
-    )
-    .join('');
+  const attachments = (m.attachments || []).map(renderPreviewAttachment).join('');
   const embeds = (m.embeds || []).map(renderPreviewEmbed).join('');
   const components = (m.componentRows || []).length
     ? `<div class="server-preview-components">${m.componentRows.map(renderPreviewComponentRow).join('')}</div>`
     : '';
+  const stickers = (m.stickers || [])
+    .map((s) => `<img class="server-preview-sticker" src="${escapeHtml(s.url)}" alt="${escapeHtml(s.name)}" title="${escapeHtml(s.name)}" />`)
+    .join('');
+  const poll = m.poll
+    ? `<div class="server-preview-poll">
+        <div class="server-preview-poll-question">📊 ${escapeHtml(m.poll.question)}</div>
+        ${m.poll.answers
+          .map((a) => `<div class="server-preview-poll-answer">${a.emoji ? `${escapeHtml(a.emoji)} ` : ''}${escapeHtml(a.text)} — <strong>${a.votes}</strong> vote${a.votes === 1 ? '' : 's'}</div>`)
+          .join('')}
+      </div>`
+    : '';
+  const reactions = (m.reactions || []).length
+    ? `<div class="server-preview-reactions">${m.reactions.map((r) => `<span class="server-preview-reaction">${r.emoji} ${r.count}</span>`).join('')}</div>`
+    : '';
+  const replyLine = m.replyTo
+    ? `<div class="server-preview-reply-line">↪ Replying to ${m.replyTo.authorTag ? `<strong>${escapeHtml(m.replyTo.authorTag)}</strong>: ${escapeHtml(m.replyTo.content || '')}` : '<em>(original message deleted)</em>'}</div>`
+    : '';
+
   return `
     <div class="server-preview-message" data-message-id="${m.id}">
       <img class="avatar" src="${escapeHtml(m.authorAvatar)}" alt="" />
       <div class="server-preview-message-body">
-        <div class="server-preview-message-meta"><strong>${escapeHtml(m.authorTag)}</strong>${m.bot ? ' 🤖' : ''} · ${escapeHtml(time)}</div>
+        ${replyLine}
+        <div class="server-preview-message-meta">
+          <strong>${escapeHtml(m.authorTag)}</strong>
+          ${m.webhook ? ' <span class="server-preview-app-badge">APP</span>' : m.bot ? ' 🤖' : ''}
+          · ${escapeHtml(time)}${m.edited ? ' <span class="muted small">(edited)</span>' : ''}${m.pinned ? ' 📌' : ''}
+        </div>
         ${m.content ? `<div class="server-preview-message-content">${linkifyEscaped(m.content)}</div>` : ''}
         ${attachments}
+        ${stickers}
         ${embeds}
+        ${poll}
         ${components}
+        ${reactions}
       </div>
       <button type="button" class="server-preview-message-delete" data-preview-delete-message="${m.id}" title="Delete message">✕</button>
     </div>`;

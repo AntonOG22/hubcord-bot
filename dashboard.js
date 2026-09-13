@@ -599,6 +599,105 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       });
   }
 
+  // Discord's own "system message" types (pins, joins, boosts, thread
+  // creation, calls, channel renames, ...) have no `content` at all — Discord
+  // itself synthesizes the line you see from the message's `type`. {author}
+  // is filled in with the message author's display name below.
+  const SYSTEM_MESSAGE_LABELS = {
+    1: '{author} added a recipient.',
+    2: '{author} removed a recipient.',
+    3: '{author} started a call.',
+    4: '{author} changed the channel name.',
+    5: '{author} changed the channel icon.',
+    6: '📌 {author} pinned a message to this channel.',
+    7: '👋 {author} joined the server.',
+    8: '🚀 {author} just boosted the server!',
+    9: '🚀 {author} just boosted the server! This server has achieved Level 1!',
+    10: '🚀 {author} just boosted the server! This server has achieved Level 2!',
+    11: '🚀 {author} just boosted the server! This server has achieved Level 3!',
+    12: '{author} added a follower channel.',
+    18: '🧵 {author} started a thread.',
+    22: '{author} is enjoying the server so much they invited someone to join!',
+    25: '{author} purchased a role subscription.',
+    27: '🎙️ {author} started a stage.',
+    28: '🎙️ {author} ended the stage.',
+  };
+
+  async function mapPreviewMessage(guild, channel, m) {
+    let replyTo = null;
+    if (m.reference?.messageId) {
+      try {
+        const original = await channel.messages.fetch(m.reference.messageId);
+        replyTo = {
+          authorTag: original.author.tag,
+          content: resolveMentionsForDisplay(guild, original.content).slice(0, 150) || (original.embeds.length ? '(embed)' : '(no text content)'),
+        };
+      } catch {
+        replyTo = { authorTag: null, content: null }; // original message deleted/unavailable — still note that this WAS a reply
+      }
+    }
+
+    return {
+      id: m.id,
+      authorId: m.author.id,
+      authorTag: m.author.tag,
+      authorAvatar: m.author.displayAvatarURL({ size: 32 }),
+      bot: m.author.bot,
+      webhook: !!m.webhookId, // "APP"-style messages (custom-command webhooks, other integrations) — distinct from a real bot account
+      system: m.system,
+      systemText: m.system ? (SYSTEM_MESSAGE_LABELS[m.type] || `{author} triggered a system message (type ${m.type}).`).replace('{author}', m.member?.displayName || m.author.tag) : null,
+      edited: !!m.editedTimestamp,
+      pinned: !!m.pinned,
+      replyTo,
+      content: resolveMentionsForDisplay(guild, m.content),
+      timestamp: m.createdAt,
+      attachments: [...m.attachments.values()].map((a) => ({
+        url: a.url,
+        name: a.name,
+        contentType: a.contentType,
+        spoiler: a.spoiler,
+        // Voice messages (the waveform bubble) carry these two extra fields;
+        // absent on every normal attachment.
+        isVoiceMessage: !!a.duration,
+        duration: a.duration || null,
+      })),
+      embeds: m.embeds.map((e) => ({
+        title: e.title || null,
+        description: e.description ? resolveMentionsForDisplay(guild, e.description) : null,
+        url: e.url || null,
+        color: e.color != null ? `#${e.color.toString(16).padStart(6, '0')}` : null,
+        author: e.author?.name || null,
+        footer: e.footer?.text || null,
+        image: e.image?.url || null,
+        thumbnail: e.thumbnail?.url || null,
+        video: e.video?.url || null,
+        fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })),
+      })),
+      // Buttons/select menus attached under the message (ticket panels,
+      // role panels, giveaways, polls, etc.) — shown for a faithful
+      // preview, not wired to be clickable here.
+      componentRows: (m.components || []).map((row) =>
+        (row.components || []).map((c) => ({
+          type: c.type, // 2 = button, 3-8 = various select menus
+          label: c.label || null,
+          style: c.style || null, // button style: 1 Primary, 2 Secondary, 3 Success, 4 Danger, 5 Link
+          url: c.url || null,
+          disabled: !!c.disabled,
+          placeholder: c.placeholder || null,
+          emoji: c.emoji ? (c.emoji.id ? `<:${c.emoji.name}:${c.emoji.id}>` : c.emoji.name) : null,
+        }))
+      ),
+      stickers: [...m.stickers.values()].map((s) => ({ name: s.name, url: s.url })),
+      poll: m.poll
+        ? {
+            question: m.poll.question?.text || '',
+            answers: [...m.poll.answers.values()].map((a) => ({ text: a.text, emoji: a.emoji?.toString() || null, votes: a.voteCount ?? 0 })),
+          }
+        : null,
+      reactions: [...m.reactions.cache.values()].map((r) => ({ emoji: r.emoji.toString(), count: r.count })),
+    };
+  }
+
   app.get('/api/admin/preview/:guildId/messages', requireOwner, async (req, res) => {
     const guild = client.guilds.cache.get(req.params.guildId);
     if (!guild) return res.status(404).json({ error: 'Bot is not in that server' });
@@ -616,43 +715,8 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
       const fetchOptions = { limit };
       if (req.query.before) fetchOptions.before = req.query.before;
       const fetched = await channel.messages.fetch(fetchOptions);
-      const messages = [...fetched.values()]
-        .reverse() // Discord.js returns newest-first; the UI wants oldest-first like a real chat log
-        .map((m) => ({
-          id: m.id,
-          authorId: m.author.id,
-          authorTag: m.author.tag,
-          authorAvatar: m.author.displayAvatarURL({ size: 32 }),
-          bot: m.author.bot,
-          content: resolveMentionsForDisplay(guild, m.content),
-          timestamp: m.createdAt,
-          attachments: [...m.attachments.values()].map((a) => ({ url: a.url, name: a.name, contentType: a.contentType })),
-          embeds: m.embeds.map((e) => ({
-            title: e.title || null,
-            description: e.description ? resolveMentionsForDisplay(guild, e.description) : null,
-            url: e.url || null,
-            color: e.color != null ? `#${e.color.toString(16).padStart(6, '0')}` : null,
-            author: e.author?.name || null,
-            footer: e.footer?.text || null,
-            image: e.image?.url || null,
-            thumbnail: e.thumbnail?.url || null,
-            fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })),
-          })),
-          // Buttons/select menus attached under the message (ticket panels,
-          // role panels, giveaways, polls, etc.) — shown for a faithful
-          // preview, not wired to be clickable here.
-          componentRows: (m.components || []).map((row) =>
-            (row.components || []).map((c) => ({
-              type: c.type, // 2 = button, 3-8 = various select menus
-              label: c.label || null,
-              style: c.style || null, // button style: 1 Primary, 2 Secondary, 3 Success, 4 Danger, 5 Link
-              url: c.url || null,
-              disabled: !!c.disabled,
-              placeholder: c.placeholder || null,
-              emoji: c.emoji ? (c.emoji.id ? `<:${c.emoji.name}:${c.emoji.id}>` : c.emoji.name) : null,
-            }))
-          ),
-        }));
+      const ordered = [...fetched.values()].reverse(); // Discord.js returns newest-first; the UI wants oldest-first like a real chat log
+      const messages = await Promise.all(ordered.map((m) => mapPreviewMessage(guild, channel, m)));
       res.json(messages);
     } catch (err) {
       res.status(500).json({ error: err.message });
