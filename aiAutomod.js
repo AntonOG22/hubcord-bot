@@ -151,7 +151,14 @@ async function classify(apiKey, config, guildId, userId, content) {
       ],
       response_format: { type: 'json_object' },
       temperature: 0.1,
-      max_tokens: 200,
+      max_tokens: 300,
+      // gpt-oss is a reasoning model — without this, Groq mixes its internal
+      // "thinking" into the same content field as the JSON answer, which is
+      // exactly what was breaking JSON validation here ("json_validate_failed").
+      // 'low' effort + hiding the reasoning keeps this fast, cheap on the
+      // tight tokens-per-minute budget, and leaves `content` as pure JSON.
+      reasoning_effort: 'low',
+      reasoning_format: 'hidden',
     }),
   });
 

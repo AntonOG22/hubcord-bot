@@ -662,6 +662,13 @@ async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, hi
         tools: TOOLS.map(toGroqTool),
         tool_choice: 'auto',
         temperature: 0.3,
+        // gpt-oss is a reasoning model — 'low' effort keeps its internal
+        // "thinking" short instead of burning a large chunk of this
+        // account's tight tokens-per-minute budget on every turn, and
+        // 'hidden' keeps that reasoning out of the reply text entirely
+        // (only the final answer / tool calls end up in the response).
+        reasoning_effort: 'low',
+        reasoning_format: 'hidden',
       }),
     });
 
