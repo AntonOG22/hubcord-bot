@@ -612,10 +612,16 @@ cmd({
         xpCurrent: data.xp - levelStart,
         xpNeeded: levelEnd - levelStart,
       });
+      // Discord rejects an embed with no title/description/image/fields at
+      // all ("embeds[0].description[BASE_TYPE_REQUIRED]") — this was
+      // missing, which meant the real card NEVER actually sent, on any
+      // server, always silently falling back to the plain embed below.
+      embed.setImage('attachment://rank-card.png');
       await message.channel.send({ embeds: [embed], files: [new AttachmentBuilder(card, { name: 'rank-card.png' })] });
     } catch (err) {
       console.error('VIP rank card generation failed, falling back to plain embed:', err.message);
       embed
+        .setImage(null) // clear a dangling attachment:// reference if setImage ran but the send itself failed
         .setTitle(`${tier.emoji} Level ${data.level} — ${tier.name}`)
         .setDescription(`${xpProgressBar(data.xp, levelStart, levelEnd)}\n${data.xp - levelStart} / ${levelEnd - levelStart} XP to next level`);
       await message.channel.send({ embeds: [embed] });
