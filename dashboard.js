@@ -379,7 +379,11 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     }
   });
 
-  app.get('/auth/logout', (req, res) => {
+  // POST-only: SameSite=lax cookies still ride along on a plain top-level GET
+  // navigation (an <img src> or a link on another site), so a GET route that
+  // destroys the session would let any third-party page force-log-out a
+  // visitor. POST isn't reachable that way cross-site.
+  app.post('/auth/logout', (req, res) => {
     req.session = null;
     res.redirect('/');
   });

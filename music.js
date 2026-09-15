@@ -97,7 +97,16 @@ function cookieArgs() {
   return cookiesPath ? ['--cookies', cookiesPath] : [];
 }
 
-const YOUTUBE_REGEX = /(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)[\w-]+/i;
+// Anchored (^...$) so a query can only be classified as "a URL" when the
+// ENTIRE trimmed string is one — a bare .test() would also match a string
+// that merely contains a YouTube URL somewhere inside it, which mattered
+// here because the "URL" branch below passes the query to yt-dlp verbatim,
+// unprefixed. An unanchored match let a query like
+// "--exec=... youtube.com/watch?v=x" slip into that branch and reach
+// yt-dlp's own arg parser as a leading `--exec=...` flag instead of a
+// literal search/URL term (yt-dlp supports flags like --exec and
+// --config-location that can run commands or read arbitrary local files).
+const YOUTUBE_REGEX = /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)[\w-]+(&\S*)?$/i;
 
 const NON_ADMIN_COOLDOWN_MS = 60 * 1000; // non-admins: 1 song request per minute
 const DEFAULT_MAX_QUEUE_SIZE = 100;
@@ -497,6 +506,11 @@ async function tryClientList(target, clientList, useCookies, excludeClients) {
           ...(clients ? ['--extractor-args', `youtube:player_client=${clients}`] : []),
           ...(isLastResort ? MISSING_POT_ARGS : []),
           '-f', 'bestaudio/best',
+          // '--' forces every following argv element to be treated as a
+          // positional argument, never as a flag, even if `target` is
+          // user-controlled and happens to start with '-' — belt-and-braces
+          // alongside the anchored YOUTUBE_REGEX check in resolveTrack().
+          '--',
           target,
         ]);
         return { stdout, err: null, usedClient: `${family}:${clients || 'default'}` };
@@ -586,8 +600,9 @@ async function resolveFromSoundCloud(query) {
 // skip — used by retryPlayback below to force a genuinely different source
 // than one that already resolved fine but then produced no actual audio.
 async function resolveTrack(query, excludeClients = new Set()) {
-  const isUrl = YOUTUBE_REGEX.test(query);
-  const target = isUrl ? query : `ytsearch1:${query}`;
+  const trimmedQuery = (query || '').trim();
+  const isUrl = YOUTUBE_REGEX.test(trimmedQuery);
+  const target = isUrl ? trimmedQuery : `ytsearch1:${query}`;
 
   // Plain (cookie-free) pass first — see YTDLP_CLIENT_FALLBACKS above for
   // why. Only falls through to a cookie-authenticated pass if that

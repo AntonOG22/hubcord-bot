@@ -14,6 +14,15 @@ function api(path, options = {}) {
   return fetch(path, { ...options, credentials: 'same-origin', headers });
 }
 
+// /auth/logout is POST-only (a GET would let a third-party page force-log-out
+// a visitor via a plain cross-site navigation, which SameSite=lax doesn't
+// block) — this is the one place that should ever navigate there.
+function logout() {
+  fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => {
+    window.location.href = '/';
+  });
+}
+
 function showScreen(name) {
   landingScreen.classList.toggle('hidden', name !== 'landing');
   pickerScreen.classList.toggle('hidden', name !== 'picker');
@@ -573,6 +582,15 @@ document.getElementById('switch-server-link').addEventListener('click', (e) => {
   loadPicker();
 });
 
+document.getElementById('picker-logout-link')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  logout();
+});
+document.getElementById('topbar-logout-link')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  logout();
+});
+
 // ---------- Helpers ----------
 
 // Note: setting textContent then reading innerHTML back only gets the DOM
@@ -764,7 +782,7 @@ function enterAdminTab() {
       const fresh = await res.json();
       if (!fresh.isOwner) throw new Error('no longer owner');
     } catch {
-      window.location.href = '/auth/logout';
+      logout();
     }
   }, 5000);
 }
@@ -1290,7 +1308,7 @@ async function loadAdminOverview() {
   if (!res.ok) {
     // Server-side gate said no — bounce out immediately, this session isn't
     // (or is no longer) the owner, no matter what the client-side UI showed.
-    window.location.href = '/auth/logout';
+    logout();
     return;
   }
   const data = await res.json();
