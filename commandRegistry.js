@@ -38,6 +38,7 @@ const ticTacToe = require('./ticTacToe');
 const imposter = require('./imposter');
 const vip = require('./vip');
 const vipBadges = require('./vipBadges');
+const vipPlaylists = require('./vipPlaylists');
 
 const P = PermissionFlagsBits;
 
@@ -555,6 +556,26 @@ cmd({
   run: async (message) => `👥 ${message.guild.memberCount} members`,
 });
 
+// VIP-only rank-card dressing (used by !rank below). Purely cosmetic —
+// doesn't touch how XP or levels are actually calculated (xpSystem.js).
+const XP_RANK_TIERS = [
+  { min: 50, name: 'Mythic', emoji: '🌟' },
+  { min: 35, name: 'Diamond', emoji: '💎' },
+  { min: 20, name: 'Platinum', emoji: '🔷' },
+  { min: 10, name: 'Gold', emoji: '🥇' },
+  { min: 5, name: 'Silver', emoji: '🥈' },
+  { min: 0, name: 'Bronze', emoji: '🥉' },
+];
+function rankTierFor(level) {
+  return XP_RANK_TIERS.find((t) => level >= t.min);
+}
+function xpProgressBar(current, start, end) {
+  const barLength = 18;
+  const ratio = end > start ? Math.max(0, Math.min(1, (current - start) / (end - start))) : 1;
+  const filled = Math.round(ratio * barLength);
+  return '▰'.repeat(filled) + '▱'.repeat(Math.max(0, barLength - filled));
+}
+
 cmd({
   name: 'rank', aliases: ['level'], category: 'Info', permission: null,
   usage: '[@user]', description: "Shows a member's level and XP.",
@@ -562,11 +583,25 @@ cmd({
     const member = args[0] ? await resolveMember(message, args[0]) : message.member;
     if (!member) throw new Error('Could not find that member.');
     const data = xpSystem.getUserXp(message.guild.id, member.id);
-    // VIP servers can hand out custom badges (dashboard → VIP → Badges) —
-    // shown next to the name for whoever has any, nothing changes otherwise.
-    const badges = vip.isVipActive(message.guild.id) ? vipBadges.getMemberBadges(message.guild.id, member.id) : [];
-    const badgeText = badges.length ? ` ${badges.map((b) => b.emoji).join(' ')}` : '';
-    return `**${member.user.tag}**${badgeText} — Level ${data.level}, ${data.xp} XP`;
+
+    if (!vip.isVipActive(message.guild.id)) {
+      return `**${member.user.tag}** — Level ${data.level}, ${data.xp} XP`;
+    }
+
+    // VIP: a richer embed rank card — progress bar, rank tier, and any
+    // custom badges this server's admins have handed out (dashboard → VIP → Badges).
+    const badges = vipBadges.getMemberBadges(message.guild.id, member.id);
+    const tier = rankTierFor(data.level);
+    const levelStart = data.level > 0 ? xpSystem.xpForLevel(data.level - 1) : 0;
+    const levelEnd = xpSystem.xpForLevel(data.level);
+    const embed = new EmbedBuilder()
+      .setColor(0xf0b132)
+      .setAuthor({ name: `${member.user.tag}${badges.length ? ` ${badges.map((b) => b.emoji).join(' ')}` : ''}`, iconURL: member.user.displayAvatarURL() })
+      .setTitle(`${tier.emoji} Level ${data.level} — ${tier.name}`)
+      .setDescription(`${xpProgressBar(data.xp, levelStart, levelEnd)}\n${data.xp - levelStart} / ${levelEnd - levelStart} XP to next level`)
+      .setFooter(brandFooter(message.client, message.guild.id));
+    await message.channel.send({ embeds: [embed] });
+    return null;
   },
 });
 
@@ -1463,6 +1498,38 @@ cmd({
     const result = await music.enqueue(message, query);
     if (result.startingNow) return null; // playNext() already posts its own "Now playing" embed
     return `${getEmoji(message.guild.id, 'music_note', message.client)} Added to the queue at position **${result.position + 1}**: ${result.entry.query}`;
+  },
+});
+
+cmd({
+  name: 'playlist', aliases: ['pl'], category: 'Music', permission: null,
+  usage: '<name>', description: 'VIP: loads a saved playlist (dashboard → VIP → Playlists) into the queue.',
+  run: async (message, args) => {
+    if (!vip.isVipActive(message.guild.id)) throw new Error('Saved playlists are a VIP feature — see the dashboard for details.');
+    music.requirePermission(message.guild.id, 'play', message.member);
+    const name = args.join(' ').trim();
+    if (!name) {
+      const list = vipPlaylists.list(message.guild.id);
+      if (list.length === 0) return 'No playlists saved yet — create one from the dashboard → VIP → Playlists.';
+      return `**Saved playlists:**\n${list.map((p) => `- ${p.name} (${p.queries.length} tracks)`).join('\n')}`;
+    }
+    const playlist = vipPlaylists.findByName(message.guild.id, name);
+    if (!playlist) throw new Error(`No playlist named "${name}". Use \`!playlist\` with no name to see the list.`);
+    if (playlist.queries.length === 0) throw new Error('That playlist has no tracks yet — add some from the dashboard.');
+
+    let queued = 0;
+    for (const query of playlist.queries) {
+      try {
+        await music.enqueue(message, query);
+        queued += 1;
+      } catch (err) {
+        // Queue full, or a non-admin's 1-per-minute cooldown kicked in
+        // partway through — stop here and report what actually made it in,
+        // rather than failing the whole load over one track.
+        return `${getEmoji(message.guild.id, 'music_queue', message.client)} Queued ${queued}/${playlist.queries.length} track(s) from "${playlist.name}" — stopped early: ${err.message}`;
+      }
+    }
+    return `${getEmoji(message.guild.id, 'music_queue', message.client)} Queued all ${queued} track(s) from "${playlist.name}".`;
   },
 });
 

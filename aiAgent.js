@@ -799,12 +799,22 @@ function selectRelevantTools(userMessage, history) {
 // Runs one user turn to completion, including any number of tool-call
 // round-trips, and returns the final natural-language reply plus a log of
 // every action actually taken (or attempted).
-async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, history, userMessage, model }) {
+async function runAgentTurn({ apiKey, port, cookieHeader, guildId, guildName, history, userMessage, model, personaInstructions }) {
   const activeModel = ALLOWED_MODELS.includes(model) ? model : MODEL;
   if (!apiKey) throw new Error('AI agent is not configured (missing API key)');
 
+  // VIP-only (see vipPersona.js): a server-admin-written addendum, appended
+  // as its own paragraph AFTER every rule above — it can only ever steer
+  // tone/style, never override what's already been established (tool use,
+  // confirmation requirements, etc.), since it's additive text, not a
+  // replacement of any part of the base prompt.
+  let systemPrompt = SYSTEM_PROMPT.replace('{{guildName}}', guildName);
+  if (personaInstructions && personaInstructions.trim()) {
+    systemPrompt += `\n\nThis server's admins have asked for the following tone/style, on top of every rule above (it never overrides them): ${personaInstructions.trim()}`;
+  }
+
   const messages = [
-    { role: 'system', content: SYSTEM_PROMPT.replace('{{guildName}}', guildName) },
+    { role: 'system', content: systemPrompt },
     ...(history || []).map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content: userMessage },
   ];

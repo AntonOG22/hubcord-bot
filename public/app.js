@@ -1664,6 +1664,10 @@ async function refreshVipTab() {
   refreshVipBadges();
   refreshVipAliases();
   refreshVipAnnouncements();
+  refreshVipPlaylists();
+  refreshVip247();
+  refreshVipPersona();
+  refreshVipRatings();
 }
 
 async function refreshVipBadges() {
@@ -1868,6 +1872,165 @@ document.getElementById('vip-announce-create-btn').addEventListener('click', asy
   } else {
     setFeedback(feedback, data.error || 'Failed to schedule.', false);
   }
+});
+
+async function refreshVipPlaylists() {
+  const res = await api('/api/vip/playlists');
+  if (!res.ok) return;
+  const { list: playlists } = await res.json();
+
+  const el = document.getElementById('vip-playlist-list');
+  el.innerHTML = playlists.length
+    ? playlists
+        .map(
+          (p) => `
+        <div class="list-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+          <div class="list-main" style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="list-title">${escapeHtml(p.name)} <span class="muted small">(${p.queries.length} tracks)</span></div>
+            <button class="danger-button" data-vip-playlist-delete="${p.id}">Delete Playlist</button>
+          </div>
+          <div>
+            ${p.queries
+              .map(
+                (q, i) => `
+              <div class="list-row">
+                <div class="list-main"><div class="list-title">${i + 1}. ${escapeHtml(q)}</div></div>
+                <div class="list-actions"><button class="secondary-button" data-vip-track-delete="${p.id}" data-vip-track-index="${i}">Remove</button></div>
+              </div>`
+              )
+              .join('') || '<span class="empty-hint">No tracks yet.</span>'}
+          </div>
+          <div class="row">
+            <input type="text" placeholder="Song name or link…" data-vip-track-add-input="${p.id}" />
+            <button class="secondary-button" data-vip-track-add-btn="${p.id}">Add Track</button>
+          </div>
+        </div>`
+        )
+        .join('')
+    : '<span class="empty-hint">No playlists yet.</span>';
+
+  el.querySelectorAll('[data-vip-playlist-delete]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('Delete this playlist?')) return;
+      await api(`/api/vip/playlists/${btn.dataset.vipPlaylistDelete}`, { method: 'DELETE' });
+      refreshVipPlaylists();
+    });
+  });
+  el.querySelectorAll('[data-vip-track-delete]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await api(`/api/vip/playlists/${btn.dataset.vipTrackDelete}/tracks/${btn.dataset.vipTrackIndex}`, { method: 'DELETE' });
+      refreshVipPlaylists();
+    });
+  });
+  el.querySelectorAll('[data-vip-track-add-btn]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const playlistId = btn.dataset.vipTrackAddBtn;
+      const input = el.querySelector(`[data-vip-track-add-input="${playlistId}"]`);
+      const query = input.value.trim();
+      if (!query) return;
+      const res = await api(`/api/vip/playlists/${playlistId}/tracks`, { method: 'POST', body: JSON.stringify({ query }) });
+      if (res.ok) refreshVipPlaylists();
+    });
+  });
+}
+
+document.getElementById('vip-playlist-create-btn').addEventListener('click', async () => {
+  const feedback = document.getElementById('vip-playlist-feedback');
+  const input = document.getElementById('vip-playlist-name');
+  const name = input.value.trim();
+  if (!name) {
+    setFeedback(feedback, 'A playlist name is required.', false);
+    return;
+  }
+  const res = await api('/api/vip/playlists', { method: 'POST', body: JSON.stringify({ name }) });
+  const data = await res.json();
+  if (res.ok) {
+    setFeedback(feedback, 'Playlist created.', true);
+    input.value = '';
+    refreshVipPlaylists();
+  } else {
+    setFeedback(feedback, data.error || 'Failed to create playlist.', false);
+  }
+});
+
+async function refreshVip247() {
+  const res = await api('/api/music/settings');
+  if (!res.ok) return;
+  const { settings } = await res.json();
+  document.getElementById('vip-247-toggle').checked = !!settings.vip247;
+}
+
+document.getElementById('vip-247-toggle').addEventListener('change', async (e) => {
+  const feedback = document.getElementById('vip-247-feedback');
+  const enabled = e.target.checked;
+  const res = await api('/api/vip/music/247', { method: 'POST', body: JSON.stringify({ enabled }) });
+  if (res.ok) {
+    setFeedback(feedback, enabled ? '24/7 mode enabled.' : '24/7 mode disabled.', true);
+  } else {
+    e.target.checked = !enabled;
+    setFeedback(feedback, 'Failed to save — try again.', false);
+  }
+});
+
+async function refreshVipPersona() {
+  const res = await api('/api/vip/persona');
+  if (!res.ok) return;
+  const data = await res.json();
+  document.getElementById('vip-persona-input').value = data.instructions || '';
+}
+
+document.getElementById('vip-persona-save-btn').addEventListener('click', async () => {
+  const feedback = document.getElementById('vip-persona-feedback');
+  const instructions = document.getElementById('vip-persona-input').value.trim();
+  const res = await api('/api/vip/persona', { method: 'POST', body: JSON.stringify({ instructions }) });
+  const data = await res.json();
+  if (res.ok) {
+    setFeedback(feedback, 'Persona saved.', true);
+  } else {
+    setFeedback(feedback, data.error || 'Failed to save.', false);
+  }
+});
+
+async function refreshVipRatings() {
+  const res = await api('/api/vip/ticket-ratings');
+  if (!res.ok) return;
+  const data = await res.json();
+
+  document.getElementById('vip-rating-average').textContent = data.average != null ? `${'⭐'.repeat(Math.round(data.average))} ${data.average.toFixed(1)} / 5 (${data.count} rating${data.count === 1 ? '' : 's'})` : 'No ratings yet';
+
+  const list = document.getElementById('vip-rating-list');
+  list.innerHTML = data.recent.length
+    ? data.recent
+        .map(
+          (r) => `
+        <div class="list-row">
+          <div class="list-main">
+            <div class="list-title">Ticket #${r.number} — ${escapeHtml(r.userTag)}</div>
+            <div class="list-sub">${'⭐'.repeat(r.rating)} — ${timeAgo(r.ratedAt)}</div>
+          </div>
+        </div>`
+        )
+        .join('')
+    : '<span class="empty-hint">No ratings yet.</span>';
+}
+
+document.getElementById('vip-analytics-export-btn').addEventListener('click', async () => {
+  const feedback = document.getElementById('vip-analytics-feedback');
+  const res = await api('/api/vip/analytics/export.csv');
+  if (!res.ok) {
+    setFeedback(feedback, 'Failed to export — try again.', false);
+    return;
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `analytics-${selectedGuildId}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  setFeedback(feedback, 'Downloaded.', true);
 });
 
 // ---------- Init ----------

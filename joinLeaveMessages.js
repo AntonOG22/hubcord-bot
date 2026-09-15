@@ -7,6 +7,7 @@
 const { EmbedBuilder } = require('discord.js');
 const { makeGuildStore, safeAssign } = require('./guildStore');
 const { brandFooter } = require('./brand');
+const vip = require('./vip');
 
 const DEFAULT_MESSAGE = () => ({
   enabled: false,
@@ -56,20 +57,33 @@ function colorToInt(hex) {
   return parseInt((hex || '#3ecf8e').replace('#', ''), 16) || 0x3ecf8e;
 }
 
-async function sendMessage(client, member, config) {
+async function sendMessage(client, member, config, { isJoin } = {}) {
   if (!config.enabled || !config.channelId) return;
   try {
     const channel = await client.channels.fetch(config.channelId);
     if (!channel || !channel.isTextBased()) return;
 
+    const isVip = vip.isVipActive(member.guild.id);
+    // VIP: every 100th member gets a bigger, celebratory-styled banner
+    // instead of the regular message — same config, just dressed up.
+    const milestone = isVip && isJoin && member.guild.memberCount > 0 && member.guild.memberCount % 100 === 0;
+
     const embed = new EmbedBuilder()
-      .setColor(colorToInt(config.color))
+      .setColor(milestone ? 0xf0b132 : colorToInt(config.color))
       .setFooter(brandFooter(client, member.guild.id))
       .setTimestamp();
 
-    if (config.title) embed.setTitle(fillPlaceholders(config.title, member));
+    if (milestone) embed.setTitle(`🎉 Member #${member.guild.memberCount}!`);
+    else if (config.title) embed.setTitle(fillPlaceholders(config.title, member));
     if (config.description) embed.setDescription(fillPlaceholders(config.description, member));
+
     if (config.imageUrl) embed.setImage(config.imageUrl);
+    // VIP without a custom image configured: use the member's own avatar as
+    // a full-width banner image instead of just the small thumbnail — a
+    // noticeably bigger, more "welcome card"-like look, no image hosting
+    // or generation needed since Discord already serves the avatar itself.
+    else if (isVip) embed.setImage(member.user.displayAvatarURL({ size: 512 }));
+
     if (config.avatarEnabled) embed.setThumbnail(member.user.displayAvatarURL({ size: 128 }));
 
     await channel.send({ embeds: [embed] });
@@ -81,12 +95,12 @@ async function sendMessage(client, member, config) {
 function setupJoinLeaveMessages(client) {
   client.on('guildMemberAdd', (member) => {
     const config = getConfig(member.guild.id).join;
-    sendMessage(client, member, config);
+    sendMessage(client, member, config, { isJoin: true });
   });
 
   client.on('guildMemberRemove', (member) => {
     const config = getConfig(member.guild.id).leave;
-    sendMessage(client, member, config);
+    sendMessage(client, member, config, { isJoin: false });
   });
 
   console.log('Join/leave messages active (per-server, optional image).');

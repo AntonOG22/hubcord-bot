@@ -32,6 +32,7 @@ const { makeGuildStore } = require('./guildStore');
 const { brandFooter } = require('./brand');
 const features = require('./features');
 const { getEmoji } = require('./emoji');
+const vip = require('./vip');
 
 // Downloaded by scripts/download-yt-dlp.js on `npm install` (see that file
 // for why it's a plain Node script instead of the yt-dlp-exec package).
@@ -152,6 +153,7 @@ const settingsStore = makeGuildStore('music-settings.json', () => ({
   voteSkipEnabled: true,
   voteSkipThresholdPercent: DEFAULT_VOTE_SKIP_THRESHOLD,
   lyricsEnabled: true,
+  vip247: false, // VIP-only (see scheduleIdleDisconnect) — harmless no-op for a non-VIP server
 }));
 
 const historyStore = makeGuildStore('music-history.json', () => ({ entries: [] }));
@@ -167,6 +169,7 @@ function getSettings(guildId) {
   if (s.voteSkipEnabled === undefined) s.voteSkipEnabled = true;
   if (s.voteSkipThresholdPercent === undefined) s.voteSkipThresholdPercent = DEFAULT_VOTE_SKIP_THRESHOLD;
   if (s.lyricsEnabled === undefined) s.lyricsEnabled = true;
+  if (s.vip247 === undefined) s.vip247 = false;
   return s;
 }
 
@@ -220,6 +223,13 @@ function updateSettings(guildId, patch) {
   }
   if (patch && patch.lyricsEnabled !== undefined) {
     s.lyricsEnabled = !!patch.lyricsEnabled;
+  }
+  if (patch && patch.vip247 !== undefined) {
+    // Stored regardless of VIP status — only actually honored in
+    // scheduleIdleDisconnect if the server currently has VIP, so this is a
+    // harmless no-op setting for anyone else, never a way to grant the
+    // behavior itself.
+    s.vip247 = !!patch.vip247;
   }
   settingsStore.save();
   return s;
@@ -324,6 +334,12 @@ function scheduleIdleDisconnect(guildId) {
     }, AUTOMATIC_RETURN_HOME_MS);
     return;
   }
+
+  // VIP "24/7 mode" — stay connected indefinitely instead of auto-leaving
+  // when idle. Checked here (not at settings-write time) so flipping VIP
+  // off immediately restores normal idle-disconnect behavior, with nothing
+  // left to separately clean up.
+  if (vip.isVipActive(guildId) && getSettings(guildId).vip247) return;
 
   const seconds = getSettings(guildId).idleDisconnectSeconds;
   state.idleTimer = setTimeout(() => stop(guildId), seconds * 1000);

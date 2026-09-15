@@ -14,6 +14,7 @@ const { makeGuildStore, safeAssign } = require('./guildStore');
 const { t } = require('./i18n');
 const { brandFooter } = require('./brand');
 const { stripColorCodes, applyLinkMasking } = require('./textFormatting');
+const vip = require('./vip');
 
 const MAX_SUPPORT_ROLES = 3;
 // A panel with menuOptions set posts a dropdown (like Discord's own "select
@@ -145,6 +146,77 @@ async function generateTranscript(channel) {
   return lines.join('\n') || '(no messages)';
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+// VIP feature: a standalone, styled HTML transcript (vs. the plain-text one
+// every server already gets from the "Transcript" button) — self-contained
+// (all CSS inline, no external requests) so it opens correctly straight
+// from a downloaded Discord attachment, no server involved.
+async function generateHtmlTranscript(channel, guildName, ticketNumber) {
+  let messages = [];
+  let before;
+  for (let i = 0; i < 5; i++) {
+    const batch = await channel.messages.fetch({ limit: 100, before });
+    if (batch.size === 0) break;
+    messages.push(...batch.values());
+    before = batch.last().id;
+    if (batch.size < 100) break;
+  }
+  messages.reverse();
+
+  const rows = messages
+    .map((m) => {
+      const attachments = [...m.attachments.values()]
+        .map((a) => `<div class="attachment">📎 <a href="${escapeHtml(a.url)}">${escapeHtml(a.name)}</a></div>`)
+        .join('');
+      const embeds = m.embeds
+        .map((e) => `<div class="embed">${e.title ? `<strong>${escapeHtml(e.title)}</strong><br/>` : ''}${escapeHtml(e.description || '')}</div>`)
+        .join('');
+      return `
+        <div class="msg">
+          <div class="msg-head"><span class="author">${escapeHtml(m.author.tag)}</span><span class="time">${m.createdAt.toLocaleString()}</span></div>
+          <div class="content">${escapeHtml(m.content || '').replaceAll('\n', '<br/>')}</div>
+          ${attachments}${embeds}
+        </div>`;
+    })
+    .join('') || '<p class="empty">No messages.</p>';
+
+  return `<!doctype html>
+<html><head><meta charset="UTF-8" />
+<title>Ticket #${ticketNumber} Transcript — ${escapeHtml(guildName)}</title>
+<style>
+  body { background:#1a1c22; color:#e6e6e6; font-family: system-ui, sans-serif; padding: 24px; max-width: 800px; margin: 0 auto; }
+  h1 { color:#3ecf8e; font-size: 18px; }
+  .msg { border-bottom: 1px solid #2c2f38; padding: 10px 0; }
+  .msg-head { display:flex; justify-content:space-between; margin-bottom: 4px; }
+  .author { font-weight: 600; color:#3ecf8e; }
+  .time { color:#888; font-size: 12px; }
+  .content { white-space: pre-wrap; word-break: break-word; }
+  .attachment, .embed { margin-top: 6px; padding: 8px; background:#22252e; border-radius: 6px; font-size: 13px; }
+  .attachment a { color:#3ecf8e; }
+  .empty { color:#888; }
+</style></head>
+<body>
+  <h1>👑 VIP Transcript — Ticket #${ticketNumber} — ${escapeHtml(guildName)}</h1>
+  ${rows}
+</body></html>`;
+}
+
+function ratingRow(ticketId) {
+  return new ActionRowBuilder().addComponents(
+    [1, 2, 3, 4, 5].map((n) =>
+      new ButtonBuilder().setCustomId(`ticket-rate:${ticketId}:${n}`).setLabel('⭐'.repeat(n)).setStyle(ButtonStyle.Secondary)
+    )
+  );
+}
+
 // Fire-and-forget: called after a ticket closes, never awaited by the close
 // flow itself — a slow or failed AI call must never delay or break the
 // actual close action. Reuses the same transcript generateTranscript()
@@ -262,6 +334,8 @@ async function openTicket(interaction, panelId, optionId) {
     closedAt: null,
     closedBy: null,
     lastActivity: new Date().toISOString(),
+    rating: null, // VIP only: 1-5, set from the DM sent after close — see performClose
+    ratedAt: null,
   };
   state.tickets.push(ticket);
   state.nextNumber += 1;
@@ -316,6 +390,24 @@ async function performClose(guild, ticket, closedByTag) {
 
   if (config.aiSummaryEnabled) {
     summarizeAndPost(channel, guild.id); // not awaited — see its own comment
+  }
+
+  if (vip.isVipActive(guild.id)) {
+    // Best-effort, never blocks the actual close — a failed transcript/DM
+    // shouldn't stop the ticket from closing.
+    generateHtmlTranscript(channel, guild.name, ticket.number)
+      .then((html) => channel.send({
+        content: '👑 VIP styled transcript:',
+        files: [{ attachment: Buffer.from(html, 'utf8'), name: `ticket-${ticket.number}-transcript.html` }],
+      }))
+      .catch((err) => console.error('VIP HTML transcript failed:', err.message));
+
+    guild.members.fetch(ticket.userId)
+      .then((member) => member.send({
+        content: `How was your support experience in **${guild.name}** (Ticket #${ticket.number})? Tap a rating below:`,
+        components: [ratingRow(ticket.id)],
+      }))
+      .catch(() => {}); // DMs closed, or they left the server — not worth logging
   }
 }
 
@@ -400,6 +492,23 @@ function setupTickets(client) {
   clientRef = client;
 
   client.on('interactionCreate', async (interaction) => {
+    // Rating buttons are sent in a DM (see performClose), so this one has to
+    // be handled before the guild check below — interaction.guild is null there.
+    if (interaction.isButton() && interaction.customId.startsWith('ticket-rate:')) {
+      const [, ticketId, starsStr] = interaction.customId.split(':');
+      const stars = parseInt(starsStr, 10);
+      const guildId = ticketId.split('-')[0];
+      const ticket = stateStore.get(guildId).tickets.find((tk) => tk.id === ticketId);
+      if (!ticket) return interaction.update({ content: 'This ticket no longer exists.', components: [] }).catch(() => {});
+      if (ticket.userId !== interaction.user.id) return interaction.reply({ content: "This rating isn't for you.", ephemeral: true }).catch(() => {});
+      if (ticket.rating != null) return interaction.update({ content: `You already rated this ticket ${'⭐'.repeat(ticket.rating)}.`, components: [] }).catch(() => {});
+      ticket.rating = stars;
+      ticket.ratedAt = new Date().toISOString();
+      stateStore.save();
+      await interaction.update({ content: `Thanks for the feedback! You rated this ticket ${'⭐'.repeat(stars)}`, components: [] }).catch(() => {});
+      return;
+    }
+
     if (!interaction.guild || (!interaction.isButton() && !interaction.isStringSelectMenu())) return;
     const guild = interaction.guild;
 
@@ -624,6 +733,19 @@ function getStats(guildId) {
   return { open, closedTotal: closed.length, totalTickets: state.tickets.length, avgResolutionMinutes, byStaff };
 }
 
+// VIP-only stat: average of every rating a ticket opener has submitted via
+// the post-close DM (see performClose/ratingRow), plus the most recent ones.
+function getRatingStats(guildId) {
+  const rated = stateStore.get(guildId).tickets.filter((t) => t.rating != null);
+  const average = rated.length ? rated.reduce((sum, t) => sum + t.rating, 0) / rated.length : null;
+  const recent = rated
+    .slice()
+    .sort((a, b) => new Date(b.ratedAt) - new Date(a.ratedAt))
+    .slice(0, 10)
+    .map((t) => ({ number: t.number, userTag: t.userTag, rating: t.rating, ratedAt: t.ratedAt }));
+  return { count: rated.length, average, recent };
+}
+
 module.exports = {
   MAX_SUPPORT_ROLES,
   MAX_MENU_OPTIONS,
@@ -636,6 +758,7 @@ module.exports = {
   postPanel,
   listTickets,
   getStats,
+  getRatingStats,
   closeTicket,
   reopenTicket,
   deleteTicket,

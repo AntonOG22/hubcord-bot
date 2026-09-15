@@ -53,6 +53,8 @@ const vip = require('./vip');
 const vipBadges = require('./vipBadges');
 const vipAliases = require('./vipAliases');
 const vipAnnouncements = require('./vipAnnouncements');
+const vipPlaylists = require('./vipPlaylists');
+const vipPersona = require('./vipPersona');
 const { fillPlaceholders } = require('./placeholders');
 const { applyColorCodes, stripColorCodes, applyLinkMasking } = require('./textFormatting');
 const { getEmoji } = require('./emoji');
@@ -844,6 +846,97 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     vipAnnouncements.remove(req.guildId, req.params.id);
     audit(req.guildId, 'Deleted a VIP scheduled announcement', req.params.id);
     res.json({ ok: true });
+  });
+
+  // ---- VIP: saved music playlists ----
+  app.get('/api/vip/playlists', requireGuildAccess, requireVip, (req, res) => {
+    res.json({ list: vipPlaylists.list(req.guildId) });
+  });
+
+  app.post('/api/vip/playlists', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      const playlist = vipPlaylists.create(req.guildId, (req.body || {}).name);
+      audit(req.guildId, 'Created a VIP playlist', playlist.name);
+      res.json(playlist);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/vip/playlists/:id', requireGuildAccess, requireVip, (req, res) => {
+    vipPlaylists.remove(req.guildId, req.params.id);
+    audit(req.guildId, 'Deleted a VIP playlist', req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/vip/playlists/:id/tracks', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      res.json(vipPlaylists.addTrack(req.guildId, req.params.id, (req.body || {}).query));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/vip/playlists/:id/tracks/:index', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      res.json(vipPlaylists.removeTrack(req.guildId, req.params.id, parseInt(req.params.index, 10)));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // ---- VIP: 24/7 voice mode ----
+  // Piggybacks on the existing music-settings endpoint/store (music.js
+  // ignores vip247 for a non-VIP guild, see scheduleIdleDisconnect) — this
+  // just gives VIP a dedicated, clearly-labeled toggle for it that doesn't
+  // require touching the regular Music settings tab.
+  app.post('/api/vip/music/247', requireGuildAccess, requireVip, (req, res) => {
+    const settings = music.updateSettings(req.guildId, { vip247: !!(req.body || {}).enabled });
+    audit(req.guildId, 'Toggled VIP 24/7 voice mode', settings.vip247 ? 'enabled' : 'disabled');
+    res.json({ vip247: settings.vip247 });
+  });
+
+  // ---- VIP: custom AI assistant persona ----
+  // Appended to the dashboard AI agent's own system prompt (see aiAgent.js)
+  // for this server only — lets VIP admins give the assistant a custom
+  // name/tone. It can only ever change how the assistant talks, never what
+  // it's allowed to do: the actual tool/action allow-list and every
+  // permission check in aiAgent.js and this file are completely unaffected
+  // by this text.
+  app.get('/api/vip/persona', requireGuildAccess, requireVip, (req, res) => {
+    res.json(vipPersona.getPersona(req.guildId));
+  });
+
+  app.post('/api/vip/persona', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      res.json(vipPersona.setPersona(req.guildId, (req.body || {}).instructions));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // ---- VIP: ticket ratings + analytics export ----
+  app.get('/api/vip/ticket-ratings', requireGuildAccess, requireVip, (req, res) => {
+    res.json(tickets.getRatingStats(req.guildId));
+  });
+
+  // A simple CSV export of this server's activity/growth stats — VIP-only,
+  // reuses the same numbers already shown in the free Insights tab (see
+  // stats.js/activity.js), just as a downloadable file instead of on-screen.
+  app.get('/api/vip/analytics/export.csv', requireGuildAccess, requireVip, (req, res) => {
+    const mostActive = stats.getMostActive(req.guildId, 100);
+    const channelCounts = stats.getChannelCounts(req.guildId);
+    const leaderboard = xpSystem.getLeaderboard(req.guildId, 100);
+
+    const lines = ['section,label,value'];
+    for (const m of mostActive) lines.push(`most_active_member,"${(m.tag || '').replace(/"/g, '""')}",${m.count}`);
+    for (const c of channelCounts) lines.push(`channel_activity_today,"${(c.channel || '').replace(/"/g, '""')}",${c.count}`);
+    for (const u of leaderboard) lines.push(`xp_leaderboard,"${(u.tag || '').replace(/"/g, '""')}",${u.xp}`);
+
+    audit(req.guildId, 'Exported VIP analytics CSV', null);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="analytics-${req.guildId}.csv"`);
+    res.send(lines.join('\n'));
   });
 
   // Text channels of ANY guild the bot is in (not just ones the owner personally
@@ -2684,6 +2777,7 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
         history: safeHistory,
         userMessage: message.trim().slice(0, 2000),
         model: modelOverride,
+        personaInstructions: vip.isVipActive(req.guildId) ? vipPersona.getPersona(req.guildId).instructions : null,
       });
       if (result.actions.length) {
         audit(req.guildId, 'AI agent', `"${message.trim().slice(0, 100)}" → ${result.actions.map((a) => a.tool).join(', ')}`);

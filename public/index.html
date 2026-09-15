@@ -1550,6 +1550,53 @@
             <p id="vip-announce-feedback" class="feedback-text"></p>
             <div id="vip-announce-list" class="scroll-list"></div>
           </section>
+
+          <section class="card wide">
+            <h2>🎵 Saved Playlists</h2>
+            <p class="muted small">Save a named list of songs/links, then load the whole thing into the queue with <code>!playlist &lt;name&gt;</code>.</p>
+
+            <div class="row">
+              <input id="vip-playlist-name" type="text" placeholder="Playlist name (e.g. Stream Intro)" maxlength="40" />
+              <button id="vip-playlist-create-btn" class="primary-button">Create Playlist</button>
+            </div>
+            <p id="vip-playlist-feedback" class="feedback-text"></p>
+            <div id="vip-playlist-list"></div>
+          </section>
+
+          <section class="card wide">
+            <h2>🔊 24/7 Voice Mode</h2>
+            <p class="muted small">Keep the bot connected to voice indefinitely instead of auto-leaving after being idle — useful for a 24/7 music/radio channel.</p>
+            <div class="toggle-row">
+              <span class="toggle-label">Stay connected 24/7</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="vip-247-toggle" />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <p id="vip-247-feedback" class="feedback-text"></p>
+          </section>
+
+          <section class="card wide">
+            <h2>🤖 AI Assistant Persona</h2>
+            <p class="muted small">Add custom tone/style instructions for this server's dashboard AI assistant (the one under Overview → AI Chat) — it's appended on top of its normal rules, never replacing them, so what it's allowed to do never changes.</p>
+            <textarea id="vip-persona-input" rows="3" maxlength="500" placeholder="e.g. Respond in a playful, informal tone and call the server &quot;the crew&quot;."></textarea>
+            <button id="vip-persona-save-btn" class="primary-button">Save Persona</button>
+            <p id="vip-persona-feedback" class="feedback-text"></p>
+          </section>
+
+          <section class="card wide">
+            <h2>⭐ Ticket Ratings</h2>
+            <p class="muted small">Every VIP ticket close DMs the person who opened it a 1-5 star rating request — results collected here.</p>
+            <div class="stat-value" id="vip-rating-average">—</div>
+            <div id="vip-rating-list" class="scroll-list"></div>
+          </section>
+
+          <section class="card wide">
+            <h2>📊 Analytics Export</h2>
+            <p class="muted small">Download this server's most-active members, today's channel activity, and the XP leaderboard as a CSV file.</p>
+            <button id="vip-analytics-export-btn" class="secondary-button">Download CSV</button>
+            <p id="vip-analytics-feedback" class="feedback-text"></p>
+          </section>
         </div>
       </section>
 
