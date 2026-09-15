@@ -846,6 +846,16 @@ cmd({
 });
 
 cmd({
+  name: 'meme', aliases: [], category: 'Fun', permission: null,
+  usage: '', description: 'Posts a random meme.',
+  run: async () => {
+    const memeUrl = await funCommands.randomMeme();
+    if (!memeUrl) throw new Error("Couldn't find a meme right now — try again in a bit.");
+    return memeUrl;
+  },
+});
+
+cmd({
   name: 'tictactoe', aliases: ['ttt'], category: 'Fun', permission: null,
   usage: '<@opponent>', description: 'Starts a Tic-Tac-Toe game against another member.',
   run: async (message, args) => {

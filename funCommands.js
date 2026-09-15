@@ -92,4 +92,26 @@ async function randomCatGif() {
   return null;
 }
 
-module.exports = { rollDice, coinFlip, randomQuote, randomTrivia, randomWouldYouRather, randomCompliment, eightBall, randomCatGif };
+// meme-api.com: free, keyless, pulls a random post from a fixed rotation of
+// safe-for-work meme subreddits. Still marks some posts nsfw (subreddit-
+// dependent), so those are filtered out client-side rather than trusted —
+// this runs unprompted in arbitrary servers, not just ones that opted into
+// NSFW content. A handful of attempts before giving up; never throws — a
+// lookup failure just means "no meme this time", handled by the caller.
+const MEME_API = 'https://meme-api.com/gimme';
+
+async function randomMeme() {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const res = await fetch(MEME_API, { headers: { 'User-Agent': 'hubcord-bot (Discord !meme command)' } });
+      if (!res.ok) continue;
+      const post = await res.json();
+      if (post && post.url && !post.nsfw && !post.spoiler) return post.url;
+    } catch {
+      // network hiccup, bad JSON, ... — just try again / fall through below
+    }
+  }
+  return null;
+}
+
+module.exports = { rollDice, coinFlip, randomQuote, randomTrivia, randomWouldYouRather, randomCompliment, eightBall, randomCatGif, randomMeme };
