@@ -195,6 +195,7 @@
       <button class="nav-button" data-tab="insights"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 20V10M12 20V4M20 20v-7"/></svg></span>Insights</button>
       <button class="nav-button" data-tab="server"><span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/><circle cx="7.5" cy="7" r="0.6" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17" r="0.6" fill="currentColor" stroke="none"/></svg></span>Server</button>
       <button class="nav-button" data-tab="guides"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 0c0 1.5-2.5 2-2.5 3.5"/><circle cx="12" cy="16.5" r="0.6" fill="currentColor" stroke="none"/></svg></span>Guides</button>
+      <button class="nav-button hidden" data-tab="vip" id="vip-nav-button"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 8l4 3 5-6 5 6 4-3-2 10H5L3 8z"/></svg></span>VIP</button>
       <button class="nav-button nav-button-admin hidden" data-tab="admin" id="admin-nav-button"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5.5-3.8 8.5-8 10-4.2-1.5-8-4.5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg></span>Admin</button>
     </nav>
 
@@ -1468,6 +1469,90 @@
         </div>
       </section>
 
+      <!-- ===================== VIP ===================== -->
+      <section id="tab-vip" class="tab-panel hidden">
+        <div class="page-head">
+          <span class="page-eyebrow">👑 VIP</span>
+          <h1>VIP</h1>
+          <p class="muted">Exclusive extras unlocked for this server.</p>
+        </div>
+
+        <div id="vip-locked" class="grid hidden">
+          <section class="card wide">
+            <h2>👑 VIP isn't active for this server</h2>
+            <p class="muted small">Ask the Emerald team for a VIP link to unlock custom member badges, renamed commands, and scheduled announcements.</p>
+          </section>
+        </div>
+
+        <div id="vip-unlocked" class="grid hidden">
+          <section class="card wide">
+            <h2>🏅 Badges</h2>
+            <p class="muted small">Create custom badges and hand them out to members — shown next to their name on <code>!rank</code> and the leaderboard.</p>
+
+            <div class="row">
+              <input id="vip-badge-emoji" type="text" placeholder="Emoji (e.g. 🏆)" maxlength="8" style="max-width:120px;" />
+              <input id="vip-badge-label" type="text" placeholder="Label (e.g. Top Supporter)" maxlength="24" />
+              <button id="vip-badge-create-btn" class="primary-button">Add Badge</button>
+            </div>
+            <p id="vip-badge-feedback" class="feedback-text"></p>
+            <div id="vip-badge-list" class="scroll-list"></div>
+
+            <h3 style="margin-top:18px;">Assign a badge</h3>
+            <div class="row">
+              <input id="vip-badge-assign-user" type="text" placeholder="User ID (or @search)…" />
+              <select id="vip-badge-assign-select"></select>
+              <button id="vip-badge-assign-btn" class="secondary-button">Assign</button>
+            </div>
+            <p id="vip-badge-assign-feedback" class="feedback-text"></p>
+            <div id="vip-badge-assignments" class="scroll-list"></div>
+          </section>
+
+          <section class="card wide">
+            <h2>🔤 Command Aliases</h2>
+            <p class="muted small">Rename any built-in command for this server — e.g. make <code>!rauswurf</code> run the exact same thing as <code>!ban</code>. Purely cosmetic: whoever uses the alias still needs the real command's permission.</p>
+
+            <div class="row">
+              <input id="vip-alias-name" type="text" placeholder="New alias (e.g. rauswurf)" maxlength="20" />
+              <select id="vip-alias-command"></select>
+              <button id="vip-alias-create-btn" class="primary-button">Add Alias</button>
+            </div>
+            <p id="vip-alias-feedback" class="feedback-text"></p>
+            <div id="vip-alias-list" class="scroll-list"></div>
+          </section>
+
+          <section class="card wide">
+            <h2>📅 Scheduled Announcements</h2>
+            <p class="muted small">Write an announcement once, pick a channel and a time — send it once, or automatically repeat it daily or weekly.</p>
+
+            <label class="field-label" for="vip-announce-channel">Channel</label>
+            <select id="vip-announce-channel"></select>
+
+            <label class="field-label" for="vip-announce-title">Title</label>
+            <input id="vip-announce-title" type="text" placeholder="e.g. Weekly Reminder" maxlength="256" />
+
+            <label class="field-label" for="vip-announce-description">Message</label>
+            <textarea id="vip-announce-description" rows="4" placeholder="Write the announcement…" maxlength="4000"></textarea>
+
+            <label class="field-label" for="vip-announce-color">Color</label>
+            <input id="vip-announce-color" type="color" value="#3ecf8e" />
+
+            <label class="field-label" for="vip-announce-time">Send at</label>
+            <input id="vip-announce-time" type="datetime-local" />
+
+            <label class="field-label" for="vip-announce-repeat">Repeat</label>
+            <select id="vip-announce-repeat">
+              <option value="none">Once</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+            </select>
+
+            <button id="vip-announce-create-btn" class="primary-button">Schedule Announcement</button>
+            <p id="vip-announce-feedback" class="feedback-text"></p>
+            <div id="vip-announce-list" class="scroll-list"></div>
+          </section>
+        </div>
+      </section>
+
       <!-- ===================== ADMIN (owner-only) ===================== -->
       <section id="tab-admin" class="tab-panel hidden">
         <div class="page-head">
@@ -1525,6 +1610,19 @@
             </div>
             <p id="admin-block-user-feedback" class="feedback-text"></p>
             <div id="admin-blocked-users-list" class="scroll-list"></div>
+          </section>
+
+          <section class="card wide">
+            <h2>👑 Grant VIP</h2>
+            <p class="muted small">Pick a server and generate a one-time, 24-hour link. Whoever opens it and confirms unlocks that server's VIP section in the dashboard — permanently, until revoked from the list below.</p>
+
+            <label class="field-label" for="admin-vip-guild">Server</label>
+            <select id="admin-vip-guild"><option value="">— select a server —</option></select>
+
+            <button id="admin-vip-generate-btn" class="primary-button">Generate 24h VIP Link</button>
+            <p id="admin-vip-feedback" class="feedback-text"></p>
+
+            <div id="admin-vip-guild-list" class="scroll-list tall"></div>
           </section>
 
           <section class="card wide">

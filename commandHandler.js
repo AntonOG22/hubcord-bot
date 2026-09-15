@@ -7,6 +7,8 @@ const commandConfig = require('./commandConfig');
 const { commands } = require('./commandRegistry');
 const rateCommands = require('./rateCommands');
 const customCommands = require('./customCommands');
+const vip = require('./vip');
+const vipAliases = require('./vipAliases');
 const { EmbedBuilder } = require('discord.js');
 const { brandFooter } = require('./brand');
 const { t } = require('./i18n');
@@ -76,8 +78,17 @@ function setupCommandHandler(client, ctx) {
     if (!prefix) return;
 
     const args = message.content.slice(prefix.length).trim().split(/\s+/);
-    const commandName = args.shift()?.toLowerCase();
+    let commandName = args.shift()?.toLowerCase();
     if (!commandName) return;
+
+    // VIP servers can rename any built-in command (dashboard → VIP →
+    // Aliases) — resolve it back to the real name before anything else
+    // touches it, so permission checks, cooldowns, and !help all keep
+    // working exactly as if the real name had been typed.
+    if (vip.isVipActive(message.guild.id)) {
+      const realName = vipAliases.resolveAlias(message.guild.id, commandName);
+      if (realName) commandName = realName;
+    }
 
     const command = commandMap.get(commandName);
     if (!command) {

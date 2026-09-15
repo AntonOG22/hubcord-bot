@@ -36,6 +36,8 @@ const music = require('./music');
 const { getEmoji, EMOJI_MAP } = require('./emoji');
 const ticTacToe = require('./ticTacToe');
 const imposter = require('./imposter');
+const vip = require('./vip');
+const vipBadges = require('./vipBadges');
 
 const P = PermissionFlagsBits;
 
@@ -560,7 +562,11 @@ cmd({
     const member = args[0] ? await resolveMember(message, args[0]) : message.member;
     if (!member) throw new Error('Could not find that member.');
     const data = xpSystem.getUserXp(message.guild.id, member.id);
-    return `**${member.user.tag}** — Level ${data.level}, ${data.xp} XP`;
+    // VIP servers can hand out custom badges (dashboard → VIP → Badges) —
+    // shown next to the name for whoever has any, nothing changes otherwise.
+    const badges = vip.isVipActive(message.guild.id) ? vipBadges.getMemberBadges(message.guild.id, member.id) : [];
+    const badgeText = badges.length ? ` ${badges.map((b) => b.emoji).join(' ')}` : '';
+    return `**${member.user.tag}**${badgeText} — Level ${data.level}, ${data.xp} XP`;
   },
 });
 
@@ -570,7 +576,12 @@ cmd({
   run: async (message) => {
     const list = xpSystem.getLeaderboard(message.guild.id, 10);
     if (list.length === 0) return 'No XP earned yet.';
-    return `**Leaderboard:**\n${list.map((u, i) => `${i + 1}. ${u.tag} — Level ${u.level} (${u.xp} XP)`).join('\n')}`;
+    const isVip = vip.isVipActive(message.guild.id);
+    return `**Leaderboard:**\n${list.map((u, i) => {
+      const badges = isVip ? vipBadges.getMemberBadges(message.guild.id, u.userId) : [];
+      const badgeText = badges.length ? ` ${badges.map((b) => b.emoji).join(' ')}` : '';
+      return `${i + 1}. ${u.tag}${badgeText} — Level ${u.level} (${u.xp} XP)`;
+    }).join('\n')}`;
   },
 });
 
