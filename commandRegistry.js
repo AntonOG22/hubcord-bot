@@ -846,7 +846,7 @@ cmd({
 });
 
 cmd({
-  name: 'meme', aliases: [], category: 'Fun', permission: null,
+  name: 'meme', aliases: ['memes', 'randommeme'], category: 'Fun', permission: null,
   usage: '', description: 'Posts a random meme.',
   run: async () => {
     const memeUrl = await funCommands.randomMeme();
