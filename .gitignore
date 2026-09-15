@@ -27,3 +27,12 @@ bot-settings.json
 join-leave-config.json
 music-settings.json
 music-history.json
+vip-links.json
+vip-badges.json
+vip-aliases.json
+vip-announcements.json
+vip-playlists.json
+vip-persona.json
+appeals-config.json
+appeals-state.json
+appeal-tokens.json

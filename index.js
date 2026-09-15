@@ -31,6 +31,7 @@ const { setupMusic } = require('./music');
 const { setupTicTacToe } = require('./ticTacToe');
 const { setupImposter } = require('./imposter');
 const { setupTranslate } = require('./translate');
+const vipAnnouncements = require('./vipAnnouncements');
 
 patchConsole();
 
@@ -123,6 +124,7 @@ client.once('ready', async () => {
   setupTicTacToe(client);
   setupImposter(client);
   setupTranslate(client);
+  vipAnnouncements.setup(client);
 
   setupCommandHandler(client, { client });
   setupSlashCommands(client, { client });

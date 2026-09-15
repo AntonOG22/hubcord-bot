@@ -49,6 +49,12 @@ const aiAutomod = require('./aiAutomod');
 const { sendModerationDm } = require('./moderationDm');
 const appeals = require('./appeals');
 const translate = require('./translate');
+const vip = require('./vip');
+const vipBadges = require('./vipBadges');
+const vipAliases = require('./vipAliases');
+const vipAnnouncements = require('./vipAnnouncements');
+const vipPlaylists = require('./vipPlaylists');
+const vipPersona = require('./vipPersona');
 const { fillPlaceholders } = require('./placeholders');
 const { applyColorCodes, stripColorCodes, applyLinkMasking } = require('./textFormatting');
 const { getEmoji } = require('./emoji');
@@ -269,6 +275,15 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     next();
   }
 
+  // Chained after requireGuildAccess on every VIP-only route — a server
+  // that isn't VIP gets a flat 403 no matter what it sends, same as any
+  // other authorization gate here. req.guildId is only trustworthy because
+  // requireGuildAccess already ran and re-verified it above.
+  function requireVip(req, res, next) {
+    if (!vip.isVipActive(req.guildId)) return res.status(403).json({ error: 'This server does not have VIP.' });
+    next();
+  }
+
   // ---------- Login cooldown ----------
   // A failed login (bad/expired state, or Discord's token endpoint erroring —
   // including Discord's own global rate limit, which is exactly what repeated
@@ -379,7 +394,11 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     }
   });
 
-  app.get('/auth/logout', (req, res) => {
+  // POST-only: SameSite=lax cookies still ride along on a plain top-level GET
+  // navigation (an <img src> or a link on another site), so a GET route that
+  // destroys the session would let any third-party page force-log-out a
+  // visitor. POST isn't reachable that way cross-site.
+  app.post('/auth/logout', (req, res) => {
     req.session = null;
     res.redirect('/');
   });
@@ -661,6 +680,263 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     const settings = botSettings.unblockUser(req.params.userId);
     audit('_global', 'Unblocked a user', req.params.userId);
     res.json({ blockedUserIds: settings.blockedUserIds });
+  });
+
+  // ---------- VIP grants ----------
+  // Owner-only: pick any server the bot is in and generate a one-time,
+  // 24-hour redemption link. Whoever opens that link (see the public
+  // /vip/redeem/:token routes further down) and confirms it flips that one
+  // server's VIP flag on — nothing a server's own admins can trigger
+  // themselves. See vip.js for the actual token/expiry logic.
+  app.get('/api/admin/vip/guilds', requireOwner, (req, res) => {
+    const guilds = [...client.guilds.cache.values()]
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        icon: g.iconURL({ size: 64 }),
+        memberCount: g.memberCount,
+        vip: vip.getVipState(g.id),
+        pendingLink: vip.getPendingLink(g.id),
+      }))
+      .sort((a, b) => b.memberCount - a.memberCount);
+    res.json({ guilds });
+  });
+
+  app.post('/api/admin/vip/guilds/:guildId/link', requireOwner, (req, res) => {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: 'Server not found' });
+    const { token, expiresAt } = vip.generateLink(req.params.guildId);
+    audit(req.params.guildId, 'Generated a VIP redemption link', `expires ${expiresAt}`);
+    res.json({ url: `${publicUrl || `${req.protocol}://${req.get('host')}`}/vip/redeem/${token}`, expiresAt });
+  });
+
+  app.post('/api/admin/vip/guilds/:guildId/revoke', requireOwner, (req, res) => {
+    const guild = client.guilds.cache.get(req.params.guildId);
+    if (!guild) return res.status(404).json({ error: 'Server not found' });
+    vip.setVipActive(req.params.guildId, false);
+    audit(req.params.guildId, 'Revoked VIP', null);
+    res.json(vip.getVipState(req.params.guildId));
+  });
+
+  // Public confirmation page — GET never consumes the link (a chat app's
+  // link-preview bot fetching the URL shouldn't burn a real invite), only
+  // the button click's POST below does.
+  app.get('/vip/redeem/:token', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'vip-redeem.html'));
+  });
+
+  app.get('/api/vip/redeem/:token', (req, res) => {
+    const status = vip.getLinkStatus(req.params.token);
+    const guild = status.guildId ? client.guilds.cache.get(status.guildId) : null;
+    res.json({ ...status, guildName: guild?.name || null });
+  });
+
+  app.post('/api/vip/redeem/:token', (req, res) => {
+    try {
+      const { guildId } = vip.redeemLink(req.params.token);
+      const guild = client.guilds.cache.get(guildId);
+      audit(guildId, 'VIP link redeemed', null);
+      res.json({ ok: true, guildName: guild?.name || null });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // Guild-scoped: lets the dashboard show/hide the VIP tab and its upsell
+  // for whichever server is currently selected. Any server manager can see
+  // whether their own server has VIP — this isn't owner-only.
+  app.get('/api/vip/status', requireGuildAccess, (req, res) => {
+    res.json(vip.getVipState(req.guildId));
+  });
+
+  // ---- VIP: custom member badges ----
+  app.get('/api/vip/badges', requireGuildAccess, requireVip, (req, res) => {
+    res.json({ badges: vipBadges.listBadges(req.guildId), assignments: vipBadges.listAssignments(req.guildId) });
+  });
+
+  app.post('/api/vip/badges', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      const badge = vipBadges.createBadge(req.guildId, req.body || {});
+      audit(req.guildId, 'Created a VIP badge', badge.label);
+      res.json(badge);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.patch('/api/vip/badges/:badgeId', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      res.json(vipBadges.updateBadge(req.guildId, req.params.badgeId, req.body || {}));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/vip/badges/:badgeId', requireGuildAccess, requireVip, (req, res) => {
+    vipBadges.deleteBadge(req.guildId, req.params.badgeId);
+    audit(req.guildId, 'Deleted a VIP badge', req.params.badgeId);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/vip/badges/:badgeId/assign', requireGuildAccess, requireVip, async (req, res) => {
+    const { userId } = req.body || {};
+    if (!userId) return res.status(400).json({ error: 'userId is required.' });
+    try {
+      await req.guild.members.fetch(userId); // throws if they're not actually in this server
+      vipBadges.assignBadge(req.guildId, userId, req.params.badgeId);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ error: err.message.includes('Unknown Member') ? 'That member is not in this server.' : err.message });
+    }
+  });
+
+  app.post('/api/vip/badges/:badgeId/unassign', requireGuildAccess, requireVip, (req, res) => {
+    const { userId } = req.body || {};
+    if (!userId) return res.status(400).json({ error: 'userId is required.' });
+    vipBadges.unassignBadge(req.guildId, userId, req.params.badgeId);
+    res.json({ ok: true });
+  });
+
+  // ---- VIP: custom command aliases ----
+  app.get('/api/vip/aliases', requireGuildAccess, requireVip, (req, res) => {
+    res.json({
+      aliases: vipAliases.listAliases(req.guildId),
+      commands: commandList.map((c) => c.name).sort(),
+    });
+  });
+
+  app.post('/api/vip/aliases', requireGuildAccess, requireVip, (req, res) => {
+    const { alias, command } = req.body || {};
+    const knownNames = commandList.flatMap((c) => [c.name, ...c.aliases]);
+    try {
+      const aliases = vipAliases.setAlias(req.guildId, alias, command, knownNames);
+      audit(req.guildId, 'Set a VIP command alias', `${alias} -> ${command}`);
+      res.json({ aliases });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/vip/aliases/:alias', requireGuildAccess, requireVip, (req, res) => {
+    const aliases = vipAliases.removeAlias(req.guildId, req.params.alias);
+    audit(req.guildId, 'Removed a VIP command alias', req.params.alias);
+    res.json({ aliases });
+  });
+
+  // ---- VIP: scheduled / recurring announcements ----
+  app.get('/api/vip/announcements', requireGuildAccess, requireVip, (req, res) => {
+    res.json({ list: vipAnnouncements.list(req.guildId) });
+  });
+
+  app.post('/api/vip/announcements', requireGuildAccess, requireVip, (req, res) => {
+    const body = req.body || {};
+    if (body.channelId && !req.guild.channels.cache.has(body.channelId)) {
+      return res.status(400).json({ error: 'That channel is not in this server.' });
+    }
+    try {
+      const entry = vipAnnouncements.create(req.guildId, body);
+      audit(req.guildId, 'Scheduled a VIP announcement', entry.title);
+      res.json(entry);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/vip/announcements/:id', requireGuildAccess, requireVip, (req, res) => {
+    vipAnnouncements.remove(req.guildId, req.params.id);
+    audit(req.guildId, 'Deleted a VIP scheduled announcement', req.params.id);
+    res.json({ ok: true });
+  });
+
+  // ---- VIP: saved music playlists ----
+  app.get('/api/vip/playlists', requireGuildAccess, requireVip, (req, res) => {
+    res.json({ list: vipPlaylists.list(req.guildId) });
+  });
+
+  app.post('/api/vip/playlists', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      const playlist = vipPlaylists.create(req.guildId, (req.body || {}).name);
+      audit(req.guildId, 'Created a VIP playlist', playlist.name);
+      res.json(playlist);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/vip/playlists/:id', requireGuildAccess, requireVip, (req, res) => {
+    vipPlaylists.remove(req.guildId, req.params.id);
+    audit(req.guildId, 'Deleted a VIP playlist', req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/vip/playlists/:id/tracks', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      res.json(vipPlaylists.addTrack(req.guildId, req.params.id, (req.body || {}).query));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/vip/playlists/:id/tracks/:index', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      res.json(vipPlaylists.removeTrack(req.guildId, req.params.id, parseInt(req.params.index, 10)));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // ---- VIP: 24/7 voice mode ----
+  // Piggybacks on the existing music-settings endpoint/store (music.js
+  // ignores vip247 for a non-VIP guild, see scheduleIdleDisconnect) — this
+  // just gives VIP a dedicated, clearly-labeled toggle for it that doesn't
+  // require touching the regular Music settings tab.
+  app.post('/api/vip/music/247', requireGuildAccess, requireVip, (req, res) => {
+    const settings = music.updateSettings(req.guildId, { vip247: !!(req.body || {}).enabled });
+    audit(req.guildId, 'Toggled VIP 24/7 voice mode', settings.vip247 ? 'enabled' : 'disabled');
+    res.json({ vip247: settings.vip247 });
+  });
+
+  // ---- VIP: custom AI assistant persona ----
+  // Appended to the dashboard AI agent's own system prompt (see aiAgent.js)
+  // for this server only — lets VIP admins give the assistant a custom
+  // name/tone. It can only ever change how the assistant talks, never what
+  // it's allowed to do: the actual tool/action allow-list and every
+  // permission check in aiAgent.js and this file are completely unaffected
+  // by this text.
+  app.get('/api/vip/persona', requireGuildAccess, requireVip, (req, res) => {
+    res.json(vipPersona.getPersona(req.guildId));
+  });
+
+  app.post('/api/vip/persona', requireGuildAccess, requireVip, (req, res) => {
+    try {
+      res.json(vipPersona.setPersona(req.guildId, (req.body || {}).instructions));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // ---- VIP: ticket ratings + analytics export ----
+  app.get('/api/vip/ticket-ratings', requireGuildAccess, requireVip, (req, res) => {
+    res.json(tickets.getRatingStats(req.guildId));
+  });
+
+  // A simple CSV export of this server's activity/growth stats — VIP-only,
+  // reuses the same numbers already shown in the free Insights tab (see
+  // stats.js/activity.js), just as a downloadable file instead of on-screen.
+  app.get('/api/vip/analytics/export.csv', requireGuildAccess, requireVip, (req, res) => {
+    const mostActive = stats.getMostActive(req.guildId, 100);
+    const channelCounts = stats.getChannelCounts(req.guildId);
+    const leaderboard = xpSystem.getLeaderboard(req.guildId, 100);
+
+    const lines = ['section,label,value'];
+    for (const m of mostActive) lines.push(`most_active_member,"${(m.tag || '').replace(/"/g, '""')}",${m.count}`);
+    for (const c of channelCounts) lines.push(`channel_activity_today,"${(c.channel || '').replace(/"/g, '""')}",${c.count}`);
+    for (const u of leaderboard) lines.push(`xp_leaderboard,"${(u.tag || '').replace(/"/g, '""')}",${u.xp}`);
+
+    audit(req.guildId, 'Exported VIP analytics CSV', null);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="analytics-${req.guildId}.csv"`);
+    res.send(lines.join('\n'));
   });
 
   // Text channels of ANY guild the bot is in (not just ones the owner personally
@@ -2501,6 +2777,7 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
         history: safeHistory,
         userMessage: message.trim().slice(0, 2000),
         model: modelOverride,
+        personaInstructions: vip.isVipActive(req.guildId) ? vipPersona.getPersona(req.guildId).instructions : null,
       });
       if (result.actions.length) {
         audit(req.guildId, 'AI agent', `"${message.trim().slice(0, 100)}" → ${result.actions.map((a) => a.tool).join(', ')}`);

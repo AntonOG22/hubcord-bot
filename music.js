@@ -32,6 +32,7 @@ const { makeGuildStore } = require('./guildStore');
 const { brandFooter } = require('./brand');
 const features = require('./features');
 const { getEmoji } = require('./emoji');
+const vip = require('./vip');
 
 // Downloaded by scripts/download-yt-dlp.js on `npm install` (see that file
 // for why it's a plain Node script instead of the yt-dlp-exec package).
@@ -97,7 +98,16 @@ function cookieArgs() {
   return cookiesPath ? ['--cookies', cookiesPath] : [];
 }
 
-const YOUTUBE_REGEX = /(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)[\w-]+/i;
+// Anchored (^...$) so a query can only be classified as "a URL" when the
+// ENTIRE trimmed string is one — a bare .test() would also match a string
+// that merely contains a YouTube URL somewhere inside it, which mattered
+// here because the "URL" branch below passes the query to yt-dlp verbatim,
+// unprefixed. An unanchored match let a query like
+// "--exec=... youtube.com/watch?v=x" slip into that branch and reach
+// yt-dlp's own arg parser as a leading `--exec=...` flag instead of a
+// literal search/URL term (yt-dlp supports flags like --exec and
+// --config-location that can run commands or read arbitrary local files).
+const YOUTUBE_REGEX = /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)[\w-]+(&\S*)?$/i;
 
 const NON_ADMIN_COOLDOWN_MS = 60 * 1000; // non-admins: 1 song request per minute
 const DEFAULT_MAX_QUEUE_SIZE = 100;
@@ -143,6 +153,7 @@ const settingsStore = makeGuildStore('music-settings.json', () => ({
   voteSkipEnabled: true,
   voteSkipThresholdPercent: DEFAULT_VOTE_SKIP_THRESHOLD,
   lyricsEnabled: true,
+  vip247: false, // VIP-only (see scheduleIdleDisconnect) — harmless no-op for a non-VIP server
 }));
 
 const historyStore = makeGuildStore('music-history.json', () => ({ entries: [] }));
@@ -158,6 +169,7 @@ function getSettings(guildId) {
   if (s.voteSkipEnabled === undefined) s.voteSkipEnabled = true;
   if (s.voteSkipThresholdPercent === undefined) s.voteSkipThresholdPercent = DEFAULT_VOTE_SKIP_THRESHOLD;
   if (s.lyricsEnabled === undefined) s.lyricsEnabled = true;
+  if (s.vip247 === undefined) s.vip247 = false;
   return s;
 }
 
@@ -211,6 +223,13 @@ function updateSettings(guildId, patch) {
   }
   if (patch && patch.lyricsEnabled !== undefined) {
     s.lyricsEnabled = !!patch.lyricsEnabled;
+  }
+  if (patch && patch.vip247 !== undefined) {
+    // Stored regardless of VIP status — only actually honored in
+    // scheduleIdleDisconnect if the server currently has VIP, so this is a
+    // harmless no-op setting for anyone else, never a way to grant the
+    // behavior itself.
+    s.vip247 = !!patch.vip247;
   }
   settingsStore.save();
   return s;
@@ -315,6 +334,12 @@ function scheduleIdleDisconnect(guildId) {
     }, AUTOMATIC_RETURN_HOME_MS);
     return;
   }
+
+  // VIP "24/7 mode" — stay connected indefinitely instead of auto-leaving
+  // when idle. Checked here (not at settings-write time) so flipping VIP
+  // off immediately restores normal idle-disconnect behavior, with nothing
+  // left to separately clean up.
+  if (vip.isVipActive(guildId) && getSettings(guildId).vip247) return;
 
   const seconds = getSettings(guildId).idleDisconnectSeconds;
   state.idleTimer = setTimeout(() => stop(guildId), seconds * 1000);
@@ -497,6 +522,11 @@ async function tryClientList(target, clientList, useCookies, excludeClients) {
           ...(clients ? ['--extractor-args', `youtube:player_client=${clients}`] : []),
           ...(isLastResort ? MISSING_POT_ARGS : []),
           '-f', 'bestaudio/best',
+          // '--' forces every following argv element to be treated as a
+          // positional argument, never as a flag, even if `target` is
+          // user-controlled and happens to start with '-' — belt-and-braces
+          // alongside the anchored YOUTUBE_REGEX check in resolveTrack().
+          '--',
           target,
         ]);
         return { stdout, err: null, usedClient: `${family}:${clients || 'default'}` };
@@ -586,8 +616,9 @@ async function resolveFromSoundCloud(query) {
 // skip — used by retryPlayback below to force a genuinely different source
 // than one that already resolved fine but then produced no actual audio.
 async function resolveTrack(query, excludeClients = new Set()) {
-  const isUrl = YOUTUBE_REGEX.test(query);
-  const target = isUrl ? query : `ytsearch1:${query}`;
+  const trimmedQuery = (query || '').trim();
+  const isUrl = YOUTUBE_REGEX.test(trimmedQuery);
+  const target = isUrl ? trimmedQuery : `ytsearch1:${query}`;
 
   // Plain (cookie-free) pass first — see YTDLP_CLIENT_FALLBACKS above for
   // why. Only falls through to a cookie-authenticated pass if that

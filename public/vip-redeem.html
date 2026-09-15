@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Redeem VIP — Emerald</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="stylesheet" href="/style.css?v=4" />
+<style>
+  body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .vip-shell { width: 100%; max-width: 480px; }
+  .vip-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 20px; }
+  .vip-brand img { width: 28px; height: 28px; }
+  .vip-state { display: none; }
+  .vip-state.active { display: block; }
+  .vip-crown { font-size: 40px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+  <div class="vip-shell">
+    <div class="vip-brand"><img src="/favicon.svg" alt="" />Emerald</div>
+
+    <section class="card wide">
+
+      <div id="vip-loading" class="vip-state active">
+        <p class="muted">Loading…</p>
+      </div>
+
+      <div id="vip-invalid" class="vip-state">
+        <h2>Link invalid or expired</h2>
+        <p id="vip-invalid-text" class="muted small">This VIP link no longer works — ask for a fresh one.</p>
+      </div>
+
+      <div id="vip-confirm" class="vip-state">
+        <div class="vip-crown">👑</div>
+        <h2 id="vip-confirm-title">Activate VIP</h2>
+        <p class="muted small">This will unlock the VIP section — permanently — for <strong id="vip-guild-name"></strong>. This link can only be used once.</p>
+        <button id="vip-confirm-btn" class="primary-button">Activate VIP</button>
+        <p id="vip-feedback" class="feedback-text"></p>
+      </div>
+
+      <div id="vip-done" class="vip-state">
+        <div class="vip-crown">🎉</div>
+        <h2>VIP activated</h2>
+        <p class="muted small"><strong id="vip-done-guild-name"></strong> now has access to the VIP section in the dashboard.</p>
+      </div>
+
+    </section>
+  </div>
+
+  <script src="/vip-redeem.js"></script>
+</body>
+</html>
