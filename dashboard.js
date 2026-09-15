@@ -2586,11 +2586,26 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     res.json(panels);
   });
 
+  // Free tier can only reorder/edit a panel's menu options here; renaming
+  // it, changing its button/embed, or moving it to a different category
+  // (i.e. anything else this route's patch could contain) is VIP-only —
+  // see the dashboard's VIP tab for the full editor. Creating a NEW panel
+  // (POST /api/tickets/panels above) already lets everyone set all of this
+  // up front, same as always; this only gates changing it after the fact.
   app.post('/api/tickets/panels/:id', requireGuildAccess, (req, res) => {
-    const menuError = validateMenuOptions(req, (req.body || {}).menuOptions);
+    const patch = req.body || {};
+    const menuError = validateMenuOptions(req, patch.menuOptions);
     if (menuError) return res.status(400).json({ error: menuError });
+
+    if (!vip.isVipActive(req.guildId)) {
+      const extraKeys = Object.keys(patch).filter((k) => k !== 'menuOptions');
+      if (extraKeys.length) {
+        return res.status(403).json({ error: "Editing a panel's name, button, embed, or category after it's created is a VIP feature — only menu options can be changed here." });
+      }
+    }
+
     try {
-      const panels = tickets.updatePanel(req.guildId, req.params.id, req.body || {});
+      const panels = tickets.updatePanel(req.guildId, req.params.id, patch);
       audit(req.guildId, 'Updated ticket panel', req.params.id);
       res.json(panels);
     } catch (err) {

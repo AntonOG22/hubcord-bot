@@ -7,6 +7,8 @@ const { makeGuildStore } = require('./guildStore');
 const features = require('./features');
 const guildConfig = require('./guildConfig');
 const levelRoles = require('./levelRoles');
+const vip = require('./vip');
+const vipImageCards = require('./vipImageCards');
 
 const store = makeGuildStore('xp-state.json', () => ({})); // guildId -> { userId: { xp, level, tag } }
 const COOLDOWN_MS = 60 * 1000; // text-chat cooldown, prevents spam-farming
@@ -90,6 +92,41 @@ async function announceLevelUp(guild, member, level, fallbackChannel = null, mul
         multiplier > 1
           ? `Earn more XP by sending messages & talking in voice channels • ${multiplier}x XP boost active`
           : 'Earn more XP by sending messages & talking in voice channels';
+
+      // VIP: a real generated "LEVEL UP!" card (confetti, radial burst, the
+      // old->new level transition) instead of the small static icon embed
+      // everyone else gets — see vipImageCards.js. Falls back to the plain
+      // embed below if rendering ever throws, so a card failure never
+      // blocks the actual level-up announcement/ping from going out.
+      if (vip.isVipActive(guild.id)) {
+        try {
+          const tier = vipImageCards.rankTierFor(level);
+          const card = await vipImageCards.renderLevelUpCard({
+            avatarUrl: member.user.displayAvatarURL({ size: 256, extension: 'png' }),
+            tierColor: tier.color,
+            tierName: tier.name,
+            username: member.user.tag,
+            oldLevel: Math.max(0, level - 1),
+            newLevel: level,
+          });
+          const embed = new EmbedBuilder()
+            .setColor(parseInt(tier.color.replace('#', ''), 16))
+            .setImage('attachment://level-up-card.png')
+            .setFooter({ text: footerText });
+          await target.send({
+            content: `${member}`,
+            embeds: [embed],
+            files: [new AttachmentBuilder(card, { name: 'level-up-card.png' })],
+          });
+          await levelRoles.syncMemberLevelRole(guild, member, level).catch((err) => {
+            console.error('Could not sync level role:', err.message);
+          });
+          return;
+        } catch (err) {
+          console.error('VIP level-up card generation failed, falling back to plain embed:', err.message);
+        }
+      }
+
       const embed = new EmbedBuilder()
         .setColor(0x57f287)
         .setAuthor({ name: member.displayName, iconURL: member.displayAvatarURL() })

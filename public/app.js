@@ -7,6 +7,7 @@ const appScreen = document.getElementById('app-screen');
 let selectedGuildId = null;
 let me = null; // { userId, username, avatar }
 let guildsCache = { withBot: [], withoutBot: [] };
+let vipActive = false; // kept in sync by refreshVipTab() — gates VIP-only UI elsewhere (e.g. full ticket panel editing)
 
 function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -1653,12 +1654,22 @@ async function refreshVipTab() {
   const res = await api('/api/vip/status');
   if (!res.ok) {
     navBtn.classList.add('hidden');
+    vipActive = false;
+    document.body.classList.remove('vip-theme');
     return;
   }
   const state = await res.json();
   navBtn.classList.toggle('hidden', !state.active);
   document.getElementById('vip-locked').classList.toggle('hidden', state.active);
   document.getElementById('vip-unlocked').classList.toggle('hidden', !state.active);
+  // Whole-dashboard gold theme for a VIP server — see style.css's
+  // .vip-theme block. Icons are untouched (same SVGs everywhere); only
+  // the accent color tokens they and everything else already reference
+  // change, so this is a reskin, not a redesign.
+  document.body.classList.toggle('vip-theme', state.active);
+  const wasVip = vipActive;
+  vipActive = state.active;
+  if (wasVip !== vipActive) renderTicketPanels(); // show/hide the VIP "Edit Panel" button immediately
   if (!state.active) return;
 
   refreshVipBadges();
@@ -2151,6 +2162,8 @@ function init() {
   document.getElementById('ticket-panel-add-btn').addEventListener('click', addTicketPanel);
   document.getElementById('ticket-panel-menu-editor-save').addEventListener('click', saveMenuOptionsEditor);
   document.getElementById('ticket-panel-menu-editor-cancel').addEventListener('click', cancelMenuOptionsEditor);
+  document.getElementById('ticket-panel-full-editor-save').addEventListener('click', saveFullPanelEditor);
+  document.getElementById('ticket-panel-full-editor-cancel').addEventListener('click', cancelFullPanelEditor);
   document.getElementById('ticket-post-btn').addEventListener('click', postTicketPanel);
   document.getElementById('rate-command-add-btn').addEventListener('click', addRateCommand);
   document.getElementById('customcmd-add-btn').addEventListener('click', addCustomCommand);
@@ -4250,6 +4263,7 @@ function renderTicketPanels() {
         <div class="list-sub muted small">${p.menuOptions && p.menuOptions.length ? `🔽 ${p.menuOptions.length} menu option${p.menuOptions.length === 1 ? '' : 's'}` : 'Single button (no menu options)'}</div>
       </div>
       <div class="list-actions">
+        ${vipActive ? `<button class="secondary-button vip-button" data-panel-edit-full="${p.id}">👑 Edit Panel</button>` : ''}
         <button class="secondary-button" data-panel-edit-menu="${p.id}">Edit Menu</button>
         <button class="danger-button" data-panel-remove="${p.id}">Remove</button>
       </div>
@@ -4263,6 +4277,68 @@ function renderTicketPanels() {
   document.querySelectorAll('[data-panel-edit-menu]').forEach((btn) => {
     btn.addEventListener('click', () => openMenuOptionsEditor(btn.dataset.panelEditMenu));
   });
+  document.querySelectorAll('[data-panel-edit-full]').forEach((btn) => {
+    btn.addEventListener('click', () => openFullPanelEditor(btn.dataset.panelEditFull));
+  });
+}
+
+// VIP: full panel editor — name, button, embed (title/description/color),
+// and category, all editable after the panel already exists (everyone can
+// already set these up front when creating a panel; this is what unlocks
+// changing them afterward). See dashboard.js's requireVip check on
+// POST /api/tickets/panels/:id for the actual server-side enforcement —
+// this button just doesn't render for a non-VIP server.
+let editingFullPanelId = null;
+
+async function openFullPanelEditor(panelId) {
+  const panel = ticketPanelsCache.find((p) => p.id === panelId);
+  if (!panel) return;
+  editingFullPanelId = panelId;
+  document.getElementById('ticket-panel-full-editor-name').textContent = panel.name;
+  document.getElementById('ticket-panel-full-name').value = panel.name || '';
+  document.getElementById('ticket-panel-full-button-label').value = panel.buttonLabel || '';
+  document.getElementById('ticket-panel-full-button-emoji').value = panel.buttonEmoji || '';
+  document.getElementById('ticket-panel-full-title').value = panel.panelTitle || '';
+  document.getElementById('ticket-panel-full-description').value = panel.panelDescription || '';
+  document.getElementById('ticket-panel-full-color').value = panel.panelColor || '#3fe8d6';
+  await populateCategorySelect(document.getElementById('ticket-panel-full-category'), { withNone: true });
+  document.getElementById('ticket-panel-full-category').value = panel.categoryChannelId || '';
+  document.getElementById('ticket-panel-full-editor-card').classList.remove('hidden');
+  document.getElementById('ticket-panel-full-editor-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function saveFullPanelEditor() {
+  const feedback = document.getElementById('ticket-panel-full-editor-feedback');
+  if (!editingFullPanelId) return;
+  const name = document.getElementById('ticket-panel-full-name').value.trim();
+  if (!name) return setFeedback(feedback, 'Give the panel a name.', false);
+
+  const patch = {
+    name,
+    buttonLabel: document.getElementById('ticket-panel-full-button-label').value.trim() || name,
+    buttonEmoji: document.getElementById('ticket-panel-full-button-emoji').value.trim() || '🎫',
+    panelTitle: document.getElementById('ticket-panel-full-title').value.trim() || name,
+    panelDescription: document.getElementById('ticket-panel-full-description').value.trim(),
+    panelColor: document.getElementById('ticket-panel-full-color').value || '#3fe8d6',
+    categoryChannelId: document.getElementById('ticket-panel-full-category').value || null,
+  };
+
+  const res = await api(`/api/tickets/panels/${editingFullPanelId}`, { method: 'POST', body: JSON.stringify(patch) });
+  if (res.ok) {
+    setFeedback(feedback, 'Panel saved!', true);
+    cancelFullPanelEditor();
+    refreshTicketConfig();
+    refreshAuditLog();
+  } else {
+    const data = await res.json();
+    setFeedback(feedback, `Failed: ${data.error}`, false);
+  }
+}
+
+function cancelFullPanelEditor() {
+  editingFullPanelId = null;
+  document.getElementById('ticket-panel-full-editor-card').classList.add('hidden');
+  document.getElementById('ticket-panel-full-editor-feedback').textContent = '';
 }
 
 async function openMenuOptionsEditor(panelId) {

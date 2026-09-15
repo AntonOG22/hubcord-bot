@@ -83,6 +83,48 @@ function drawStar(ctx, cx, cy, r, color) {
   ctx.restore();
 }
 
+function drawArrow(ctx, x, y, w, h, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.28);
+  ctx.lineTo(w * 0.55, h * 0.28);
+  ctx.lineTo(w * 0.55, 0);
+  ctx.lineTo(w, h * 0.5);
+  ctx.lineTo(w * 0.55, h);
+  ctx.lineTo(w * 0.55, h * 0.72);
+  ctx.lineTo(0, h * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// A tiny xorshift-ish PRNG seeded from card-specific data (not Math.random)
+// so confetti placement on the level-up card is deterministic per level-up
+// rather than different every time the same buffer might be re-rendered.
+function seededRandom(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+}
+
+// Shared with commandRegistry.js's !rank command, so both the rank card and
+// the level-up card agree on tier thresholds/colors from one place.
+const XP_RANK_TIERS = [
+  { min: 50, name: 'Mythic', emoji: '🌟', color: '#9b5de5' },
+  { min: 35, name: 'Diamond', emoji: '💎', color: '#00d2ff' },
+  { min: 20, name: 'Platinum', emoji: '🔷', color: '#5ac8fa' },
+  { min: 10, name: 'Gold', emoji: '🥇', color: '#f0b132' },
+  { min: 5, name: 'Silver', emoji: '🥈', color: '#c7ccd1' },
+  { min: 0, name: 'Bronze', emoji: '🥉', color: '#cd7f32' },
+];
+function rankTierFor(level) {
+  return XP_RANK_TIERS.find((t) => level >= t.min);
+}
+
 // Shrinks the font size (never the string itself) until it fits maxWidth,
 // down to a floor — long Discord display names stay fully readable
 // instead of getting truncated with an ellipsis.
@@ -308,4 +350,116 @@ async function renderRankCard({ avatarUrl, tierColor, tierName, username, level,
   return canvas.toBuffer('image/png');
 }
 
-module.exports = { renderWelcomeBanner, renderRankCard };
+// Level-up card: a bigger, more festive treatment than the rank card
+// (radial burst rays + scattered confetti behind everything, a vector
+// arrow between the old and new level) — this is the "moment" card, shown
+// once per level gained, rather than an on-demand lookup like !rank/!level.
+async function renderLevelUpCard({ avatarUrl, tierColor, tierName, username, oldLevel, newLevel }) {
+  ensureFonts();
+  const avatarImg = await fetchAvatarImage(avatarUrl);
+  const H2 = 340;
+  const canvas = createCanvas(W, H2);
+  const ctx = canvas.getContext('2d');
+
+  roundRect(ctx, 0, 0, W, H2, 32);
+  ctx.save();
+  ctx.clip();
+  const bg = ctx.createRadialGradient(W / 2, H2 / 2, 20, W / 2, H2 / 2, 650);
+  bg.addColorStop(0, '#22252d');
+  bg.addColorStop(1, '#111318');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H2);
+
+  ctx.save();
+  ctx.translate(W / 2, H2 / 2);
+  ctx.globalAlpha = 0.1;
+  const rays = 28;
+  for (let i = 0; i < rays; i++) {
+    ctx.rotate((Math.PI * 2) / rays);
+    ctx.fillStyle = i % 2 === 0 ? tierColor : '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 700, 0, (Math.PI * 2) / rays / 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const rand = seededRandom(username.length * 97 + oldLevel + newLevel);
+  const confettiColors = [tierColor, '#ffffff', '#ffd166'];
+  for (let i = 0; i < 70; i++) {
+    const x = rand() * W, y = rand() * H2, size = 4 + rand() * 6, rot = rand() * Math.PI;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.globalAlpha = 0.5 + rand() * 0.4;
+    ctx.fillStyle = confettiColors[i % confettiColors.length];
+    ctx.fillRect(-size / 2, -size / 4, size, size / 2);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  roundRect(ctx, 1.5, 1.5, W - 3, H2 - 3, 32);
+  ctx.strokeStyle = rgba(tierColor, 0.6);
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  const cx = 170, cy = H2 / 2 + 10, r = 92;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 12;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
+  ctx.fillStyle = rgba(tierColor, 0.35);
+  ctx.fill();
+  ctx.restore();
+  drawAvatarCircle(ctx, avatarImg, cx, cy, r, tierColor);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx + r - 6, cy + r - 6, 15, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f1115';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx + r - 6, cy + r - 6, 15, 0, Math.PI * 2);
+  ctx.strokeStyle = tierColor;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  drawStar(ctx, cx + r - 6, cy + r - 6, 8, tierColor);
+  ctx.restore();
+
+  const tx = 320, maxTextWidth = 480;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 46px Inter ExtraBold';
+  ctx.fillText('LEVEL UP!', tx, cy - 70);
+
+  ctx.fillStyle = tierColor;
+  const nameSize = fitText(ctx, username.toUpperCase(), 'Inter Bold', 22, 16, maxTextWidth);
+  ctx.font = `${nameSize}px Inter Bold`;
+  ctx.fillText(username.toUpperCase(), tx, cy - 34);
+
+  ctx.font = '64px Inter ExtraBold';
+  ctx.fillStyle = '#ffffff';
+  const oldText = String(oldLevel);
+  ctx.fillText(oldText, tx, cy + 40);
+  const oldW = ctx.measureText(oldText).width;
+  drawArrow(ctx, tx + oldW + 18, cy + 6, 38, 30, rgba(tierColor, 0.9));
+  ctx.font = '900 76px Inter ExtraBold';
+  ctx.fillStyle = tierColor;
+  ctx.fillText(String(newLevel), tx + oldW + 18 + 38 + 18, cy + 46);
+
+  const pillText = `${tierName.toUpperCase()} TIER`;
+  ctx.font = '20px Inter Bold';
+  const pillW = ctx.measureText(pillText).width;
+  const pillPad = 14, pillH = 32;
+  roundRect(ctx, tx, cy + 66, pillW + pillPad * 2, pillH, pillH / 2);
+  ctx.fillStyle = tierColor;
+  ctx.fill();
+  ctx.fillStyle = '#0f1115';
+  ctx.fillText(pillText, tx + pillPad, cy + 66 + 22);
+
+  return canvas.toBuffer('image/png');
+}
+
+module.exports = { renderWelcomeBanner, renderRankCard, renderLevelUpCard, XP_RANK_TIERS, rankTierFor };

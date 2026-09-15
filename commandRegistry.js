@@ -559,17 +559,9 @@ cmd({
 
 // VIP-only rank-card dressing (used by !rank below). Purely cosmetic —
 // doesn't touch how XP or levels are actually calculated (xpSystem.js).
-const XP_RANK_TIERS = [
-  { min: 50, name: 'Mythic', emoji: '🌟', color: '#9b5de5' },
-  { min: 35, name: 'Diamond', emoji: '💎', color: '#00d2ff' },
-  { min: 20, name: 'Platinum', emoji: '🔷', color: '#5ac8fa' },
-  { min: 10, name: 'Gold', emoji: '🥇', color: '#f0b132' },
-  { min: 5, name: 'Silver', emoji: '🥈', color: '#c7ccd1' },
-  { min: 0, name: 'Bronze', emoji: '🥉', color: '#cd7f32' },
-];
-function rankTierFor(level) {
-  return XP_RANK_TIERS.find((t) => level >= t.min);
-}
+// Tier table lives in vipImageCards.js so the rank card and the level-up
+// card (xpSystem.js) agree on the exact same thresholds/colors.
+const { rankTierFor } = vipImageCards;
 function xpProgressBar(current, start, end) {
   const barLength = 18;
   const ratio = end > start ? Math.max(0, Math.min(1, (current - start) / (end - start))) : 1;

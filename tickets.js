@@ -488,8 +488,25 @@ async function deleteTicket(client, guildId, channelId) {
 
 // ---------- Setup ----------
 
+// One-time sweep on startup: a ticket whose channel was deleted while the
+// bot was offline (so the channelDelete listener below never saw it) would
+// otherwise stay listed forever, looking exactly like the "ticket doesn't
+// exist, but it's right there" bug this whole cleanup is for.
+function reconcileOrphanedTickets(client) {
+  for (const guild of client.guilds.cache.values()) {
+    const state = stateStore.get(guild.id);
+    const before = state.tickets.length;
+    state.tickets = state.tickets.filter((t) => guild.channels.cache.has(t.channelId));
+    if (state.tickets.length !== before) {
+      stateStore.save();
+      console.log(`Startup cleanup: removed ${before - state.tickets.length} orphaned ticket record(s) in guild ${guild.id}.`);
+    }
+  }
+}
+
 function setupTickets(client) {
   clientRef = client;
+  reconcileOrphanedTickets(client);
 
   client.on('interactionCreate', async (interaction) => {
     // Rating buttons are sent in a DM (see performClose), so this one has to
@@ -625,6 +642,27 @@ function setupTickets(client) {
       }
     }
   }, 15 * 60 * 1000);
+
+  // A ticket channel deleted any way OTHER than the bot's own close/delete
+  // flow (manually in Discord, by another bot/mod, audit-log cleanup, etc.)
+  // used to leave its ticket record behind forever — every other feature
+  // that looks tickets up by channel (transcripts, the VIP rating DM,
+  // reopen, "Manage") kept finding a record whose channel genuinely
+  // doesn't exist anymore, and correctly refusing to act on it, which
+  // looked like a bug ("it says the ticket doesn't exist, but it's right
+  // there in the list"). This clears any ticket (open or closed) whose
+  // channel just got deleted, so the record disappears from the dashboard
+  // and command lists the moment the channel actually does.
+  client.on('channelDelete', (channel) => {
+    if (!channel.guild) return;
+    const state = stateStore.get(channel.guild.id);
+    const before = state.tickets.length;
+    state.tickets = state.tickets.filter((t) => t.channelId !== channel.id);
+    if (state.tickets.length !== before) {
+      stateStore.save();
+      console.log(`Removed orphaned ticket record(s) for deleted channel ${channel.id} in guild ${channel.guild.id}.`);
+    }
+  });
 
   console.log('Ticket system active (per-server, fully configurable).');
 }

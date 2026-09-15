@@ -2504,3 +2504,50 @@ input[type="radio"]:checked::after {
   padding: 1px 7px;
   color: var(--text-muted);
 }
+
+/* ==========================================================================
+   VIP theme — applied to <body> only while the currently-selected server
+   has VIP (toggled by refreshVipTab() in app.js). Every token below is one
+   this stylesheet already used for --accent everywhere (buttons, focus
+   rings, active-tab underline/icon, links, toggle switches, ...), so this
+   is purely a color reskin: nothing here changes any icon's SVG markup or
+   any layout — a VIP server just gets a gold/premium accent instead of the
+   regular green, plus a couple of small extra flourishes scoped under
+   .vip-theme so a non-VIP server's look never changes.
+   ========================================================================== */
+
+body.vip-theme {
+  --accent: #f0b132;
+  --accent-hover: #d69a1f;
+  --accent-text: #241a03;
+  --accent-soft: rgba(240, 177, 50, 0.14);
+  --accent-border: rgba(240, 177, 50, 0.45);
+}
+
+/* A thin gold gradient line under the top bar and tab strip — the one
+   deliberate "this whole dashboard is VIP" cue beyond the recolored
+   accent, kept as a flat 2px line rather than a glow/shadow to stay
+   consistent with this stylesheet's restrained, no-ambient-effects rules. */
+body.vip-theme .appbar,
+body.vip-theme .tab-strip {
+  box-shadow: inset 0 -2px 0 0 var(--accent-border);
+}
+
+/* Fixed gold, independent of --accent — .vip-card/.vip-button mark specific
+   VIP-related UI (the admin's Grant VIP tool, the full ticket-panel editor,
+   every card in the VIP tab) and should always read as "VIP" even outside
+   .vip-theme, e.g. on the owner's Admin tab where the currently-selected
+   server usually isn't the VIP one --accent would otherwise be tracking. */
+.vip-card {
+  border-left: 3px solid var(--gold);
+}
+
+.vip-button {
+  color: var(--gold);
+  background: var(--gold-soft);
+  border-color: rgba(223, 174, 77, 0.45);
+}
+
+.vip-button:hover {
+  background: rgba(223, 174, 77, 0.3);
+}

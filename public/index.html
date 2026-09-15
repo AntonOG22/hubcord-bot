@@ -770,6 +770,29 @@
             <p id="ticket-panel-menu-editor-feedback" class="feedback-text"></p>
           </section>
 
+          <section class="card wide vip-card hidden" id="ticket-panel-full-editor-card">
+            <h2>👑 Edit Panel — <span id="ticket-panel-full-editor-name"></span></h2>
+            <p class="muted small">VIP: change everything about an existing panel — name, button, embed, and category — without deleting and recreating it. Everywhere the panel is already posted updates the next time it's reposted.</p>
+
+            <div class="row">
+              <input id="ticket-panel-full-name" type="text" placeholder="Internal name, e.g. Bug Reports" />
+              <input id="ticket-panel-full-button-label" type="text" placeholder="Button label, e.g. Report a Bug" />
+              <input id="ticket-panel-full-button-emoji" type="text" placeholder="Emoji" style="max-width:90px" />
+            </div>
+            <label class="field-label" for="ticket-panel-full-title">Embed title</label>
+            <input id="ticket-panel-full-title" type="text" placeholder="🐛 Bug Reports" />
+            <label class="field-label" for="ticket-panel-full-description">Embed description</label>
+            <textarea id="ticket-panel-full-description" rows="2"></textarea>
+            <label class="field-label" for="ticket-panel-full-color">Embed color</label>
+            <input id="ticket-panel-full-color" type="color" value="#3fe8d6" />
+            <label class="field-label" for="ticket-panel-full-category">Ticket category (where channels are created)</label>
+            <select id="ticket-panel-full-category"><option value="">— none —</option></select>
+
+            <button id="ticket-panel-full-editor-save" class="primary-button" style="margin-top:14px">Save Panel</button>
+            <button id="ticket-panel-full-editor-cancel" class="secondary-button">Cancel</button>
+            <p id="ticket-panel-full-editor-feedback" class="feedback-text"></p>
+          </section>
+
           <section class="card wide">
             <h2>Post a Panel</h2>
             <p class="muted small">Sends a panel's embed + button to a channel — members click it there to open a ticket.</p>
@@ -1485,7 +1508,7 @@
         </div>
 
         <div id="vip-unlocked" class="grid hidden">
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>🏅 Badges</h2>
             <p class="muted small">Create custom badges and hand them out to members — shown next to their name on <code>!rank</code> and the leaderboard.</p>
 
@@ -1507,7 +1530,7 @@
             <div id="vip-badge-assignments" class="scroll-list"></div>
           </section>
 
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>🔤 Command Aliases</h2>
             <p class="muted small">Rename any built-in command for this server — e.g. make <code>!rauswurf</code> run the exact same thing as <code>!ban</code>. Purely cosmetic: whoever uses the alias still needs the real command's permission.</p>
 
@@ -1520,7 +1543,7 @@
             <div id="vip-alias-list" class="scroll-list"></div>
           </section>
 
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>📅 Scheduled Announcements</h2>
             <p class="muted small">Write an announcement once, pick a channel and a time — send it once, or automatically repeat it daily or weekly.</p>
 
@@ -1551,7 +1574,7 @@
             <div id="vip-announce-list" class="scroll-list"></div>
           </section>
 
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>🎵 Saved Playlists</h2>
             <p class="muted small">Save a named list of songs/links, then load the whole thing into the queue with <code>!playlist &lt;name&gt;</code>.</p>
 
@@ -1563,7 +1586,7 @@
             <div id="vip-playlist-list"></div>
           </section>
 
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>🔊 24/7 Voice Mode</h2>
             <p class="muted small">Keep the bot connected to voice indefinitely instead of auto-leaving after being idle — useful for a 24/7 music/radio channel.</p>
             <div class="toggle-row">
@@ -1576,7 +1599,7 @@
             <p id="vip-247-feedback" class="feedback-text"></p>
           </section>
 
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>🤖 AI Assistant Persona</h2>
             <p class="muted small">Add custom tone/style instructions for this server's dashboard AI assistant (the one under Overview → AI Chat) — it's appended on top of its normal rules, never replacing them, so what it's allowed to do never changes.</p>
             <textarea id="vip-persona-input" rows="3" maxlength="500" placeholder="e.g. Respond in a playful, informal tone and call the server &quot;the crew&quot;."></textarea>
@@ -1584,14 +1607,14 @@
             <p id="vip-persona-feedback" class="feedback-text"></p>
           </section>
 
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>⭐ Ticket Ratings</h2>
             <p class="muted small">Every VIP ticket close DMs the person who opened it a 1-5 star rating request — results collected here.</p>
             <div class="stat-value" id="vip-rating-average">—</div>
             <div id="vip-rating-list" class="scroll-list"></div>
           </section>
 
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>📊 Analytics Export</h2>
             <p class="muted small">Download this server's most-active members, today's channel activity, and the XP leaderboard as a CSV file.</p>
             <button id="vip-analytics-export-btn" class="secondary-button">Download CSV</button>
@@ -1659,7 +1682,7 @@
             <div id="admin-blocked-users-list" class="scroll-list"></div>
           </section>
 
-          <section class="card wide">
+          <section class="card wide vip-card">
             <h2>👑 Grant VIP</h2>
             <p class="muted small">Pick a server and generate a one-time, 24-hour link. Whoever opens it and confirms unlocks that server's VIP section in the dashboard — permanently, until revoked from the list below.</p>
 
