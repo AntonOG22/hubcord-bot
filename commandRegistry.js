@@ -5,7 +5,7 @@
 //
 // `run` returns a string to reply with, or throws an Error with a user-facing
 // message on failure — commandHandler.js takes care of sending the reply either way.
-const { PermissionFlagsBits, EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder, ComponentType } = require('discord.js');
+const { PermissionFlagsBits, EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder, ComponentType, AttachmentBuilder } = require('discord.js');
 const { brandFooter } = require('./brand');
 const { sendModerationDm } = require('./moderationDm');
 const { isProtectedTarget } = require('./ownerProtection');
@@ -39,6 +39,7 @@ const imposter = require('./imposter');
 const vip = require('./vip');
 const vipBadges = require('./vipBadges');
 const vipPlaylists = require('./vipPlaylists');
+const vipImageCards = require('./vipImageCards');
 
 const P = PermissionFlagsBits;
 
@@ -559,12 +560,12 @@ cmd({
 // VIP-only rank-card dressing (used by !rank below). Purely cosmetic —
 // doesn't touch how XP or levels are actually calculated (xpSystem.js).
 const XP_RANK_TIERS = [
-  { min: 50, name: 'Mythic', emoji: '🌟' },
-  { min: 35, name: 'Diamond', emoji: '💎' },
-  { min: 20, name: 'Platinum', emoji: '🔷' },
-  { min: 10, name: 'Gold', emoji: '🥇' },
-  { min: 5, name: 'Silver', emoji: '🥈' },
-  { min: 0, name: 'Bronze', emoji: '🥉' },
+  { min: 50, name: 'Mythic', emoji: '🌟', color: '#9b5de5' },
+  { min: 35, name: 'Diamond', emoji: '💎', color: '#00d2ff' },
+  { min: 20, name: 'Platinum', emoji: '🔷', color: '#5ac8fa' },
+  { min: 10, name: 'Gold', emoji: '🥇', color: '#f0b132' },
+  { min: 5, name: 'Silver', emoji: '🥈', color: '#c7ccd1' },
+  { min: 0, name: 'Bronze', emoji: '🥉', color: '#cd7f32' },
 ];
 function rankTierFor(level) {
   return XP_RANK_TIERS.find((t) => level >= t.min);
@@ -588,19 +589,37 @@ cmd({
       return `**${member.user.tag}** — Level ${data.level}, ${data.xp} XP`;
     }
 
-    // VIP: a richer embed rank card — progress bar, rank tier, and any
-    // custom badges this server's admins have handed out (dashboard → VIP → Badges).
+    // VIP: a real generated rank card image (avatar, tier, level, XP bar —
+    // see vipImageCards.js) with any custom badges this server's admins
+    // have handed out (dashboard → VIP → Badges) shown in the author line,
+    // since Discord itself renders that emoji text, not the image.
     const badges = vipBadges.getMemberBadges(message.guild.id, member.id);
     const tier = rankTierFor(data.level);
     const levelStart = data.level > 0 ? xpSystem.xpForLevel(data.level - 1) : 0;
     const levelEnd = xpSystem.xpForLevel(data.level);
     const embed = new EmbedBuilder()
-      .setColor(0xf0b132)
-      .setAuthor({ name: `${member.user.tag}${badges.length ? ` ${badges.map((b) => b.emoji).join(' ')}` : ''}`, iconURL: member.user.displayAvatarURL() })
-      .setTitle(`${tier.emoji} Level ${data.level} — ${tier.name}`)
-      .setDescription(`${xpProgressBar(data.xp, levelStart, levelEnd)}\n${data.xp - levelStart} / ${levelEnd - levelStart} XP to next level`)
+      .setColor(parseInt(tier.color.replace('#', ''), 16))
       .setFooter(brandFooter(message.client, message.guild.id));
-    await message.channel.send({ embeds: [embed] });
+    if (badges.length) embed.setAuthor({ name: badges.map((b) => b.emoji).join(' ') });
+
+    try {
+      const card = await vipImageCards.renderRankCard({
+        avatarUrl: member.user.displayAvatarURL({ size: 256, extension: 'png' }),
+        tierColor: tier.color,
+        tierName: tier.name,
+        username: member.user.tag,
+        level: data.level,
+        xpCurrent: data.xp - levelStart,
+        xpNeeded: levelEnd - levelStart,
+      });
+      await message.channel.send({ embeds: [embed], files: [new AttachmentBuilder(card, { name: 'rank-card.png' })] });
+    } catch (err) {
+      console.error('VIP rank card generation failed, falling back to plain embed:', err.message);
+      embed
+        .setTitle(`${tier.emoji} Level ${data.level} — ${tier.name}`)
+        .setDescription(`${xpProgressBar(data.xp, levelStart, levelEnd)}\n${data.xp - levelStart} / ${levelEnd - levelStart} XP to next level`);
+      await message.channel.send({ embeds: [embed] });
+    }
     return null;
   },
 });

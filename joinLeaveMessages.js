@@ -4,10 +4,11 @@
 // own avatar (the small thumbnail, top-right of the embed) has its own
 // separate on/off switch. Supports a few placeholders so the same message
 // adapts to whoever triggered it.
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
 const { makeGuildStore, safeAssign } = require('./guildStore');
 const { brandFooter } = require('./brand');
 const vip = require('./vip');
+const vipImageCards = require('./vipImageCards');
 
 const DEFAULT_MESSAGE = () => ({
   enabled: false,
@@ -67,6 +68,7 @@ async function sendMessage(client, member, config, { isJoin } = {}) {
     // VIP: every 100th member gets a bigger, celebratory-styled banner
     // instead of the regular message — same config, just dressed up.
     const milestone = isVip && isJoin && member.guild.memberCount > 0 && member.guild.memberCount % 100 === 0;
+    const accentHex = milestone ? '#f0b132' : (config.color || '#3ecf8e');
 
     const embed = new EmbedBuilder()
       .setColor(milestone ? 0xf0b132 : colorToInt(config.color))
@@ -77,16 +79,35 @@ async function sendMessage(client, member, config, { isJoin } = {}) {
     else if (config.title) embed.setTitle(fillPlaceholders(config.title, member));
     if (config.description) embed.setDescription(fillPlaceholders(config.description, member));
 
-    if (config.imageUrl) embed.setImage(config.imageUrl);
-    // VIP without a custom image configured: use the member's own avatar as
-    // a full-width banner image instead of just the small thumbnail — a
-    // noticeably bigger, more "welcome card"-like look, no image hosting
-    // or generation needed since Discord already serves the avatar itself.
-    else if (isVip) embed.setImage(member.user.displayAvatarURL({ size: 512 }));
+    let files;
+    if (config.imageUrl) {
+      embed.setImage(config.imageUrl);
+    } else if (isVip) {
+      // VIP without a custom image configured: a real generated banner card
+      // (avatar, title, member count, milestone ribbon) instead of just the
+      // small thumbnail — see vipImageCards.js. Falls back to the plain
+      // avatar-thumbnail-only look below if rendering ever throws (e.g. a
+      // transient font/canvas issue), so a card failure never blocks the
+      // actual join/leave message from going out.
+      try {
+        const banner = await vipImageCards.renderWelcomeBanner({
+          avatarUrl: member.user.displayAvatarURL({ size: 256, extension: 'png' }),
+          accent: accentHex,
+          title: milestone ? 'Welcome to the server' : isJoin ? (config.title ? fillPlaceholders(config.title, member) : 'Welcome to the server') : (config.title ? fillPlaceholders(config.title, member) : 'Left the server'),
+          username: member.user.tag,
+          subtitle: milestone ? `Member #${member.guild.memberCount}` : isJoin ? `Member #${member.guild.memberCount}` : `We now have ${member.guild.memberCount} members`,
+          milestone,
+        });
+        files = [new AttachmentBuilder(banner, { name: 'welcome-card.png' })];
+        embed.setImage('attachment://welcome-card.png');
+      } catch (err) {
+        console.error('VIP welcome banner generation failed, falling back to plain embed:', err.message);
+      }
+    }
 
-    if (config.avatarEnabled) embed.setThumbnail(member.user.displayAvatarURL({ size: 128 }));
+    if (config.avatarEnabled && !files) embed.setThumbnail(member.user.displayAvatarURL({ size: 128 }));
 
-    await channel.send({ embeds: [embed] });
+    await channel.send({ embeds: [embed], files });
   } catch (err) {
     console.error('Join/leave message failed:', err.message);
   }

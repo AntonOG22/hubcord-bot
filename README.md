@@ -48,6 +48,18 @@ Per-command role permissions and playback controls live in the dashboard's
 **Music** tab; `!stop` is Administrator-only by default (grantable to other
 roles from there).
 
+### VIP image cards
+
+VIP servers (dashboard → Admin → Grant VIP) get real generated PNG cards —
+welcome/leave banners and `!rank` — via `@napi-rs/canvas` (prebuilt native
+binaries for linux-x64-gnu/musl and more, same reasoning as the Music
+section above: `npm install` alone is enough, no node-gyp/C++ toolchain).
+Text is drawn with a bundled font (`@fontsource/inter`) instead of relying
+on whatever's installed on the host OS, since a bare Render/Railway
+container often has no TrueType fonts at all. Icons (crown, star) are
+hand-drawn vector shapes rather than emoji glyphs for the same reason — no
+color-emoji font dependency. See `vipImageCards.js`.
+
 ## Deploying to Render
 
 1. Push to a GitHub repo.

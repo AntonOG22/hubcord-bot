@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
+    "@fontsource/inter": "^5.3.0",
+    "@napi-rs/canvas": "^1.0.9",
     "@supabase/supabase-js": "^2.112.3",
     "cookie-session": "^2.1.0",
     "discord.js": "^14.16.3",
