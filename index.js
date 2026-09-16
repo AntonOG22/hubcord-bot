@@ -50,30 +50,6 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled promise rejection (bot kept running):', reason && reason.stack || reason);
 });
 
-// Every guildStore save() writes to Supabase fire-and-forget (an event
-// handler awaiting a full round-trip on every XP gain/ticket/warning would
-// be far too slow) — which meant a redeploy's SIGTERM landing in the small
-// window right after a real action (a ticket channel actually created, a
-// warning actually issued) killed the process before that write reached
-// Supabase. The action itself had already happened; only its record was
-// lost, so the next boot looked like it never happened at all — e.g. a
-// ticket channel that exists in Discord but has no ticket record ("ghost"
-// tickets, closing them fails with "not an open ticket"). Waiting here for
-// every in-flight save before actually exiting closes that window instead
-// of racing it. Railway sends SIGTERM on every deploy and on manual
-// restarts; SIGINT covers Ctrl+C in local dev.
-let shuttingDown = false;
-async function gracefulShutdown(signal) {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  console.log(`${signal} received — flushing pending state saves before exit...`);
-  await flushPendingSaves().catch((err) => console.error('Error while flushing pending saves:', err.message));
-  console.log('Pending state saves flushed, exiting.');
-  process.exit(0);
-}
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-
 const TOKEN = process.env.DISCORD_TOKEN;
 const DASHBOARD_PORT = parseInt(process.env.PORT || process.env.DASHBOARD_PORT || '3000', 10);
 
@@ -95,6 +71,43 @@ const client = new Client({
   ],
   partials: [Partials.Channel, Partials.Message, Partials.Reaction],
 });
+
+// Railway's rolling deploy briefly runs the OLD container alongside the
+// NEW one until the new one is healthy — both are logged into Discord with
+// the same bot token at the same time, and Discord happily dispatches every
+// gateway event to both. Without this, the old process kept reacting to
+// live events for the entire time it took to shut down: a chat message
+// during that window got XP granted twice (once by each process), each
+// working off its own, independently-diverging copy of that user's totals
+// — which is exactly why a level-up announcement could show a wildly wrong
+// (old-looking) level out of nowhere. A ticket-panel click during that same
+// window got handled by both processes too — two real channels created
+// from one click, each process only aware of its own, so whichever one's
+// save() landed second silently overwrote the other's ticket record
+// (this store keeps one JSON blob per guild, not one row per ticket), which
+// is why exactly one of the two tickets that came out of this ended up an
+// unrecoverable "ghost" (a real channel with no backing record at all).
+// destroy()-ing the client the instant SIGTERM arrives stops this process
+// from receiving or reacting to ANY further gateway event immediately —
+// closing the double-processing window outright — while still letting the
+// process itself live a few seconds longer only to flush whatever writes
+// were already in flight before the signal arrived (see guildStore.js).
+let shuttingDown = false;
+async function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received — disconnecting from Discord and flushing pending state saves before exit...`);
+  try {
+    await client.destroy();
+  } catch (err) {
+    console.error('Error while destroying the Discord client during shutdown:', err.message);
+  }
+  await flushPendingSaves().catch((err) => console.error('Error while flushing pending saves:', err.message));
+  console.log('Pending state saves flushed, exiting.');
+  process.exit(0);
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 // Every feature module here (XP, auto-responses, sticky messages, counting,
 // custom commands, automod, imposter's word-leak guard, ...) registers its
