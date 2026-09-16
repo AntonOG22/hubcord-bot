@@ -629,11 +629,36 @@ cmd({
     const list = xpSystem.getLeaderboard(message.guild.id, 10);
     if (list.length === 0) return 'No XP earned yet.';
     const isVip = vip.isVipActive(message.guild.id);
-    return `**Leaderboard:**\n${list.map((u, i) => {
-      const badges = isVip ? vipBadges.getMemberBadges(message.guild.id, u.userId) : [];
-      const badgeText = badges.length ? ` ${badges.map((b) => b.emoji).join(' ')}` : '';
-      return `${i + 1}. ${u.tag}${badgeText} — Level ${u.level} (${u.xp} XP)`;
-    }).join('\n')}`;
+
+    if (!isVip) {
+      return `**Leaderboard:**\n${list.map((u, i) => `${i + 1}. ${u.tag} — Level ${u.level} (${u.xp} XP)`).join('\n')}`;
+    }
+
+    // VIP: a real generated leaderboard card (avatars, medal ranks, XP
+    // bars) — falls back to the plain text list above if rendering ever
+    // throws (e.g. a member left and can't be fetched for their avatar).
+    try {
+      const entries = await Promise.all(
+        list.map(async (u) => {
+          const member = await message.guild.members.fetch(u.userId).catch(() => null);
+          const levelStart = u.level > 0 ? xpSystem.xpForLevel(u.level - 1) : 0;
+          const levelEnd = xpSystem.xpForLevel(u.level);
+          return {
+            avatarUrl: member ? member.user.displayAvatarURL({ size: 128, extension: 'png' }) : 'https://cdn.discordapp.com/embed/avatars/0.png',
+            tag: u.tag,
+            level: u.level,
+            xp: u.xp - levelStart,
+            xpForNext: levelEnd - levelStart,
+          };
+        }),
+      );
+      const card = await vipImageCards.renderLeaderboardCard({ guildName: message.guild.name, accent: '#f0b132', entries });
+      await message.channel.send({ files: [new AttachmentBuilder(card, { name: 'leaderboard.png' })] });
+    } catch (err) {
+      console.error('VIP leaderboard card generation failed, falling back to plain text:', err.message);
+      return `**Leaderboard:**\n${list.map((u, i) => `${i + 1}. ${u.tag} — Level ${u.level} (${u.xp} XP)`).join('\n')}`;
+    }
+    return null;
   },
 });
 
@@ -654,7 +679,29 @@ cmd({
   run: async (message) => {
     const list = stats.getChannelCounts(message.guild.id);
     if (list.length === 0) return 'No messages recorded yet today.';
-    return `**Most active today:**\n${list.slice(0, 10).map((c) => `#${c.channel} — ${c.count}`).join('\n')}`;
+    const plainText = `**Most active today:**\n${list.slice(0, 10).map((c) => `#${c.channel} — ${c.count}`).join('\n')}`;
+
+    if (!vip.isVipActive(message.guild.id)) return plainText;
+
+    // VIP: one combined generated card — member counts, today's top
+    // channels, and the all-time most active members — instead of just a
+    // plain channel list. Falls back to the plain list on any render error.
+    try {
+      const mostActive = stats.getMostActive(message.guild.id, 5);
+      const card = await vipImageCards.renderStatsCard({
+        guildName: message.guild.name,
+        accent: '#3ecf8e',
+        totalMembers: message.guild.memberCount,
+        newMembersWeek: stats.getNewMembersThisWeek(message.guild),
+        channels: list.slice(0, 5).map((c) => ({ label: c.channel, count: c.count })),
+        members: mostActive.map((m) => ({ label: m.tag, count: m.count })),
+      });
+      await message.channel.send({ files: [new AttachmentBuilder(card, { name: 'server-stats.png' })] });
+    } catch (err) {
+      console.error('VIP stats card generation failed, falling back to plain text:', err.message);
+      return plainText;
+    }
+    return null;
   },
 });
 

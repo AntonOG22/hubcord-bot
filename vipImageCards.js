@@ -138,22 +138,22 @@ function fitText(ctx, text, fontWeight, startSize, minSize, maxWidth) {
   return size;
 }
 
-function drawCardBackground(ctx, accent) {
-  roundRect(ctx, 0, 0, W, H, 32);
+function drawCardBackground(ctx, accent, height = H) {
+  roundRect(ctx, 0, 0, W, height, 32);
   ctx.save();
   ctx.clip();
-  const bg = ctx.createLinearGradient(0, 0, W, H);
+  const bg = ctx.createLinearGradient(0, 0, W, height);
   bg.addColorStop(0, '#15171d');
   bg.addColorStop(1, '#1b1f27');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, W, height);
   ctx.fillStyle = rgba(accent, 0.2);
   ctx.beginPath();
   ctx.arc(W - 60, -60, 240, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = rgba(accent, 0.1);
   ctx.beginPath();
-  ctx.arc(90, H + 80, 200, 0, Math.PI * 2);
+  ctx.arc(90, height + 80, 200, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.globalAlpha = 0.06;
@@ -161,13 +161,13 @@ function drawCardBackground(ctx, accent) {
   ctx.beginPath();
   ctx.moveTo(W * 0.62, 0);
   ctx.lineTo(W * 0.72, 0);
-  ctx.lineTo(W * 0.5, H);
-  ctx.lineTo(W * 0.4, H);
+  ctx.lineTo(W * 0.5, height);
+  ctx.lineTo(W * 0.4, height);
   ctx.fill();
   ctx.restore();
   ctx.restore();
 
-  roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 32);
+  roundRect(ctx, 1.5, 1.5, W - 3, height - 3, 32);
   ctx.strokeStyle = rgba(accent, 0.5);
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -462,4 +462,193 @@ async function renderLevelUpCard({ avatarUrl, tierColor, tierName, username, old
   return canvas.toBuffer('image/png');
 }
 
-module.exports = { renderWelcomeBanner, renderRankCard, renderLevelUpCard, XP_RANK_TIERS, rankTierFor };
+// Leaderboard card: a vertical ranked list (up to 10 rows) with avatar,
+// tag, level, and an XP bar per row — top 3 get a medal-colored rank
+// number and ring instead of the plain accent one.
+const MEDAL_COLORS = ['#ffd700', '#c0c0c0', '#cd7f32'];
+
+async function renderLeaderboardCard({ guildName, accent, entries }) {
+  ensureFonts();
+  const rowH = 74, headerH = 90;
+  const canvas = createCanvas(W, headerH + entries.length * rowH + 20);
+  const ctx = canvas.getContext('2d');
+  const cardH = canvas.height;
+
+  roundRect(ctx, 0, 0, W, cardH, 28);
+  ctx.save();
+  ctx.clip();
+  const bg = ctx.createLinearGradient(0, 0, W, cardH);
+  bg.addColorStop(0, '#15171d');
+  bg.addColorStop(1, '#1b1f27');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, cardH);
+  ctx.fillStyle = rgba(accent, 0.15);
+  ctx.beginPath();
+  ctx.arc(W - 40, -40, 180, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  roundRect(ctx, 1.5, 1.5, W - 3, cardH - 3, 28);
+  ctx.strokeStyle = rgba(accent, 0.5);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  drawCrown(ctx, 30, 12, 20, accent);
+  ctx.fillStyle = accent;
+  ctx.font = '20px Inter Bold';
+  ctx.fillText('XP LEADERBOARD', 58, 30);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '26px Inter ExtraBold';
+  ctx.fillText(guildName, 30, 68);
+
+  const avatarImages = await Promise.all(entries.map((e) => fetchAvatarImage(e.avatarUrl)));
+
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const y = headerH + i * rowH;
+    if (i % 2 === 0) {
+      roundRect(ctx, 16, y, W - 32, rowH - 8, 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fill();
+    }
+
+    const medal = MEDAL_COLORS[i] || null;
+    const cx = 60, cy = y + (rowH - 8) / 2, r = 26;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '22px Inter ExtraBold';
+    ctx.fillStyle = medal || '#9aa3b0';
+    ctx.fillText(`#${i + 1}`, 34, cy);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx + 20, cy, r, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.strokeStyle = medal || rgba(accent, 0.5);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.clip();
+    ctx.drawImage(avatarImages[i], cx + 20 - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '22px Inter Bold';
+    ctx.fillStyle = '#ffffff';
+    let name = e.tag;
+    while (ctx.measureText(name).width > 280 && name.length > 3) name = name.slice(0, -2) + '…';
+    ctx.fillText(name, cx + 60, cy + 2);
+    ctx.font = '16px Inter Medium';
+    ctx.fillStyle = '#9aa3b0';
+    ctx.fillText(`Level ${e.level}`, cx + 60, cy + 22);
+
+    const barX = W - 260, barY = cy - 9, barW = 200, barH = 18;
+    roundRect(ctx, barX, barY, barW, barH, barH / 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fill();
+    const ratio = e.xpForNext > 0 ? Math.min(1, e.xp / e.xpForNext) : 1;
+    roundRect(ctx, barX, barY, Math.max(barH, barW * ratio), barH, barH / 2);
+    const grad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    grad.addColorStop(0, accent);
+    grad.addColorStop(1, '#ffffff');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.textAlign = 'right';
+    ctx.font = '16px Inter Medium';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`${e.xp} XP`, W - 40, cy + 5);
+  }
+
+  return canvas.toBuffer('image/png');
+}
+
+// Stats card: two headline tiles (members, new this week) plus two ranked
+// mini bar-lists side by side (top channels today, most active members).
+async function renderStatsCard({ guildName, accent, totalMembers, newMembersWeek, channels, members }) {
+  ensureFonts();
+  const H2 = 460;
+  const canvas = createCanvas(W, H2);
+  const ctx = canvas.getContext('2d');
+
+  drawCardBackground(ctx, accent, H2);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = accent;
+  ctx.font = '20px Inter Bold';
+  ctx.fillText('SERVER STATS', 30, 36);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '28px Inter ExtraBold';
+  let name = guildName;
+  while (ctx.measureText(name).width > W - 60 && name.length > 3) name = name.slice(0, -2) + '…';
+  ctx.fillText(name, 30, 68);
+
+  const tiles = [
+    { label: 'MEMBERS', value: String(totalMembers) },
+    { label: 'NEW THIS WEEK', value: `+${newMembersWeek}` },
+  ];
+  const tileW = 260, tileH = 80, tileY = 96, tileGap = 20;
+  tiles.forEach((t, i) => {
+    const x = 30 + i * (tileW + tileGap);
+    roundRect(ctx, x, tileY, tileW, tileH, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = rgba(accent, 0.25);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#9aa3b0';
+    ctx.font = '14px Inter Medium';
+    ctx.fillText(t.label, x + 18, tileY + 28);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '34px Inter ExtraBold';
+    ctx.fillText(t.value, x + 18, tileY + 64);
+  });
+
+  const colY = 210, colW = 400, colGap = 40;
+  function drawList(x, title, items, maxVal) {
+    ctx.fillStyle = accent;
+    ctx.font = '18px Inter Bold';
+    ctx.fillText(title, x, colY);
+    items.forEach((it, i) => {
+      const y = colY + 30 + i * 36;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '16px Inter Medium';
+      let label = it.label;
+      while (ctx.measureText(label).width > 150 && label.length > 3) label = label.slice(0, -2) + '…';
+      ctx.fillText(label, x, y + 14);
+      const barX = x + 160, barW = colW - 160 - 50, barH = 14;
+      roundRect(ctx, barX, y, barW, barH, barH / 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fill();
+      const ratio = maxVal > 0 ? it.count / maxVal : 0;
+      roundRect(ctx, barX, y, Math.max(barH, barW * ratio), barH, barH / 2);
+      const grad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+      grad.addColorStop(0, accent);
+      grad.addColorStop(1, '#ffffff');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#9aa3b0';
+      ctx.font = '14px Inter Medium';
+      ctx.fillText(String(it.count), x + colW, y + 13);
+      ctx.textAlign = 'left';
+    });
+  }
+
+  const maxChannel = Math.max(...channels.map((c) => c.count), 1);
+  const maxMember = Math.max(...members.map((m) => m.count), 1);
+  drawList(30, 'TOP CHANNELS TODAY', channels, maxChannel);
+  drawList(30 + colW + colGap, 'MOST ACTIVE MEMBERS', members, maxMember);
+
+  return canvas.toBuffer('image/png');
+}
+
+module.exports = {
+  renderWelcomeBanner,
+  renderRankCard,
+  renderLevelUpCard,
+  renderLeaderboardCard,
+  renderStatsCard,
+  XP_RANK_TIERS,
+  rankTierFor,
+};
