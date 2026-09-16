@@ -267,94 +267,117 @@ async function summarizeAndPost(channel, guildId) {
 
 // ---------- Ticket lifecycle ----------
 
+// Guards against duplicate tickets from a single click: a slow-ish channel
+// create (guild.channels.create is a real API round-trip) left a window
+// where a double-click, a laggy client resending the interaction, or the
+// menu-select equivalent could both read the same "not over the limit yet"
+// state and both go on to create a channel before either had finished —
+// two tickets for one click. Keyed per guild+member, held for the entire
+// create (not just the check), so a second attempt while one is still in
+// flight is rejected outright instead of racing it.
+const openingLocks = new Set();
+
 async function openTicket(interaction, panelId, optionId) {
   const guild = interaction.guild;
-  const config = configStore.get(guild.id);
-  const state = stateStore.get(guild.id);
   const member = interaction.member;
-
-  const panel = config.panels.find((p) => p.id === panelId);
-  if (!panel) {
-    return interaction.reply({ content: t(guild.id, 'ticket.panelGone'), ephemeral: true });
+  const lockKey = `${guild.id}:${member.id}`;
+  if (openingLocks.has(lockKey)) {
+    return interaction.reply({ content: t(guild.id, 'ticket.alreadyOpening'), ephemeral: true });
   }
+  openingLocks.add(lockKey);
 
-  // A menu-style panel — the selected option can override which category the
-  // ticket channel lands in; everything else (support roles, welcome
-  // message, close/reopen flow) is shared with every other ticket on this
-  // panel, same as a button-style panel.
-  const option = optionId ? panel.menuOptions?.find((o) => o.id === optionId) : null;
-  if (optionId && !option) {
-    return interaction.reply({ content: t(guild.id, 'ticket.panelGone'), ephemeral: true });
-  }
-  const displayName = option ? `${panel.name} — ${option.label}` : panel.name;
-  const categoryChannelId = option?.categoryChannelId || panel.categoryChannelId || null;
-
-  const openCount = state.tickets.filter((tk) => tk.userId === member.id && tk.status === 'open').length;
-  if (openCount >= config.maxOpenPerUser) {
-    return interaction.reply({ content: t(guild.id, 'ticket.maxOpen', { count: openCount, max: config.maxOpenPerUser }), ephemeral: true });
-  }
-
-  const number = state.nextNumber;
-  const name = buildTicketName(config, member, number);
-
-  const overwrites = [
-    { id: guild.roles.everyone, deny: [PermissionFlagsBits.ViewChannel] },
-    { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
-    { id: guild.members.me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageChannels] },
-  ];
-  for (const roleId of config.supportRoleIds || []) {
-    overwrites.push({ id: roleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
-  }
-
-  let channel;
   try {
-    channel = await guild.channels.create({
-      name,
-      type: ChannelType.GuildText,
-      parent: categoryChannelId || undefined,
-      permissionOverwrites: overwrites,
-      topic: `Ticket for ${member.user.tag} — ${displayName}`,
+    const config = configStore.get(guild.id);
+    const state = stateStore.get(guild.id);
+
+    const panel = config.panels.find((p) => p.id === panelId);
+    if (!panel) {
+      return interaction.reply({ content: t(guild.id, 'ticket.panelGone'), ephemeral: true });
+    }
+
+    // A menu-style panel — the selected option can override which category the
+    // ticket channel lands in; everything else (support roles, welcome
+    // message, close/reopen flow) is shared with every other ticket on this
+    // panel, same as a button-style panel.
+    const option = optionId ? panel.menuOptions?.find((o) => o.id === optionId) : null;
+    if (optionId && !option) {
+      return interaction.reply({ content: t(guild.id, 'ticket.panelGone'), ephemeral: true });
+    }
+    const displayName = option ? `${panel.name} — ${option.label}` : panel.name;
+    const categoryChannelId = option?.categoryChannelId || panel.categoryChannelId || null;
+
+    const openCount = state.tickets.filter((tk) => tk.userId === member.id && tk.status === 'open').length;
+    if (openCount >= config.maxOpenPerUser) {
+      return interaction.reply({ content: t(guild.id, 'ticket.maxOpen', { count: openCount, max: config.maxOpenPerUser }), ephemeral: true });
+    }
+
+    const number = state.nextNumber;
+    const name = buildTicketName(config, member, number);
+
+    const overwrites = [
+      { id: guild.roles.everyone, deny: [PermissionFlagsBits.ViewChannel] },
+      { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
+      { id: guild.members.me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageChannels] },
+    ];
+    for (const roleId of config.supportRoleIds || []) {
+      overwrites.push({ id: roleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
+    }
+
+    let channel;
+    try {
+      channel = await guild.channels.create({
+        name,
+        type: ChannelType.GuildText,
+        parent: categoryChannelId || undefined,
+        permissionOverwrites: overwrites,
+        topic: `Ticket for ${member.user.tag} — ${displayName}`,
+      });
+    } catch (err) {
+      return interaction.reply({ content: t(guild.id, 'ticket.createFailed', { error: err.message }), ephemeral: true });
+    }
+
+    // state.nextNumber is only incremented here, after the channel actually
+    // exists, and the whole function holds the lock the entire time — so no
+    // other call for this same member can be in this section concurrently.
+    const ticket = {
+      id: `${guild.id}-${number}`,
+      number,
+      channelId: channel.id,
+      userId: member.id,
+      userTag: member.user.tag,
+      panelId: panel.id,
+      panelName: displayName,
+      optionId: option?.id || null,
+      originalCategoryId: categoryChannelId,
+      status: 'open',
+      createdAt: new Date().toISOString(),
+      closedAt: null,
+      closedBy: null,
+      lastActivity: new Date().toISOString(),
+      rating: null, // VIP only: 1-5, set from the DM sent after close — see performClose
+      ratedAt: null,
+    };
+    state.tickets.push(ticket);
+    state.nextNumber += 1;
+    stateStore.save();
+
+    const embed = new EmbedBuilder()
+      .setTitle(t(guild.id, 'ticket.embedTitle', { number, panel: displayName }))
+      .setDescription(applyLinkMasking(stripColorCodes((option?.description ? `${option.description}\n\n` : '') + config.welcomeMessage.replace('{user}', `${member}`))))
+      .setColor(colorToInt(panel.panelColor))
+      .setFooter(brandFooter(interaction.client, guild.id, t(guild.id, 'ticket.footerOpenedBy', { tag: member.user.tag })))
+      .setTimestamp();
+
+    await channel.send({
+      content: `${(config.supportRoleIds || []).map((id) => `<@&${id}>`).join(' ')} ${member}`.trim(),
+      embeds: [embed],
+      components: [openControlsRow(guild.id)],
     });
-  } catch (err) {
-    return interaction.reply({ content: t(guild.id, 'ticket.createFailed', { error: err.message }), ephemeral: true });
+
+    await interaction.reply({ content: t(guild.id, 'ticket.created', { channel: channel.toString() }), ephemeral: true });
+  } finally {
+    openingLocks.delete(lockKey);
   }
-
-  const ticket = {
-    id: `${guild.id}-${number}`,
-    number,
-    channelId: channel.id,
-    userId: member.id,
-    userTag: member.user.tag,
-    panelId: panel.id,
-    panelName: displayName,
-    optionId: option?.id || null,
-    originalCategoryId: categoryChannelId,
-    status: 'open',
-    createdAt: new Date().toISOString(),
-    closedAt: null,
-    closedBy: null,
-    lastActivity: new Date().toISOString(),
-    rating: null, // VIP only: 1-5, set from the DM sent after close — see performClose
-    ratedAt: null,
-  };
-  state.tickets.push(ticket);
-  state.nextNumber += 1;
-  stateStore.save();
-
-  const embed = new EmbedBuilder()
-    .setTitle(t(guild.id, 'ticket.embedTitle', { number, panel: displayName }))
-    .setDescription(applyLinkMasking(stripColorCodes((option?.description ? `${option.description}\n\n` : '') + config.welcomeMessage.replace('{user}', `${member}`))))
-    .setColor(colorToInt(panel.panelColor))
-    .setFooter(brandFooter(interaction.client, guild.id, t(guild.id, 'ticket.footerOpenedBy', { tag: member.user.tag })))
-    .setTimestamp();
-
-  await channel.send({
-    content: `${(config.supportRoleIds || []).map((id) => `<@&${id}>`).join(' ')} ${member}`.trim(),
-    embeds: [embed],
-    components: [openControlsRow(guild.id)],
-  });
-
-  await interaction.reply({ content: t(guild.id, 'ticket.created', { channel: channel.toString() }), ephemeral: true });
 }
 
 // Hides the channel from whoever opened it and moves it into the closed-tickets

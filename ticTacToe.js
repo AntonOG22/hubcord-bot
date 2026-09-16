@@ -42,6 +42,80 @@ function isOwnerGame(game) {
   return game.players.X === OWNER_DISCORD_ID || game.players.O === OWNER_DISCORD_ID;
 }
 
+// ---------- Bot opponent (minimax) ----------
+// Full minimax over the whole (tiny, 9-cell) game tree — exhaustive, not a
+// heuristic, so Emerald never makes a losing mistake: it always takes an
+// immediate win, always blocks one, and otherwise plays for the best
+// long-term outcome. Ties between equally good moves are broken randomly
+// (see pickBotMove) so it doesn't play the identical game every time.
+function minimaxScore(board, currentMark, botMark, depth) {
+  const winner = checkWinner(board);
+  const otherMark = botMark === 'X' ? 'O' : 'X';
+  if (winner === botMark) return 10 - depth;
+  if (winner === otherMark) return depth - 10;
+  if (winner === 'draw') return 0;
+
+  const nextMark = currentMark === 'X' ? 'O' : 'X';
+  const isBotTurn = currentMark === botMark;
+  let best = isBotTurn ? -Infinity : Infinity;
+  for (let i = 0; i < 9; i++) {
+    if (board[i]) continue;
+    board[i] = currentMark;
+    const score = minimaxScore(board, nextMark, botMark, depth + 1);
+    board[i] = null;
+    best = isBotTurn ? Math.max(best, score) : Math.min(best, score);
+  }
+  return best;
+}
+
+function pickBotMove(board, botMark) {
+  const otherMark = botMark === 'X' ? 'O' : 'X';
+  let bestScore = -Infinity;
+  let bestMoves = [];
+  for (let i = 0; i < 9; i++) {
+    if (board[i]) continue;
+    board[i] = botMark;
+    const score = minimaxScore(board, otherMark, botMark, 1);
+    board[i] = null;
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves = [i];
+    } else if (score === bestScore) {
+      bestMoves.push(i);
+    }
+  }
+  return bestMoves.length ? bestMoves[Math.floor(Math.random() * bestMoves.length)] : null;
+}
+
+// A beat of "thinking" before Emerald plays its move — feels less like a
+// scripted instant reflex, without being slow enough to be annoying.
+const BOT_MOVE_DELAY_MS = 900;
+
+// Fire-and-forget from handlePublicMove, same pattern as sendOwnerPanel —
+// never blocks or can fail the human's own move/interaction response.
+async function playBotTurn(game) {
+  await new Promise((resolve) => setTimeout(resolve, BOT_MOVE_DELAY_MS));
+  // The game may have ended or changed hands while we were "thinking" (the
+  // owner secretly skipped/reset it, inactivity timeout, ...) — bail rather
+  // than move on a stale board.
+  if (!game.active || game.turn !== game.botMark) return;
+
+  const idx = pickBotMove(game.board, game.botMark);
+  if (idx == null) return; // board is full — checkWinner already would have caught a draw
+  game.board[idx] = game.botMark;
+
+  const winner = checkWinner(game.board);
+  if (winner) {
+    applyResult(game, winner);
+  } else {
+    game.turn = game.turn === 'X' ? 'O' : 'X';
+    touchActivity(game);
+  }
+
+  await refreshPublicBoard(game, null);
+  await refreshOwnerPanel(game, null);
+}
+
 // ---------- Public board message ----------
 
 function buildBoardEmbed(game) {
@@ -235,6 +309,10 @@ async function endGameByInactivity(game) {
 
 async function startGame(message, opponent) {
   const gameId = crypto.randomUUID().slice(0, 8);
+  // The human who ran the command is always X and always goes first;
+  // whoever/whatever they named is always O — so when the opponent is
+  // Emerald itself, the bot is always O, never X.
+  const vsBot = opponent.id === message.client.user.id;
   const game = {
     id: gameId,
     guildId: message.guild.id,
@@ -248,6 +326,8 @@ async function startGame(message, opponent) {
     ownerDm: null,
     inactivityTimer: null,
     postGameTimer: null,
+    vsBot,
+    botMark: vsBot ? 'O' : null,
   };
   games.set(gameId, game);
 
@@ -324,6 +404,12 @@ async function handlePublicMove(interaction) {
 
   await refreshPublicBoard(game, interaction);
   await refreshOwnerPanel(game, null);
+
+  if (game.active && game.vsBot && game.turn === game.botMark) {
+    // Fire-and-forget — the human's own move/interaction is already fully
+    // handled above; Emerald's reply move happens on its own short delay.
+    playBotTurn(game).catch((err) => console.error(`Tic-Tac-Toe: bot move failed for game ${game.id}:`, err.message));
+  }
 }
 
 async function handleOwnerAction(interaction) {

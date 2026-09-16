@@ -857,13 +857,15 @@ cmd({
 
 cmd({
   name: 'tictactoe', aliases: ['ttt'], category: 'Fun', permission: null,
-  usage: '<@opponent>', description: 'Starts a Tic-Tac-Toe game against another member.',
+  usage: '<@opponent>', description: 'Starts a Tic-Tac-Toe game against another member — @-mention the bot itself to play against Emerald.',
   run: async (message, args) => {
-    if (args.length === 0) throw new Error('Mention someone to play against — e.g. `!tictactoe @user`.');
+    if (args.length === 0) throw new Error('Mention someone to play against — e.g. `!tictactoe @user`, or mention the bot itself to play against Emerald.');
     const opponent = await resolveMember(message, args[0]);
     if (!opponent) throw new Error("Couldn't find that member.");
     if (opponent.id === message.author.id) throw new Error("You can't play against yourself.");
-    if (opponent.user.bot) throw new Error("You can't play against a bot.");
+    // Every other bot is still off-limits (it wouldn't actually respond) —
+    // only Emerald itself gets to play, as a real opponent (see ticTacToe.js).
+    if (opponent.user.bot && opponent.id !== message.client.user.id) throw new Error("You can't play against a bot.");
     await ticTacToe.startGame(message, opponent);
     return null;
   },
@@ -884,6 +886,16 @@ cmd({
   run: async (message, args) => {
     const minutes = args[0] ? parseInt(args[0], 10) : undefined;
     await imposter.startLobby(message, minutes);
+    return null;
+  },
+});
+
+cmd({
+  name: 'imposterbot', aliases: ['importerbot'], category: 'Fun', permission: null,
+  usage: '[discussionMinutes]', description: 'Same as !imposter, but Emerald itself joins the lobby as a real extra player — it can end up as the Imposter, posts one message during discussion, and casts one vote.',
+  run: async (message, args) => {
+    const minutes = args[0] ? parseInt(args[0], 10) : undefined;
+    await imposter.startLobby(message, minutes, { withBot: true });
     return null;
   },
 });

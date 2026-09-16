@@ -38,6 +38,30 @@ function pickWord() {
   return { category: cat.category, word };
 }
 
+// !imposterbot: Emerald joins the lobby as a genuine extra player — same
+// random chance as anyone else of ending up as the Imposter, same one
+// public message during discussion, same one vote. Deliberately template
+// lines rather than an AI call: this is a casual party-game filler action,
+// not something that needs to be clever, and it keeps the bot's
+// participation instant and free regardless of whether an AI key is
+// configured on this install.
+const BOT_CREW_HINTS = [
+  "Hmm, I feel like most people have come across this before.",
+  "This is definitely something you'd recognize if you saw it.",
+  "I don't want to give it away, but it's pretty common.",
+  "It's the kind of thing that comes up more than you'd think.",
+  "I could describe it in one word, but that'd be too easy.",
+  "Not gonna lie, this one's pretty easy for me.",
+];
+const BOT_IMPOSTER_BLUFFS = [
+  'Yeah, I know exactly what this is — not gonna overexplain it though.',
+  "It's pretty obvious once you think about it.",
+  'I feel like everyone already knows what I mean here.',
+  "Honestly I don't think I need to say much more about it.",
+  "It's one of those things that speaks for itself.",
+  "I could say more but I don't want to make this too easy.",
+];
+
 let clientRef = null;
 const games = new Map(); // gameId -> game state, in-memory only
 
@@ -220,11 +244,41 @@ async function refreshPanel(game, interaction) {
 
 // ---------- Phase transitions ----------
 
+// Fire-and-forget from startDiscussion — a randomized delay so it doesn't
+// look like a scripted instant reflex, and a phase check when it actually
+// fires since the discussion could have already ended (host started voting
+// early) by then.
+async function sendBotDiscussionMessage(game) {
+  if (game.phase !== 'discussion') return;
+  try {
+    const channel = await clientRef.channels.fetch(game.channelId);
+    const isImposter = game.imposterId === clientRef.user.id;
+    const pool = isImposter ? BOT_IMPOSTER_BLUFFS : BOT_CREW_HINTS;
+    await channel.send(pool[Math.floor(Math.random() * pool.length)]);
+  } catch (err) {
+    console.error(`Imposter: bot discussion message failed for game ${game.id}:`, err.message);
+  }
+}
+
+// Fire-and-forget from startVoting — no real deduction, just a random
+// other player, same as any other single data point in this casual game.
+async function castBotVote(game) {
+  if (game.phase !== 'voting') return;
+  const others = game.players.filter((id) => id !== clientRef.user.id);
+  if (others.length === 0) return;
+  game.votes.set(clientRef.user.id, others[Math.floor(Math.random() * others.length)]);
+  await refreshPanel(game, null);
+  if (game.votes.size >= game.players.length) await concludeGame(game);
+}
+
 async function startDiscussion(game) {
   clearGameTimer(game);
   game.phase = 'discussion';
   game.timer = setTimeout(() => startVoting(game).catch((err) => console.error(`Imposter: startVoting failed for game ${game.id}:`, err.message)), game.discussionMinutes * 60 * 1000);
   await refreshPanel(game, null);
+  if (game.withBot) {
+    setTimeout(() => sendBotDiscussionMessage(game), 3000 + Math.random() * 7000);
+  }
 }
 
 async function startVoting(game) {
@@ -233,6 +287,9 @@ async function startVoting(game) {
   game.votes = new Map();
   game.timer = setTimeout(() => concludeGame(game).catch((err) => console.error(`Imposter: concludeGame failed for game ${game.id}:`, err.message)), VOTING_TIMEOUT_MS);
   await refreshPanel(game, null);
+  if (game.withBot) {
+    setTimeout(() => castBotVote(game).catch((err) => console.error(`Imposter: bot vote failed for game ${game.id}:`, err.message)), 2000 + Math.random() * 5000);
+  }
 }
 
 async function concludeGame(game) {
@@ -244,18 +301,21 @@ async function concludeGame(game) {
 
 // ---------- Lobby actions ----------
 
-async function startLobby(message, discussionMinutes) {
+async function startLobby(message, discussionMinutes, { withBot = false } = {}) {
   if (findActiveGame(message.channel.id)) {
     throw new Error('There\'s already an Imposter game running in this channel — finish it or use `!imposterstop` first.');
   }
   const gameId = crypto.randomUUID().slice(0, 8);
+  const players = [message.author.id];
+  if (withBot) players.push(message.client.user.id);
   const game = {
     id: gameId,
     guildId: message.guild.id,
     channelId: message.channel.id,
     panelMessageId: null,
     hostId: message.author.id,
-    players: [message.author.id],
+    players,
+    withBot,
     discussionMinutes: Math.max(1, Math.min(10, discussionMinutes || DEFAULT_DISCUSSION_MINUTES)),
     phase: 'lobby',
     wordInfo: null,
@@ -323,8 +383,12 @@ async function handleStart(interaction, game) {
   game.wordInfo = pickWord();
   game.imposterId = game.players[Math.floor(Math.random() * game.players.length)];
 
+  // Emerald knows its own role directly from game state — there's no DM to
+  // send to (or read) itself, and a bot can't open a DM channel with its
+  // own account anyway.
+  const humanPlayers = game.players.filter((id) => id !== clientRef.user.id);
   const dmResults = await Promise.allSettled(
-    game.players.map(async (id) => {
+    humanPlayers.map(async (id) => {
       const user = await clientRef.users.fetch(id);
       const embed =
         id === game.imposterId
@@ -347,7 +411,7 @@ async function handleStart(interaction, game) {
   );
 
   const failed = dmResults
-    .map((r, i) => (r.status === 'rejected' ? game.players[i] : null))
+    .map((r, i) => (r.status === 'rejected' ? humanPlayers[i] : null))
     .filter(Boolean);
 
   if (failed.length > 0) {

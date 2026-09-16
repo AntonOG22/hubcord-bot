@@ -17,6 +17,7 @@ const LANGS = ['en', 'de', 'fr'];
 const DICTS = {
   en: {
     'ticket.panelGone': '🚫 This ticket panel is no longer configured — ask staff to re-post it.',
+    'ticket.alreadyOpening': "⏳ You're already opening a ticket — hang on a second.",
     'ticket.maxOpen': '🚫 You already have {count} open ticket(s) here (max {max}). Close one first.',
     'ticket.createFailed': '❌ Could not create ticket channel: {error}',
     'ticket.created': '✅ Ticket created: {channel}',
@@ -63,6 +64,7 @@ const DICTS = {
 
   de: {
     'ticket.panelGone': '🚫 Dieses Ticket-Panel ist nicht mehr konfiguriert — bitte das Team, es neu zu posten.',
+    'ticket.alreadyOpening': '⏳ Du eröffnest bereits ein Ticket — einen Moment noch.',
     'ticket.maxOpen': '🚫 Du hast hier bereits {count} offene(s) Ticket(s) (max. {max}). Schließe erst eins.',
     'ticket.createFailed': '❌ Ticket-Kanal konnte nicht erstellt werden: {error}',
     'ticket.created': '✅ Ticket erstellt: {channel}',
@@ -109,6 +111,7 @@ const DICTS = {
 
   fr: {
     'ticket.panelGone': "🚫 Ce panneau de ticket n'est plus configuré — demandez au staff de le republier.",
+    'ticket.alreadyOpening': "⏳ Vous êtes déjà en train d'ouvrir un ticket — un instant.",
     'ticket.maxOpen': '🚫 Vous avez déjà {count} ticket(s) ouvert(s) ici (max {max}). Fermez-en un d\'abord.',
     'ticket.createFailed': '❌ Impossible de créer le salon du ticket : {error}',
     'ticket.created': '✅ Ticket créé : {channel}',
