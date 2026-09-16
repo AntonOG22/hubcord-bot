@@ -554,13 +554,24 @@ function setupTickets(client) {
 
     if (interaction.isStringSelectMenu()) {
       if (!interaction.customId.startsWith('ticket-menu:')) return;
+      const panelId = interaction.customId.split(':')[1];
       try {
-        const panelId = interaction.customId.split(':')[1];
         const optionId = interaction.values[0];
         await openTicket(interaction, panelId, optionId);
       } catch (err) {
         console.error('Ticket menu interaction failed:', err.message);
         await interaction.reply({ content: t(guild.id, 'ticket.error', { message: err.message }), ephemeral: true }).catch(() => {});
+      }
+      // openTicket() only ever sends a separate ephemeral reply — it never
+      // touches this select menu's own message, so left alone Discord keeps
+      // showing whatever option was just picked as if nothing happened,
+      // looking stuck/unresponsive. That's a real trap: someone assuming
+      // their click didn't register picks again, filing a second real
+      // ticket. Reset the menu back to its placeholder right after every
+      // use, success or failure, so it's visibly ready for the next pick.
+      const panelForReset = configStore.get(guild.id).panels.find((p) => p.id === panelId);
+      if (panelForReset) {
+        await interaction.message.edit({ components: buildPanelComponents(panelForReset) }).catch(() => {});
       }
       return;
     }

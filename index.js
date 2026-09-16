@@ -25,7 +25,7 @@ const { setupRolePanels } = require('./rolePanels');
 const { setupJoinLeaveMessages } = require('./joinLeaveMessages');
 const { setupStreamAlerts } = require('./streamAlerts');
 const { setupAiAutomod } = require('./aiAutomod');
-const { preloadAll } = require('./guildStore');
+const { preloadAll, flushPendingSaves } = require('./guildStore');
 const { setupBridgeListener } = require('./bridge');
 const { setupMusic } = require('./music');
 const { setupTicTacToe } = require('./ticTacToe');
@@ -49,6 +49,30 @@ process.on('uncaughtException', (err) => {
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled promise rejection (bot kept running):', reason && reason.stack || reason);
 });
+
+// Every guildStore save() writes to Supabase fire-and-forget (an event
+// handler awaiting a full round-trip on every XP gain/ticket/warning would
+// be far too slow) — which meant a redeploy's SIGTERM landing in the small
+// window right after a real action (a ticket channel actually created, a
+// warning actually issued) killed the process before that write reached
+// Supabase. The action itself had already happened; only its record was
+// lost, so the next boot looked like it never happened at all — e.g. a
+// ticket channel that exists in Discord but has no ticket record ("ghost"
+// tickets, closing them fails with "not an open ticket"). Waiting here for
+// every in-flight save before actually exiting closes that window instead
+// of racing it. Railway sends SIGTERM on every deploy and on manual
+// restarts; SIGINT covers Ctrl+C in local dev.
+let shuttingDown = false;
+async function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received — flushing pending state saves before exit...`);
+  await flushPendingSaves().catch((err) => console.error('Error while flushing pending saves:', err.message));
+  console.log('Pending state saves flushed, exiting.');
+  process.exit(0);
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const DASHBOARD_PORT = parseInt(process.env.PORT || process.env.DASHBOARD_PORT || '3000', 10);

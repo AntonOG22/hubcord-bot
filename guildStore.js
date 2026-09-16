@@ -40,6 +40,7 @@ function safeAssign(target, patch) {
 }
 
 const registeredStores = []; // for preloadAll()
+const pendingSaves = new Set(); // in-flight Supabase upserts across every store, for flushPendingSaves()
 
 function makeGuildStore(fileName, makeDefaults) {
   const STATE_FILE = path.join(__dirname, fileName);
@@ -108,9 +109,19 @@ function makeGuildStore(fileName, makeDefaults) {
     save();
   }
 
+  // Fire-and-forget for the caller (a Discord event handler awaiting a full
+  // Supabase round-trip on every single XP gain/ticket/warning would be far
+  // too slow), but the promise itself is tracked in pendingSaves so a
+  // graceful shutdown (see flushPendingSaves below) can still wait for it —
+  // otherwise a redeploy's SIGTERM landing in the small window between a
+  // real action (e.g. a ticket channel actually getting created) and its
+  // save reaching Supabase would silently lose that write: the channel
+  // exists, but the next boot reloads the old data without it ("ghost"
+  // records with no backing state).
   function save() {
     saveLocal();
-    persistAll(); // fire-and-forget — synchronous callers don't need to wait on this
+    const pending = persistAll().finally(() => pendingSaves.delete(pending));
+    pendingSaves.add(pending);
   }
 
   function allGuildIds() {
@@ -133,4 +144,17 @@ async function preloadAll() {
   }
 }
 
-module.exports = { makeGuildStore, preloadAll, safeAssign, supabase };
+// Called from index.js's SIGTERM/SIGINT handler before the process actually
+// exits — waits for every save() currently in flight (any store, any guild)
+// to actually reach Supabase, with a hard cap so a genuinely stuck request
+// can't block shutdown forever. Safe to call with nothing pending (resolves
+// immediately) and safe to call more than once.
+async function flushPendingSaves(timeoutMs = 8000) {
+  if (pendingSaves.size === 0) return;
+  await Promise.race([
+    Promise.allSettled([...pendingSaves]),
+    new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
+}
+
+module.exports = { makeGuildStore, preloadAll, safeAssign, supabase, flushPendingSaves };
