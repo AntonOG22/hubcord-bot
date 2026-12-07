@@ -14,7 +14,7 @@
 // just launchable the other way too.
 const { SlashCommandBuilder } = require('discord.js');
 const { getEmoji } = require('./emoji');
-const { commands } = require('./commandRegistry');
+const { commands, MUSIC_UNAVAILABLE } = require('./commandRegistry');
 const commandConfig = require('./commandConfig');
 
 const CATEGORY_SLUGS = {
@@ -66,7 +66,8 @@ function buildSlashCommands() {
   for (const [category, list] of byCategory) {
     const slug = CATEGORY_SLUGS[category] || category.toLowerCase().replace(/[^a-z0-9]/g, '');
     const builder = new SlashCommandBuilder().setName(slug).setDescription(clip(`${category} commands`, 100));
-    for (const cmd of list) builder.addSubcommand(buildSubcommand(cmd));
+    if (category === 'Music') builder.setDescription(MUSIC_UNAVAILABLE);
+    else for (const cmd of list) builder.addSubcommand(buildSubcommand(cmd));
     builders.push(builder);
   }
 
@@ -124,6 +125,11 @@ function setupSlashCommands(client, ctx) {
     // Subcommand names are exactly the original "!" command names (unique
     // across the whole bot already), so this works the same whether it came
     // through a plain subcommand or one of Moderation's subcommand groups.
+    if (interaction.commandName === 'music') {
+      await interaction.reply({ content: MUSIC_UNAVAILABLE, ephemeral: true }).catch(() => {});
+      return;
+    }
+
     const commandName = interaction.options.getSubcommand(false);
     const command = commandName ? commands.find((c) => c.name === commandName) : null;
     if (!command) {
