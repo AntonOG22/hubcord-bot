@@ -36,6 +36,7 @@ const vip = require('./vip');
 
 // Downloaded by scripts/download-yt-dlp.js on `npm install` (see that file
 // for why it's a plain Node script instead of the yt-dlp-exec package).
+const YTDLP_RUNTIME_ARGS = ['--js-runtimes', `node:${process.execPath}`, '--socket-timeout', '12'];
 const YTDLP_PATH = path.join(__dirname, 'bin', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
 
 // Prefer a system `ffmpeg` on PATH — on Railway that's the apt package
@@ -390,7 +391,7 @@ function killFfmpeg(state) {
 
 function runYtdlp(args) {
   return new Promise((resolve, reject) => {
-    execFile(YTDLP_PATH, args, { maxBuffer: 20 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(YTDLP_PATH, [...YTDLP_RUNTIME_ARGS, ...args], { timeout: 45_000, maxBuffer: 20 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) return reject(new Error((stderr || err.message || '').trim().split('\n').pop() || 'yt-dlp failed'));
       resolve(stdout);
     });
@@ -567,7 +568,7 @@ async function tryClientList(target, clientList, useCookies, excludeClients) {
 // rejecting when there's truly nothing usable to parse.
 function runYtdlpTolerant(args) {
   return new Promise((resolve, reject) => {
-    execFile(YTDLP_PATH, args, { maxBuffer: 20 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(YTDLP_PATH, [...YTDLP_RUNTIME_ARGS, ...args], { timeout: 45_000, maxBuffer: 20 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (stdout && stdout.trim()) return resolve(stdout);
       reject(err || new Error((stderr || 'yt-dlp produced no output').trim().split('\n').pop()));
     });
