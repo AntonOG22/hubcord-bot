@@ -1826,4 +1826,12 @@ cmd({
   },
 });
 
-module.exports = { commands, resolveMember, resolveRole };
+const MUSIC_UNAVAILABLE = 'The music service is currently unavailable.';
+
+for (const command of commands) {
+  if (command.category === 'Music') {
+    command.run = async () => MUSIC_UNAVAILABLE;
+  }
+}
+
+module.exports = { commands, resolveMember, resolveRole, MUSIC_UNAVAILABLE };
