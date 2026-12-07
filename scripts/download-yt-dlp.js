@@ -22,7 +22,9 @@ const isMac = process.platform === 'darwin';
 // one.
 const releaseAsset = isWindows ? 'yt-dlp.exe' : isMac ? 'yt-dlp_macos' : 'yt-dlp_linux';
 const dest = path.join(BIN_DIR, isWindows ? 'yt-dlp.exe' : 'yt-dlp');
-const url = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${releaseAsset}`;
+const version = '2026.12.06';
+const versionFile = `${dest}.version`;
+const url = `https://github.com/yt-dlp/yt-dlp/releases/download/${version}/${releaseAsset}`;
 
 function download(fromUrl, toPath, redirectsLeft = 5) {
   return new Promise((resolve, reject) => {
@@ -38,10 +40,12 @@ function download(fromUrl, toPath, redirectsLeft = 5) {
           return;
         }
         const file = fs.createWriteStream(toPath);
+        res.on('error', (err) => file.destroy(err));
         res.pipe(file);
         file.on('finish', () => file.close(resolve));
         file.on('error', reject);
       })
+      .setTimeout(30_000, function () { this.destroy(new Error('yt-dlp download timed out')); })
       .on('error', reject);
   });
 }
@@ -49,14 +53,21 @@ function download(fromUrl, toPath, redirectsLeft = 5) {
 (async () => {
   try {
     fs.mkdirSync(BIN_DIR, { recursive: true });
-    if (fs.existsSync(dest)) {
+    if (fs.existsSync(dest) && fs.existsSync(versionFile) && fs.readFileSync(versionFile, 'utf8') === version) {
       console.log('yt-dlp binary already present, skipping download.');
       return;
     }
     console.log(`Downloading yt-dlp (${releaseAsset}) for music playback...`);
-    await download(url, dest);
-    if (!isWindows) fs.chmodSync(dest, 0o755);
-    console.log('yt-dlp binary ready:', dest);
+    const temporaryBinary = `${dest}.${process.pid}.tmp`;
+    try {
+      await download(url, temporaryBinary);
+      if (!isWindows) fs.chmodSync(temporaryBinary, 0o755);
+      fs.renameSync(temporaryBinary, dest);
+      fs.writeFileSync(versionFile, version);
+    } finally {
+      fs.rmSync(temporaryBinary, { force: true });
+    }
+    console.log(`yt-dlp ${version} ready: ${dest}`);
   } catch (err) {
     // Fail the install loudly — deploying with music silently non-functional
     // (every !musik erroring at runtime) is worse than a failed build.
