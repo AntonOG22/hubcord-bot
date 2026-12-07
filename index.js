@@ -182,6 +182,13 @@ client.on('guildMemberAdd', async (member) => {
 // Load every per-server state store from Supabase (if configured) before logging in,
 // so the very first reads see the real persisted data instead of empty defaults.
 (async () => {
+  // The retired Render service must not connect using Emerald's bot token.
+  if (process.env.RENDER_EXTERNAL_HOSTNAME === 'hubcord-bot.onrender.com') {
+    console.error('Discord startup blocked on the retired Render service.');
+    process.exitCode = 1;
+    return;
+  }
+
   await preloadAll();
 
   // The web dashboard starts immediately here, independent of the Discord
