@@ -276,8 +276,13 @@ cmd({
   usage: '<amount 1-100>', description: 'Deletes recent messages in this channel.',
   run: async (message, args) => {
     const amount = Math.min(Math.max(parseInt(args[0], 10) || 0, 1), 100);
-    const deleted = await message.channel.bulkDelete(amount + 1, true); // +1 to include the command message
-    return `${getEmoji(message.guild.id, 'mod_purge', message.client)} Purged ${deleted.size - 1} messages`;
+    const targets = await message.channel.messages.fetch({
+      limit: amount,
+      ...(message.id ? { before: message.id } : {}),
+    });
+    const deleted = targets.size ? await message.channel.bulkDelete(targets, true) : targets;
+    if (message.id) await message.delete().catch(() => {});
+    return `${getEmoji(message.guild.id, 'mod_purge', message.client)} Purged ${deleted.size} messages`;
   },
 });
 
