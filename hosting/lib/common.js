@@ -77,7 +77,7 @@ function verifySigned(secret) {
 }
 
 // ---------- shared validation ----------
-const RESERVED_ENV = /^(PATH|HOME|TMPDIR|USER|LOGNAME|SHELL|PWD|IFS|BASH_ENV|ENV|NODE_(?!ENV$).*|NPM_.*|npm_.*|LD_.*|PYTHON.*|PIP_.*)$/;
+const RESERVED_ENV = /^(PATH|HOME|TMPDIR|USER|LOGNAME|SHELL|PWD|IFS|BASH_ENV|ENV|NODE_(?!ENV$).*|NPM_.*|npm_.*|LD_.*|PYTHON.*|PIP_.*|PORT|EMERALD_.*)$/;
 function validEnvKey(k) { return typeof k === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k) && !RESERVED_ENV.test(k); }
 function validPath(p) {
   return typeof p === 'string' && /^[A-Za-z0-9_./@+-]{1,200}$/.test(p) && !p.startsWith('/') && !p.split('/').some((s) => s === '..' || s === '' || s === '.') && !/^\.git(\/|$)/.test(p);

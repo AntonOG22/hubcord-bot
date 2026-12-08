@@ -24,6 +24,9 @@ if (PROD && (process.env.SESSION_SECRET || '').length < 32) throw new Error('SES
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+const dash = require('./lib/dash')(app, {
+  db, runner: (...a) => runner(...a), PUBLIC_URL, PROD, CLIENT_ID, CLIENT_SECRET, ENC_KEY: process.env.ENC_KEY, clientIp: (r) => clientIp(r),
+});
 app.use(helmet({
   contentSecurityPolicy: {
     useDefaults: false,
@@ -48,11 +51,11 @@ app.use((req, res, next) => {
   next();
 });
 
-const limitIp = rateLimit({ windowMs: 60000, limit: 240, standardHeaders: true, legacyHeaders: false });
-const limitAuth = rateLimit({ windowMs: 10 * 60000, limit: 30, standardHeaders: true, legacyHeaders: false });
-const limitWrite = rateLimit({ windowMs: 60000, limit: 60, keyGenerator: (r) => r.session?.uid || r.ip, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
-const limitPower = rateLimit({ windowMs: 60000, limit: 12, keyGenerator: (r) => r.session?.uid || r.ip, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
-const limitCreate = rateLimit({ windowMs: 3600000, limit: 10, keyGenerator: (r) => r.session?.uid || r.ip, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
+const limitIp = rateLimit({ windowMs: 60000, limit: 240, keyGenerator: (r) => clientIp(r), standardHeaders: true, legacyHeaders: false });
+const limitAuth = rateLimit({ windowMs: 10 * 60000, limit: 30, keyGenerator: (r) => clientIp(r), standardHeaders: true, legacyHeaders: false });
+const limitWrite = rateLimit({ windowMs: 60000, limit: 60, keyGenerator: (r) => r.session?.uid || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
+const limitPower = rateLimit({ windowMs: 60000, limit: 12, keyGenerator: (r) => r.session?.uid || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
+const limitCreate = rateLimit({ windowMs: 3600000, limit: 10, keyGenerator: (r) => r.session?.uid || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
 app.use('/api', limitIp);
 app.use('/auth', limitAuth);
 
@@ -108,7 +111,7 @@ const loadBot = wrap(async (req, res, next) => {
   req.bot = bot;
   next();
 });
-const pub = (b) => ({ auto_restart: b.auto_restart !== false, has_webhook: !!b.webhook_enc, id: b.id, name: b.name, slug: b.slug, runtime: b.runtime, start_cmd: b.start_cmd, source: b.source, repo: b.repo, desired: b.desired, status: b.status, restarts: b.restarts, last_exit: b.last_exit, created_at: b.created_at });
+const pub = (b) => ({ dash_enabled: !!b.dash_enabled, dash_access: b.dash_access || 'login', dash_allow: Array.isArray(b.dash_allow) ? b.dash_allow : [], dash_admin_off: !!b.dash_admin_off, auto_restart: b.auto_restart !== false, has_webhook: !!b.webhook_enc, id: b.id, name: b.name, slug: b.slug, runtime: b.runtime, start_cmd: b.start_cmd, source: b.source, repo: b.repo, desired: b.desired, status: b.status, restarts: b.restarts, last_exit: b.last_exit, created_at: b.created_at });
 const audit = (actor, bot_id, action, detail) => db('h_audit_add', { actor, bot_id, action, detail }).catch(() => {});
 const runner = (method, p, body, ms) => signedFetch(RUNNER_URL, RUNNER_SECRET, method, p, body, ms);
 const nudge = () => { if (RUNNER_URL) runner('POST', '/nudge', {}, 4000).catch(() => {}); };
@@ -125,6 +128,7 @@ app.get('/auth/login', (req, res) => {
 });
 app.get('/auth/callback', wrap(async (req, res) => {
   const { code, state } = req.query;
+  if (typeof state === 'string' && state.startsWith('d.')) return dash.callback(req, res);
   if (typeof code !== 'string' || typeof state !== 'string' || !req.session?.state || state !== req.session.state) return res.redirect('/?auth=failed');
   req.session.state = null;
   try {
@@ -166,6 +170,10 @@ const TEMPLATES = {
     { path: 'main.py', content: '# A tiny Discord bot with one slash command: /ping\nimport os\nimport discord\nfrom discord import app_commands\n\n\nclass MyBot(discord.Client):\n    def __init__(self):\n        super().__init__(intents=discord.Intents.default())\n        self.tree = app_commands.CommandTree(self)\n\n    async def setup_hook(self):\n        await self.tree.sync()\n\n\nbot = MyBot()\n\n\n@bot.tree.command(name="ping", description="Replies with Pong!")\nasync def ping(interaction: discord.Interaction):\n    await interaction.response.send_message("Pong!")\n\n\n@bot.event\nasync def on_ready():\n    print(f"Logged in as {bot.user}", flush=True)\n\n\n# The token comes from the Environment tab (DISCORD_TOKEN), never write it in the code.\nbot.run(os.environ["DISCORD_TOKEN"])\n' },
   ],
 };
+const fs = require('fs');
+for (const [key, dir] of [['dashjs', 'dashboard-js'], ['dashpy', 'dashboard-py']]) {
+  TEMPLATES[key] = fs.readdirSync(path.join(__dirname, 'templates', dir), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).map((f) => ({ path: f, content: fs.readFileSync(path.join(__dirname, 'templates', dir, f), 'utf8') }));
+}
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 
 async function fetchGithubZip(repo) {
@@ -188,7 +196,7 @@ app.post('/api/bots', requireUser, limitCreate, wrap(async (req, res) => {
   if (!SLUG_RE.test(slug)) return res.status(400).json({ error: 'Address must be 3–30 characters: letters, numbers and dashes.' });
   if (!['node', 'python'].includes(runtime)) return res.status(400).json({ error: 'Choose Node.js or Python.' });
   if (!['empty', 'github', 'upload'].includes(source)) return res.status(400).json({ error: 'Bad source.' });
-  const template = ['discordjs', 'discordpy'].includes(b.template) ? b.template : null;
+  const template = ['discordjs', 'discordpy', 'dashjs', 'dashpy'].includes(b.template) ? b.template : null;
   const start = String(b.start_cmd || (runtime === 'node' ? (source === 'empty' && !template ? 'node index.js' : 'npm start') : 'python main.py')).trim();
   if (!validStart(runtime, start)) return res.status(400).json({ error: runtime === 'node' ? 'Start command must be "npm start", "npm run <script>" or "node <file>".' : 'Start command must be "python <file>".' });
   if ((await db('h_bots_list', { owner: req.user.id })).length >= 3) return res.status(409).json({ error: DB_ERRORS.bot_limit[1] });
@@ -199,12 +207,14 @@ app.post('/api/bots', requireUser, limitCreate, wrap(async (req, res) => {
     const chk = await db('h_ip_check', { ip_hash: ih });
     if (!chk.allowed) return res.status(409).json({ error: 'The free limit is 3 bots per person. Other accounts on your network already use the free slots. If you share a network with family or friends, ask the admin to allow it.' });
   }
+  if (template && { discordjs: 'node', dashjs: 'node', discordpy: 'python', dashpy: 'python' }[template] !== runtime) return res.status(400).json({ error: 'That starter needs a different language.' });
   let imported = null, repo = null;
   if (source === 'github') { const z = await fetchGithubZip(b.repo); imported = importZip(z.buf); repo = z.repo; if (!imported.files.length) return res.status(400).json({ error: 'No usable text files found in that repository.' }); }
   const bot = await db('h_bot_create', { owner: req.user.id, name, slug, runtime, start_cmd: start, source, repo });
   if (imported) await db('h_files_replace', { bot_id: bot.id, files: imported.files });
   else if (template) { for (const f of TEMPLATES[template]) await db('h_file_put', { bot_id: bot.id, path: f.path, content: f.content }); }
   else if (source === 'empty') await db('h_file_put', { bot_id: bot.id, path: runtime === 'node' ? 'index.js' : 'main.py', content: runtime === 'node' ? "// Your bot's entry point\nconsole.log('Hello from Emerald Hosting!');\nsetInterval(() => {}, 60000);\n" : "# Your bot's entry point\nimport time\nprint('Hello from Emerald Hosting!', flush=True)\nwhile True:\n    time.sleep(60)\n" });
+  if (template && template.startsWith('dash')) { Object.assign(bot, await db('h_bot_update', { id: bot.id, owner: req.user.id, dash_enabled: true, dash_access: 'login' })); }
   audit(req.user.id, bot.id, 'bot_created', `${name} (${source})`);
   res.status(201).json({ ...pub(bot), skipped: imported ? imported.skippedCount : 0 });
 }));
@@ -218,12 +228,25 @@ app.patch('/api/bots/:id', requireUser, limitWrite, loadBot, wrap(async (req, re
   if (!validStart(runtime, start)) return res.status(400).json({ error: 'That start command is not allowed for this runtime.' });
   patch.runtime = runtime; patch.start_cmd = start;
   if (b.auto_restart !== undefined) patch.auto_restart = !!b.auto_restart;
+  if (b.dash_enabled !== undefined) patch.dash_enabled = !!b.dash_enabled;
+  if (b.dash_access !== undefined) {
+    if (!['public', 'login', 'allow', 'owner'].includes(b.dash_access)) return res.status(400).json({ error: 'Bad access mode.' });
+    patch.dash_access = b.dash_access;
+  }
+  if (b.dash_allow !== undefined) {
+    const ids = Array.isArray(b.dash_allow) ? b.dash_allow : String(b.dash_allow).split(/[\s,;]+/);
+    const clean = [...new Set(ids.map((x) => String(x).trim()).filter(Boolean))];
+    if (clean.length > 100 || clean.some((x) => !/^\d{15,22}$/.test(x))) return res.status(400).json({ error: 'The allow list needs Discord user IDs (numbers, up to 100).' });
+    patch.dash_allow = clean;
+  }
   if (b.webhook !== undefined) {
     const w = String(b.webhook).trim();
     if (w && !/^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d{5,30}\/[A-Za-z0-9_-]{20,100}$/.test(w)) return res.status(400).json({ error: 'That is not a Discord webhook URL.' });
     patch.webhook_enc = w ? encrypt(w) : '';
   }
-  res.json(pub(await db('h_bot_update', patch)));
+  const updated = await db('h_bot_update', patch);
+  dash.invalidate(req.bot.slug);
+  res.json(pub(updated));
 }));
 app.delete('/api/bots/:id', requireUser, limitWrite, loadBot, wrap(async (req, res) => {
   await db('h_bot_desired', { id: req.bot.id, owner: req.user.id, desired: 'stopped' });
@@ -354,7 +377,7 @@ app.put('/api/ai/settings', requireUser, requireCookie, limitWrite, wrap(async (
 }));
 app.delete('/api/ai/settings', requireUser, requireCookie, limitWrite, wrap(async (req, res) => { await db('h_ai_delete', { owner: req.user.id }); res.json({ ok: true }); }));
 
-const limitAi = rateLimit({ windowMs: 3600000, limit: 30, keyGenerator: (r) => r.user?.id || r.ip, standardHeaders: true, legacyHeaders: false, message: { error: 'You sent many AI messages. Please wait a bit.' } });
+const limitAi = rateLimit({ windowMs: 3600000, limit: 30, keyGenerator: (r) => r.user?.id || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'You sent many AI messages. Please wait a bit.' } });
 app.post('/api/bots/:id/ai', requireUser, requireCookie, loadBot, limitAi, wrap(async (req, res) => {
   const s = await db('h_ai_get', { owner: req.user.id });
   if (!s) return res.status(400).json({ error: 'Set up the AI assistant first (add your own API key).' });
@@ -384,6 +407,15 @@ app.post('/api/bots/:id/ai', requireUser, requireCookie, loadBot, limitAi, wrap(
 }));
 
 // ---------- admin ----------
+app.post('/api/admin/dash/:id', requireUser, requireAdmin, limitWrite, wrap(async (req, res) => {
+  if (!UUID.test(req.params.id)) return res.status(400).json({ error: 'Bad id.' });
+  const b = await db('h_bot_get', { id: req.params.id });
+  if (!b) return res.status(404).json({ error: 'not_found' });
+  await db('h_bot_update', { id: b.id, dash_admin_off: (req.body || {}).off !== false });
+  dash.invalidate(b.slug);
+  audit(req.user.id, b.id, 'admin_dash_' + ((req.body || {}).off !== false ? 'off' : 'on'), b.slug);
+  res.json({ ok: true });
+}));
 app.get('/api/admin/ips', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_admin_ips', {})); }));
 app.post('/api/admin/ip-allow', requireUser, requireAdmin, limitWrite, wrap(async (req, res) => {
   const { ip_hash, allow } = req.body || {};
@@ -428,7 +460,7 @@ internal.get('/bundle/:id', wrap(async (req, res) => {
   if (!bot || bot.desired !== 'running') return res.status(404).json({ error: 'not_found' });
   const env = {};
   for (const e of await db('h_env_get', { bot_id: bot.id })) { try { env[e.key] = decrypt(e.value_enc); } catch {} }
-  res.json({ id: bot.id, rev: bot.rev, auto_restart: bot.auto_restart !== false, slug: bot.slug, runtime: bot.runtime, start_cmd: bot.start_cmd, files: await db('h_files_get', { bot_id: bot.id }), env });
+  res.json({ platform: { EMERALD_SECRET: dash.secretFor(bot.id), EMERALD_BASE: `${PUBLIC_URL}/d/${bot.slug}` }, id: bot.id, rev: bot.rev, auto_restart: bot.auto_restart !== false, slug: bot.slug, runtime: bot.runtime, start_cmd: bot.start_cmd, files: await db('h_files_get', { bot_id: bot.id }), env });
 }));
 internal.post('/status', wrap(async (req, res) => {
   const b = req.body || {};

@@ -22,6 +22,7 @@ const INSTALL_TIMEOUT_MS = 180000;
 const TICK = 5000;
 
 const log = (...a) => console.log('[runner]', ...a);
+const WEB_PORT_BASE = 21000;
 const slots = Array.from({ length: MAX_BOTS }, (_, i) => ({ uid: UID_BASE + i, id: null, dir: path.join(BASE, 'slot' + i) }));
 const bots = new Map(); // id -> bot
 let isolated = false;
@@ -94,6 +95,8 @@ function baseEnv(b, install) {
   const env = { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: home, TMPDIR: path.join(b.slot.dir, 'tmp'), LANG: 'C.UTF-8', NODE_ENV: 'production', npm_config_cache: path.join(b.slot.dir, '.npm'), npm_config_update_notifier: 'false', npm_config_fund: 'false', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1', PYTHONPATH: path.join(b.slot.dir, 'app', '.libs') };
   if (b.runtime === 'node') env.NODE_OPTIONS = `--max-old-space-size=${Math.max(48, Math.floor((install ? INSTALL_MEM_MB : MEM_MB) * 0.7))}`;
   for (const [k, v] of Object.entries(b.env || {})) if (validEnvKey(k) && typeof v === 'string') env[k] = v;
+  if (!install) for (const k of ['EMERALD_SECRET', 'EMERALD_BASE']) if (b.platform && typeof b.platform[k] === 'string') env[k] = b.platform[k];
+  if (!install) env.PORT = String(WEB_PORT_BASE + slots.indexOf(b.slot));
   return env;
 }
 function run(b, cmd, args, install) {
@@ -164,7 +167,7 @@ async function launch(b) {
   await report(b, 'installing');
   const bundle = await panel('GET', `/internal/bundle/${b.id}`).catch(() => null);
   if (!bundle) { release(b); return; }
-  b.autoRestart = bundle.auto_restart !== false; b.rev = bundle.rev; b.runtime = bundle.runtime; b.env = bundle.env; b.slug = bundle.slug;
+  b.autoRestart = bundle.auto_restart !== false; b.rev = bundle.rev; b.runtime = bundle.runtime; b.env = bundle.env; b.platform = bundle.platform || {}; b.slug = bundle.slug;
   if (!validStart(bundle.runtime, bundle.start_cmd)) { addLog(b, 'sys', 'Start command rejected.'); await report(b, 'error', 'Invalid start command'); release(b); return; }
   await writeFiles(b, bundle.files);
   b.logs = []; b.seq = b.seq || 0;
@@ -292,6 +295,11 @@ app.get('/bots/:id/logs', (req, res) => {
   if (!b) return res.json({ lines: [], next: after, state: 'stopped', stats: null });
   const lines = b.logs.filter((l) => l.n > after).slice(-300);
   res.json({ lines, next: b.seq, state: b.state, stats: { rss: b.stats.rss, cpu: b.stats.cpu, uptime: b.child && b.phase === 'run' ? Math.round((Date.now() - b.startedAt) / 1000) : 0, memLimit: MEM_MB } });
+});
+app.get('/bots/:id/port', (req, res) => {
+  const b = bots.get(req.params.id);
+  if (!b || !b.slot || !b.slot.id || b.state !== 'running') return res.json({ port: null, state: b ? b.state : 'stopped' });
+  res.json({ port: WEB_PORT_BASE + slots.indexOf(b.slot), state: b.state });
 });
 app.post('/bots/:id/stop', async (req, res) => { await stopBot(req.params.id); res.json({ ok: true }); });
 app.use((err, req, res, next) => { res.status(400).json({ error: 'bad_request' }); });
