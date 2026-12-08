@@ -523,6 +523,42 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     res.json(config);
   });
 
+  // Public developer-presence card for the landing page. The browser cannot call
+  // Lanyard directly (CSP connect-src is 'self'), so it is proxied + cached here.
+  // Requires the developer to be in the Lanyard Discord server (discord.gg/lanyard).
+  const DEV_USER_ID = process.env.DEV_DISCORD_ID || '1496498092004868279';
+  let devPresenceCache = { at: 0, body: null };
+  app.get('/api/public/dev-presence', async (req, res) => {
+    res.set('Cache-Control', 'public, max-age=10');
+    if (devPresenceCache.body && Date.now() - devPresenceCache.at < 15000) return res.json(devPresenceCache.body);
+    try {
+      const r = await fetch(`https://api.lanyard.rest/v1/users/${DEV_USER_ID}`, { signal: AbortSignal.timeout(5000) });
+      const j = await r.json();
+      let body;
+      if (!j.success) {
+        body = { tracked: false };
+      } else {
+        const d = j.data;
+        const u = d.discord_user || {};
+        const act = (d.activities || []).filter((a) => a.type !== 4);
+        const custom = (d.activities || []).find((a) => a.type === 4);
+        body = {
+          tracked: true,
+          status: d.discord_status || 'offline',
+          username: u.global_name || u.username || 'Developer',
+          avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : null,
+          customStatus: custom ? { text: custom.state || '', emoji: custom.emoji ? custom.emoji.name : null } : null,
+          activity: act[0] ? { name: act[0].name, details: act[0].details || null, state: act[0].state || null, type: act[0].type } : null,
+          spotify: d.listening_to_spotify && d.spotify ? { song: d.spotify.song, artist: d.spotify.artist } : null,
+        };
+      }
+      devPresenceCache = { at: Date.now(), body };
+      res.json(body);
+    } catch {
+      res.json(devPresenceCache.body || { tracked: false });
+    }
+  });
+
   app.get('/api/me', requireAuth, (req, res) => {
     res.json({
       userId: req.session.userId,

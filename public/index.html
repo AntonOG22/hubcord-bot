@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="stylesheet" href="style.css?v=4" />
-<link rel="stylesheet" href="landing.css?v=1" />
+<link rel="stylesheet" href="landing.css?v=2" />
 <link rel="stylesheet" href="dashboard.css?v=5" />
 </head>
 <body>
@@ -92,6 +92,21 @@
           <div><b>It's simpler and less fragile than picking permissions one by one.</b>A narrower permission set would need updating every time you use a new feature or create a new channel — Administrator avoids random "missing permission" failures down the line.</div>
         </div>
         <div class="lp-note">What Administrator access does <strong>not</strong> mean: it doesn't give Emerald — or anyone using the dashboard — access to any server you haven't explicitly logged into and been confirmed by Discord to manage. Every dashboard action is still re-verified live against your actual Discord permissions on every request (see the <a href="/terms.html">Terms</a> for the full breakdown). You can always review or remove the bot's role and its permissions directly in your own Discord server settings at any time.</div>
+      </section>
+
+      <section class="lp-section lp-dev" id="developer">
+        <div class="lp-head lp-head-narrow"><span>Developer</span><h2>Built and run by one person</h2><p>Questions or feedback? Here's the developer, live from Discord.</p></div>
+        <div class="dev-card" id="dev-card" data-status="offline">
+          <div class="dev-banner"></div>
+          <div class="dev-body">
+            <div class="dev-avatar-wrap"><img id="dev-avatar" class="dev-avatar" src="logo-512.png" alt="" width="80" height="80" /><span class="dev-dot" id="dev-dot"></span></div>
+            <div class="dev-name-row"><strong id="dev-name">Developer</strong><span class="dev-badge">DEV</span></div>
+            <div class="dev-status-text" id="dev-status-text">Checking status…</div>
+            <div class="dev-sep"></div>
+            <div class="dev-section-title" id="dev-act-title">Status</div>
+            <div class="dev-activity" id="dev-activity"><span class="dev-act-line" id="dev-act-line">—</span></div>
+          </div>
+        </div>
       </section>
 
       <section class="lp-final">
@@ -1827,6 +1842,7 @@
   </div>
 
   <script src="dots.js?v=1"></script>
+  <script src="devcard.js?v=1"></script>
   <script src="app.js?v=10"></script>
 </body>
 </html>

@@ -294,3 +294,27 @@
   height: 32px;
   border-radius: 0;
 }
+
+/* ---------- Developer presence card ---------- */
+.lp-dev { display: flex; flex-direction: column; align-items: center; }
+.dev-card {
+  --st: #747f8d;
+  width: 100%; max-width: 340px; border-radius: 16px; overflow: hidden;
+  background: #111614; border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 24px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(62,207,142,.05);
+}
+.dev-card[data-status="online"] { --st: #3ba55d; }
+.dev-card[data-status="idle"] { --st: #faa61a; }
+.dev-card[data-status="dnd"] { --st: #ed4245; }
+.dev-banner { height: 84px; background: radial-gradient(120% 140% at 20% 0%, rgba(62,207,142,.55), transparent 60%), linear-gradient(135deg, #0f3d2a, #0b1411); }
+.dev-body { padding: 0 18px 18px; margin-top: -40px; position: relative; }
+.dev-avatar-wrap { position: relative; width: 84px; height: 84px; }
+.dev-avatar { width: 84px; height: 84px; border-radius: 50%; border: 6px solid #111614; background: #1b2420; object-fit: cover; display: block; }
+.dev-dot { position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--st); border: 5px solid #111614; box-sizing: border-box; transition: background .3s; }
+.dev-card[data-status="offline"] .dev-dot { background: #111614; border: 5px solid var(--st); }
+.dev-name-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 20px; color: #fff; }
+.dev-badge { font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 2px 6px; border-radius: 5px; background: rgba(62,207,142,.16); color: var(--accent); }
+.dev-status-text { margin-top: 2px; font-size: 13px; color: #9aa7a0; }
+.dev-sep { height: 1px; background: rgba(255,255,255,.08); margin: 14px 0; }
+.dev-section-title { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #c9d3ce; }
+.dev-activity { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; color: #e6ede9; line-height: 1.4; word-break: break-word; }
