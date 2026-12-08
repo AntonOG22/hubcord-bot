@@ -1,3 +1,18 @@
+// Role colors can be near-black (Discord's default "#000000"), which vanishes on the dark UI.
+// Lift dark colors toward white so chips stay readable.
+function readableRoleColor(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return '#c9d3ce';
+  const n = parseInt(m[1], 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (lum < 0.55) {
+    const t = Math.min(1, (0.62 - lum) / (1 - lum));
+    r = Math.round(r + (255 - r) * t); g = Math.round(g + (255 - g) * t); b = Math.round(b + (255 - b) * t);
+  }
+  return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
 // ---------- Screens ----------
 
 const landingScreen = document.getElementById('landing-screen');
@@ -225,7 +240,7 @@ function wireMentionAutocomplete(input) {
         <div class="mention-result" data-type="${r.type}" data-id="${r.id}">
           ${
             r.type === 'role'
-              ? `<span class="mention-role-dot" style="background:${r.color || '#99aab5'}"></span>`
+              ? `<span class="mention-role-dot" style="background:${r.color && r.color !== '#000000' ? readableRoleColor(r.color) : '#99aab5'}"></span>`
               : `<img src="${r.avatar}" alt="" />`
           }
           <span class="mention-label">${escapeHtml(r.label)}</span>
@@ -1205,7 +1220,7 @@ function wirePreviewMentionAutocomplete() {
       .map(
         (r) => `
       <div class="mention-result" data-type="${r.type}" data-id="${r.id}">
-        ${r.type === 'role' ? `<span class="mention-role-dot" style="background:${r.color || '#99aab5'}"></span>` : `<img src="${r.avatar}" alt="" />`}
+        ${r.type === 'role' ? `<span class="mention-role-dot" style="background:${r.color && r.color !== '#000000' ? readableRoleColor(r.color) : '#99aab5'}"></span>` : `<img src="${r.avatar}" alt="" />`}
         <span class="mention-label">${escapeHtml(r.label)}</span>
         <span class="mention-tag mention-tag-${r.type}">${r.type === 'role' ? 'Role' : 'User'}</span>
       </div>`
@@ -1260,7 +1275,7 @@ async function refreshPreviewMembers(query) {
       const roleChips = previewRolesCache
         .map((r) => {
           const has = m.roles.some((mr) => mr.id === r.id);
-          return `<span class="server-preview-role-chip ${has ? 'has-role' : ''}" style="color:${has ? r.color : ''}" data-preview-role-toggle data-user="${m.id}" data-role="${r.id}" data-has="${has}">${escapeHtml(r.name)}</span>`;
+          return `<span class="server-preview-role-chip ${has ? 'has-role' : ''}" style="color:${has ? readableRoleColor(r.color) : ''}" data-preview-role-toggle data-user="${m.id}" data-role="${r.id}" data-has="${has}">${escapeHtml(r.name)}</span>`;
         })
         .join('');
       return `
@@ -2340,7 +2355,7 @@ async function refreshMembers(search) {
   el.innerHTML = members
     .map((m) => {
       const roleChips = m.roles
-        .map((r) => `<span class="role-chip" style="border-color:${r.color};color:${r.color}">${escapeHtml(r.name)}</span>`)
+        .map((r) => `<span class="role-chip" style="border-color:${readableRoleColor(r.color)};color:${readableRoleColor(r.color)}">${escapeHtml(r.name)}</span>`)
         .join('');
       return `
       <div class="list-row">
@@ -2577,7 +2592,7 @@ async function refreshRoles() {
     .map(
       (r) => `
       <div class="list-row">
-        <span class="role-chip" style="border-color:${r.color};color:${r.color}">${escapeHtml(r.name)}</span>
+        <span class="role-chip" style="border-color:${readableRoleColor(r.color)};color:${readableRoleColor(r.color)}">${escapeHtml(r.name)}</span>
         <div class="list-main">
           <div class="list-sub">${r.memberCount} member${r.memberCount === 1 ? '' : 's'}</div>
         </div>
