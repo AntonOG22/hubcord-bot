@@ -52,7 +52,7 @@
       if (a.state) r.appendChild(el('div', 'dev-act-sub', a.state));
       box.appendChild(r);
     });
-    if (!box.firstChild) box.appendChild(el('div', 'dev-act dev-act-idle', status === 'offline' ? 'Not online right now' : 'Available on Discord — no activity'));
+    $('dev-act-panel').hidden = !box.firstChild;
     $('dev-act-title').textContent = title;
   }
   function tickSpot() {

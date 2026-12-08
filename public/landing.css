@@ -361,3 +361,5 @@ html, body { overflow-x: hidden; overscroll-behavior-x: none; max-width: 100%; }
 body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 img { -webkit-user-drag: none; user-drag: none; }
+
+.dev-panel[hidden] { display: none; }

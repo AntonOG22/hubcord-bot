@@ -531,3 +531,8 @@ textarea:focus {
 /* No gold lines under the top bar / tab strip on VIP servers */
 body.vip-theme .appbar,
 body.vip-theme .tab-strip { box-shadow: none; }
+
+/* settings that belong to a switched-off toggle fold away */
+.dep-collapsed { display: none !important; }
+.tab-panel .card > *:not(.dep-collapsed) { animation: depIn .22s ease; }
+@keyframes depIn { from { opacity: .4; } to { opacity: 1; } }
