@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Emerald Hosting — Concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="icon" href="logo.png" />
+<style>
+:root{--bg:#050908;--ac:#3ecf8e;--ac2:#7af0c0;--cy:#3be0d2;--tx:#eef5f1;--dim:#93a39b;--card:rgba(15,22,19,.72);--bd:rgba(255,255,255,.09);--red:#f0655f;--yel:#f0b132;--blue:#7ab8ff}
+*{box-sizing:border-box}html{scroll-behavior:smooth;overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,.brand,.btn{font-family:Manrope,sans-serif}a{color:inherit;text-decoration:none}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(60vmax 40vmax at 12% -8%,rgba(18,168,106,.28),transparent 70%),radial-gradient(50vmax 40vmax at 100% 20%,rgba(11,107,102,.28),transparent 70%),radial-gradient(40vmax 30vmax at 50% 110%,rgba(53,224,161,.12),transparent 70%)}
+body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1.4px);background-size:28px 28px;mask-image:radial-gradient(ellipse at 50% 20%,#000,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 20%,#000,transparent 75%)}
+main,nav,footer,.ribbon{position:relative;z-index:2}
+.ribbon{text-align:center;padding:9px 12px;font-size:.8rem;color:#04140c;background:linear-gradient(90deg,var(--ac2),var(--ac));font-weight:700;font-family:Manrope}
+nav{position:sticky;top:12px;z-index:50;display:flex;align-items:center;gap:26px;width:max-content;max-width:calc(100% - 24px);margin:14px auto 0;padding:8px 10px 8px 18px;border-radius:999px;background:rgba(10,15,13,.88);border:1px solid var(--bd)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.brand img{width:26px;height:26px}.brand small{font-weight:600;color:var(--ac);font-size:.78rem;padding:2px 8px;border-radius:99px;background:rgba(62,207,142,.12);border:1px solid rgba(62,207,142,.3)}
+.links{display:flex;gap:20px;font-size:.88rem;color:var(--dim)}.links a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:700;border-radius:999px;cursor:pointer;border:0;white-space:nowrap;transition:transform .2s,box-shadow .2s,background .2s;font-size:.95rem}
+.btn-p{color:#04140c;background:linear-gradient(135deg,#7af0c0,#2fc486);box-shadow:0 10px 34px -8px rgba(62,207,142,.7),inset 0 1px 0 rgba(255,255,255,.5)}.btn-p:hover{transform:translateY(-2px);box-shadow:0 16px 44px -8px rgba(62,207,142,.9)}
+.btn-g{color:#fff;background:rgba(255,255,255,.06);border:1px solid var(--bd)}.btn-g:hover{background:rgba(255,255,255,.12);transform:translateY(-2px)}
+.sm{padding:9px 16px;font-size:.84rem}.lg{padding:16px 28px;font-size:1.02rem}
+section{max-width:1160px;margin:0 auto;padding:84px 22px}
+.head{text-align:center;margin-bottom:50px}.head span{font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ac)}
+.head h2{font-size:clamp(2rem,4.4vw,3.1rem);line-height:1.08;letter-spacing:-.035em;margin:12px 0 10px}.head p{color:var(--dim);max-width:600px;margin:0 auto;line-height:1.6}
+/* hero */
+.hero{text-align:center;padding-top:90px}
+.pill{display:inline-flex;gap:9px;align-items:center;padding:7px 15px;border-radius:99px;font-size:.82rem;color:var(--ac2);background:rgba(62,207,142,.08);border:1px solid rgba(62,207,142,.25)}.pill i{width:7px;height:7px;border-radius:50%;background:var(--ac)}
+.hero h1{font-size:clamp(2.6rem,7vw,5.4rem);line-height:1.02;letter-spacing:-.045em;margin:22px 0 20px;font-weight:800}
+.grad{background:linear-gradient(100deg,#7af0c0,#3ecf8e 45%,#3be0d2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{max-width:660px;margin:0 auto 32px;color:var(--dim);font-size:1.1rem;line-height:1.65}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.trust{margin-top:26px;color:#6e7d76;font-size:.85rem;display:flex;gap:22px;justify-content:center;flex-wrap:wrap}.trust b{color:var(--ac2)}
+/* console */
+.win{max-width:1000px;margin:70px auto 0;border-radius:20px;overflow:hidden;background:#09100d;border:1px solid rgba(255,255,255,.12);box-shadow:0 60px 120px -30px rgba(0,0,0,.9),0 0 140px -30px rgba(62,207,142,.4);text-align:left}
+.bar{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#0e1512;border-bottom:1px solid rgba(255,255,255,.07)}.bar i{width:11px;height:11px;border-radius:50%}.bar i:nth-child(1){background:#ff5f57}.bar i:nth-child(2){background:#febc2e}.bar i:nth-child(3){background:#28c840}.bar em{margin-left:10px;font:500 .76rem 'JetBrains Mono',monospace;color:#6e7d76;font-style:normal}
+.dash{display:grid;grid-template-columns:200px 1fr;min-height:400px}
+.side{padding:16px 12px;border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:4px;font-size:.86rem;color:var(--dim)}
+.side b{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:10px;font-weight:600}.side b.on{background:rgba(62,207,142,.12);color:var(--ac2)}
+.side .lbl{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#566159;margin:12px 11px 4px}
+.pane{padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.ptop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ptop h3{margin:0;font-size:1.15rem}.status{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:700;color:var(--ac2);padding:4px 11px;border-radius:99px;background:rgba(62,207,142,.1);border:1px solid rgba(62,207,142,.3)}.status i{width:7px;height:7px;border-radius:50%;background:var(--ac);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 7px transparent}0%{box-shadow:0 0 0 0 var(--ac)}}
+.ptop .act{margin-left:auto;display:flex;gap:8px}.mini{padding:7px 13px;border-radius:9px;font:700 .78rem Manrope;border:1px solid var(--bd);background:rgba(255,255,255,.05);color:#fff;cursor:pointer}.mini.rd{color:var(--red);border-color:rgba(240,101,95,.35)}.mini.gr{color:#04140c;background:var(--ac);border:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.st{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}.st span{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:#8a958f;font-weight:700}.st b{display:block;font:800 1.3rem Manrope;margin-top:4px}.st svg{width:100%;height:28px;margin-top:4px}
+.term{flex:1;min-height:170px;max-height:190px;overflow:hidden;border-radius:12px;background:#060b09;border:1px solid rgba(255,255,255,.07);padding:12px 14px;font:400 .78rem/1.65 'JetBrains Mono',monospace;color:#b9c8c0;display:flex;flex-direction:column;justify-content:flex-end}
+.term .t{color:#566159}.term .ok{color:var(--ac)}.term .w{color:var(--yel)}.term .b{color:var(--blue)}
+.term .cur{display:inline-block;width:7px;height:13px;background:var(--ac);vertical-align:-2px;animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:0}}
+/* steps */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{position:relative;padding:28px;border-radius:22px;background:var(--card);border:1px solid var(--bd);transition:transform .25s,border-color .25s}.card:hover{transform:translateY(-4px);border-color:rgba(62,207,142,.35)}
+.card b.n{font:800 3rem Manrope;letter-spacing:-.05em;background:linear-gradient(180deg,var(--ac2),transparent 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card h3{margin:6px 0;font-size:1.2rem}.card p{margin:0;color:var(--dim);line-height:1.6;font-size:.94rem}
+.ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(62,207,142,.1);border:1px solid rgba(62,207,142,.25);margin-bottom:14px}.ic svg{width:22px;height:22px;fill:none;stroke:var(--ac2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.grid2x3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+/* runtimes */
+.rt{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.rt span{padding:11px 18px;border-radius:14px;background:var(--card);border:1px solid var(--bd);font:600 .92rem Manrope;display:flex;gap:9px;align-items:center}.rt span i{width:9px;height:9px;border-radius:50%}
+/* deploy flow */
+.flow{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
+.code{padding:22px;border-radius:20px;background:#07100c;border:1px solid var(--bd);font:400 .84rem/1.8 'JetBrains Mono',monospace;color:#b9c8c0;overflow:auto}.code .k{color:var(--blue)}.code .s{color:var(--ac2)}.code .c{color:#566159}
+.pipe{padding:22px;border-radius:20px;background:var(--card);border:1px solid var(--bd);display:flex;flex-direction:column;gap:10px}
+.pipe div{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);font-size:.9rem}.pipe div i{width:20px;height:20px;border-radius:50%;background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23042' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/13px no-repeat;flex:none}.pipe div span{margin-left:auto;color:var(--dim);font-size:.78rem}
+/* pricing */
+.tog{display:flex;gap:4px;width:max-content;margin:0 auto 34px;padding:4px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--bd)}.tog button{border:0;background:none;color:var(--dim);font:700 .86rem Manrope;padding:9px 18px;border-radius:99px;cursor:pointer}.tog button.on{background:var(--ac);color:#04140c}.tog em{font-style:normal;font-size:.7rem;margin-left:6px;color:#04140c;background:rgba(255,255,255,.55);padding:1px 6px;border-radius:99px}
+.price{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:stretch}
+.plan{padding:26px;border-radius:22px;background:var(--card);border:1px solid var(--bd);display:flex;flex-direction:column;gap:14px;position:relative}
+.plan.pop{border-color:rgba(62,207,142,.55);background:linear-gradient(180deg,rgba(62,207,142,.1),var(--card) 60%);box-shadow:0 30px 80px -30px rgba(62,207,142,.45)}
+.plan .tag{position:absolute;top:-12px;left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:99px;background:var(--ac);color:#04140c;font:800 .7rem Manrope;letter-spacing:.06em}
+.plan h3{margin:0;font-size:1.1rem}.plan .pr{font:800 2.5rem Manrope;letter-spacing:-.04em}.plan .pr small{font-size:.9rem;color:var(--dim);font-weight:600}
+.plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;color:#cfe0d7;font-size:.9rem;flex:1}.plan li{display:flex;gap:9px;align-items:flex-start}.plan li::before{content:"";flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23042' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/10px no-repeat}
+.plan .btn{width:100%;padding:13px 16px}
+/* compare */
+.cmp{max-width:900px;margin:0 auto;border-radius:20px;overflow:hidden;border:1px solid var(--bd);background:var(--card)}
+.cmp table{width:100%;border-collapse:collapse;font-size:.92rem}.cmp th,.cmp td{padding:14px 18px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}.cmp th{font:700 .8rem Manrope;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}.cmp td:first-child{color:#cfe0d7}.cmp .y{color:var(--ac)}.cmp .no{color:#566159}.cmp tr:last-child td{border:0}.cmp td.em,.cmp th.em{background:rgba(62,207,142,.06)}
+/* security + faq */
+.sec{display:grid;grid-template-columns:1.2fr 1fr;gap:36px;align-items:center;padding:42px;border-radius:28px;background:linear-gradient(135deg,rgba(62,207,142,.1),rgba(16,23,20,.7) 55%);border:1px solid rgba(62,207,142,.22)}
+.sec h2{font-size:clamp(1.6rem,3vw,2.2rem);letter-spacing:-.03em;margin:8px 0 12px}.sec p{color:var(--dim);line-height:1.65;margin:0}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}.checks li{display:flex;gap:12px;align-items:center;padding:13px 15px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.07);font-size:.92rem}.checks li::before{content:"";flex:none;width:19px;height:19px;border-radius:50%;background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23042' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/12px no-repeat}
+.road{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;position:relative}.road .card{padding:22px}.road .card b{display:inline-block;font:700 .72rem Manrope;letter-spacing:.1em;text-transform:uppercase;color:var(--ac);margin-bottom:8px}.road .card.done b{color:#04140c;background:var(--ac);padding:2px 9px;border-radius:99px}
+.faq{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:10px}.faq details{border-radius:16px;background:var(--card);border:1px solid var(--bd);padding:0 20px}.faq summary{cursor:pointer;padding:18px 0;font:700 1rem Manrope;list-style:none;display:flex;justify-content:space-between;gap:16px}.faq summary::after{content:"+";color:var(--ac);font-size:1.3rem;line-height:1}.faq details[open] summary::after{content:"–"}.faq summary::-webkit-details-marker{display:none}.faq p{margin:0 0 18px;color:var(--dim);line-height:1.65;font-size:.94rem}
+.final{text-align:center;padding:130px 22px;position:relative}.final::before{content:"";position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;background:radial-gradient(circle closest-side,rgba(62,207,142,.22),transparent);pointer-events:none}.final img{position:relative;width:110px;filter:drop-shadow(0 20px 50px rgba(62,207,142,.6))}.final h2{position:relative;font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.04em;margin:10px 0 28px}.final .btn{position:relative}
+footer{text-align:center;padding:30px 22px 50px;color:#6e7d76;font-size:.84rem;border-top:1px solid var(--bd)}footer p{margin:8px 0 0}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s cubic-bezier(.2,.8,.2,1) var(--d,0s),transform .7s cubic-bezier(.2,.8,.2,1) var(--d,0s)}.reveal.in{opacity:1;transform:none}
+@media(max-width:960px){.price{grid-template-columns:1fr 1fr}.grid3,.grid2x3{grid-template-columns:1fr 1fr}.road{grid-template-columns:1fr 1fr}.flow,.sec{grid-template-columns:1fr}.dash{grid-template-columns:1fr}.side{display:none}}
+@media(max-width:640px){.links{display:none}.price,.grid3,.grid2x3,.road{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.cmp{overflow-x:auto}.sec{padding:26px}}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+</style>
+</head>
+<body>
+<div class="ribbon">Concept page — Emerald Hosting is an idea, not a live product yet. Prices and numbers are placeholders.</div>
+<nav>
+  <a class="brand" href="#"><img src="logo.png" alt="" />Emerald <small>Hosting</small></a>
+  <div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#compare">Compare</a><a href="#faq">FAQ</a></div>
+  <a href="#pricing" class="btn btn-p sm">Get started</a>
+</nav>
+
+<main>
+<section class="hero">
+  <div class="pill reveal"><i></i>Bot hosting, made for Discord</div>
+  <h1 class="reveal" style="--d:.08s">Your bot.<br /><span class="grad">Always online.</span></h1>
+  <p class="lead reveal" style="--d:.16s">Emerald Hosting runs your Discord bot 24/7 on managed servers. Connect a GitHub repo or drop in a zip, add your token, press Deploy. No server to rent, no terminal to learn.</p>
+  <div class="cta reveal" style="--d:.24s"><a href="#pricing" class="btn btn-p lg">Host my bot</a><a href="#how" class="btn btn-g lg">See how it works</a></div>
+  <div class="trust reveal" style="--d:.3s"><span><b>99.9%</b> uptime target</span><span><b>&lt; 60 s</b> from upload to online</span><span><b>Free</b> starter plan</span><span><b>Auto-restart</b> on crash</span></div>
+
+  <div class="win reveal" style="--d:.3s">
+    <div class="bar"><i></i><i></i><i></i><em>hosting.emerald · my-music-bot</em></div>
+    <div class="dash">
+      <div class="side">
+        <b class="on">▣ Overview</b><b>▤ Console</b><b>▥ Files</b><b>▦ Environment</b><b>▧ Backups</b>
+        <div class="lbl">Account</div><b>▨ Billing</b><b>▩ Team</b>
+      </div>
+      <div class="pane">
+        <div class="ptop"><h3>my-music-bot</h3><span class="status"><i></i>Online</span>
+          <div class="act"><button class="mini">Restart</button><button class="mini rd">Stop</button><button class="mini gr" id="dep">Deploy</button></div></div>
+        <div class="stats">
+          <div class="st"><span>CPU</span><b id="cpu">12%</b><svg viewBox="0 0 120 28" preserveAspectRatio="none"><polyline id="cpuL" fill="none" stroke="#3ecf8e" stroke-width="2" points=""/></svg></div>
+          <div class="st"><span>Memory</span><b id="mem">184 MB</b><svg viewBox="0 0 120 28" preserveAspectRatio="none"><polyline id="memL" fill="none" stroke="#3be0d2" stroke-width="2" points=""/></svg></div>
+          <div class="st"><span>Uptime</span><b id="up">12d 4h</b><svg viewBox="0 0 120 28" preserveAspectRatio="none"><polyline fill="none" stroke="#7ab8ff" stroke-width="2" points="0,20 20,18 40,21 60,16 80,17 100,14 120,15"/></svg></div>
+        </div>
+        <div class="term" id="term"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="head reveal"><span>How it works</span><h2>From code to online in three steps</h2><p>No Linux, no SSH, no Docker knowledge needed. If you can run your bot on your laptop, you can host it here.</p></div>
+  <div class="grid3">
+    <div class="card reveal"><b class="n">01</b><h3>Upload your bot</h3><p>Connect a GitHub repository or drag in a zip. We detect Node.js, Python or Java and set everything up for you.</p></div>
+    <div class="card reveal" style="--d:.1s"><b class="n">02</b><h3>Add your secrets</h3><p>Paste your bot token and other variables into the encrypted environment panel. They never appear in logs or files.</p></div>
+    <div class="card reveal" style="--d:.2s"><b class="n">03</b><h3>Press Deploy</h3><p>Your bot builds, starts and reconnects to Discord. Push to GitHub later and it redeploys automatically.</p></div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="head reveal"><span>Features</span><h2>Everything a bot needs to stay up</h2><p>The boring infrastructure parts, handled for you.</p></div>
+  <div class="grid2x3">
+    <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg></div><h3>One-click deploy</h3><p>Build and start with a single button, or on every push to your main branch.</p></div>
+    <div class="card reveal" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5M20 12a8 8 0 01-14 5M18 3v4h-4M6 21v-4h4"/></svg></div><h3>Auto-restart</h3><p>If your bot crashes, it comes back in seconds. You get a Discord DM with the error.</p></div>
+    <div class="card reveal" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></div><h3>Live console</h3><p>Watch logs stream in real time and run restarts from the browser or your phone.</p></div>
+    <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg></div><h3>File manager</h3><p>Edit config files in the browser with a code editor, no FTP client required.</p></div>
+    <div class="card reveal" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div><h3>Encrypted secrets</h3><p>Tokens are encrypted at rest and injected at start. Rotating a token takes one click.</p></div>
+    <div class="card reveal" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5"/></svg></div><h3>Daily backups</h3><p>Your files and database snapshot daily. Restore any of the last 7 days with a click.</p></div>
+    <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>Alerts and uptime</h3><p>Status page and alerts via Discord webhook when your bot goes offline or hits its limits.</p></div>
+    <div class="card reveal" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5M15 15c3 0 6 1.4 6 4.4"/></svg></div><h3>Team access</h3><p>Invite friends with roles: view logs only, restart, or full control.</p></div>
+    <div class="card reveal" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/></svg></div><h3>Isolated containers</h3><p>Every bot runs in its own sandbox with its own CPU and memory limits. No noisy neighbours.</p></div>
+  </div>
+  <div class="rt reveal" style="margin-top:34px"><span><i style="background:#8cc84b"></i>Node.js</span><span><i style="background:#3b8eea"></i>Python</span><span><i style="background:#f0655f"></i>Java</span><span><i style="background:#00add8"></i>Go</span><span><i style="background:#b48cff"></i>Rust</span><span><i style="background:#f0b132"></i>Docker image</span></div>
+</section>
+
+<section>
+  <div class="head reveal"><span>Developer experience</span><h2>Configure it, or don't.</h2><p>Most bots need zero config. If you want control, one small file covers it.</p></div>
+  <div class="flow">
+    <div class="code reveal"><span class="c"># emerald.yml (optional)</span><br /><span class="k">runtime</span>: <span class="s">node20</span><br /><span class="k">start</span>: <span class="s">npm start</span><br /><span class="k">plan</span>: <span class="s">pro</span><br /><span class="k">restart</span>: <span class="s">on-failure</span><br /><span class="k">notify</span>:<br />&nbsp;&nbsp;<span class="k">discord_webhook</span>: <span class="s">$ALERT_WEBHOOK</span><br /><span class="k">env</span>:<br />&nbsp;&nbsp;- <span class="s">DISCORD_TOKEN</span><br />&nbsp;&nbsp;- <span class="s">DATABASE_URL</span></div>
+    <div class="pipe reveal" style="--d:.1s"><div><i></i>Source fetched from GitHub<span>2s</span></div><div><i></i>Dependencies installed<span>14s</span></div><div><i></i>Container built and scanned<span>9s</span></div><div><i></i>Bot started, gateway connected<span>3s</span></div><div><i></i>Health check passed<span>Live</span></div></div>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="head reveal"><span>Pricing</span><h2>Simple plans. Cancel anytime.</h2><p>Placeholder prices for the concept. Start free, upgrade when your bot grows.</p></div>
+  <div class="tog reveal"><button class="on" data-m="m">Monthly</button><button data-m="y">Yearly <em>-20%</em></button></div>
+  <div class="price">
+    <div class="plan reveal"><h3>Starter</h3><div class="pr">Free</div><ul><li>1 bot</li><li>256 MB RAM, shared CPU</li><li>Sleeps after 6 h idle</li><li>Community support</li></ul><a href="#" class="btn btn-g">Start free</a></div>
+    <div class="plan reveal" style="--d:.06s"><h3>Basic</h3><div class="pr"><span class="p" data-m="2.99" data-y="2.39">€2.99</span><small> / month</small></div><ul><li>1 bot, always online</li><li>512 MB RAM</li><li>Auto-restart and alerts</li><li>Daily backups (3 days)</li></ul><a href="#" class="btn btn-g">Choose Basic</a></div>
+    <div class="plan pop reveal" style="--d:.12s"><span class="tag">MOST POPULAR</span><h3>Pro</h3><div class="pr"><span class="p" data-m="7.99" data-y="6.39">€7.99</span><small> / month</small></div><ul><li>3 bots, always online</li><li>2 GB RAM, dedicated CPU share</li><li>Live console and file manager</li><li>Backups (7 days), team access</li><li>Priority support</li></ul><a href="#" class="btn btn-p">Choose Pro</a></div>
+    <div class="plan reveal" style="--d:.18s"><h3>Network</h3><div class="pr"><span class="p" data-m="19.99" data-y="15.99">€19.99</span><small> / month</small></div><ul><li>10 bots, always online</li><li>8 GB RAM, 4 vCPU</li><li>Custom domains and API</li><li>Backups (30 days)</li><li>Dedicated support channel</li></ul><a href="#" class="btn btn-g">Choose Network</a></div>
+  </div>
+</section>
+
+<section id="compare">
+  <div class="head reveal"><span>Compare</span><h2>Why not just rent a VPS?</h2><p>A VPS gives you a blank machine and a lot of homework. Hosting gives you a running bot.</p></div>
+  <div class="cmp reveal"><table>
+    <tr><th></th><th class="em">Emerald Hosting</th><th>Own VPS</th><th>Your laptop</th></tr>
+    <tr><td>Setup time</td><td class="em y">Under a minute</td><td>Hours</td><td class="y">Instant</td></tr>
+    <tr><td>Linux knowledge needed</td><td class="em y">None</td><td class="no">Yes</td><td class="y">None</td></tr>
+    <tr><td>Stays online 24/7</td><td class="em y">Yes</td><td class="y">Yes</td><td class="no">No</td></tr>
+    <tr><td>Auto-restart on crash</td><td class="em y">Built in</td><td class="no">You set it up</td><td class="no">No</td></tr>
+    <tr><td>Backups and alerts</td><td class="em y">Built in</td><td class="no">You set it up</td><td class="no">No</td></tr>
+    <tr><td>Security updates</td><td class="em y">We handle it</td><td class="no">Your job</td><td class="no">Your job</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <div class="sec reveal">
+    <div><span style="font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ac)">Security</span><h2>Your token is the keys to your bot. We treat it that way.</h2><p>Secrets are encrypted at rest, hidden from logs and never shown again after you save them. Every bot is sandboxed, so one customer can never see another's files or processes.</p></div>
+    <ul class="checks"><li>Encrypted environment variables</li><li>One isolated container per bot</li><li>Token leak scanning in your repo</li><li>Two-factor login and audit log</li></ul>
+  </div>
+</section>
+
+<section>
+  <div class="head reveal"><span>Roadmap</span><h2>Where this could go</h2></div>
+  <div class="road">
+    <div class="card done reveal"><b>Phase 1 · Idea</b><h3>Concept and design</h3><p>This page: look, feel, plans and feature list.</p></div>
+    <div class="card reveal" style="--d:.06s"><b>Phase 2 · Prototype</b><h3>Deploy engine</h3><p>Upload, build, start and stop a single Node.js bot in a container.</p></div>
+    <div class="card reveal" style="--d:.12s"><b>Phase 3 · Beta</b><h3>Dashboard and console</h3><p>Live logs, env editor, auto-restart and Discord login.</p></div>
+    <div class="card reveal" style="--d:.18s"><b>Phase 4 · Launch</b><h3>Billing and teams</h3><p>Payments, backups, status page, more runtimes.</p></div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="head reveal"><span>FAQ</span><h2>Questions you will have</h2></div>
+  <div class="faq reveal">
+    <details><summary>Which bots can I host?</summary><p>Any Discord bot written in Node.js, Python, Java, Go or Rust, or anything you can package as a Docker image. Bots that need a web port, such as dashboards, can get a public URL on Pro and above.</p></details>
+    <details><summary>Do I need to know Linux?</summary><p>No. You upload code or connect GitHub and the platform builds and runs it. The browser console and file manager cover everyday tasks.</p></details>
+    <details><summary>What happens if my bot crashes?</summary><p>It restarts automatically within seconds. After repeated failures it stops and sends you a Discord alert with the last log lines, so it never loops forever.</p></details>
+    <details><summary>Is my bot token safe?</summary><p>Tokens are stored encrypted, hidden in the dashboard and masked in logs. You can rotate one at any time. Each bot runs in its own isolated container.</p></details>
+    <details><summary>Can I host music bots?</summary><p>Yes on plans with enough CPU and memory. Music bots use more resources than normal ones, so we recommend Pro or higher.</p></details>
+    <details><summary>Can I move away later?</summary><p>Yes. You can download all files and backups at any time. Your code stays yours.</p></details>
+  </div>
+</section>
+
+<div class="final"><img src="logo.png" alt="" /><h2>Ready to put your bot online?</h2><a href="#pricing" class="btn btn-p lg">Start free</a></div>
+</main>
+
+<footer><div>Emerald Hosting · concept · part of the Emerald family</div><p>Not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</p></footer>
+
+<script>
+(function(){
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.15});
+  document.querySelectorAll('.reveal').forEach(function(n){io.observe(n)});
+  // pricing toggle
+  var tb=document.querySelectorAll('.tog button');
+  tb.forEach(function(b){b.onclick=function(){tb.forEach(function(x){x.classList.toggle('on',x===b)});
+    document.querySelectorAll('.p').forEach(function(p){p.textContent='€'+p.dataset[b.dataset.m]})}});
+  // fake live stats
+  var cpu=[],mem=[];for(var i=0;i<24;i++){cpu.push(10+Math.random()*10);mem.push(180+Math.random()*10)}
+  function line(a,min,max){return a.map(function(v,i){return (i*120/(a.length-1)).toFixed(1)+','+(26-(v-min)/(max-min)*24).toFixed(1)}).join(' ')}
+  function tick(){cpu.push(8+Math.random()*16);cpu.shift();mem.push(178+Math.random()*14);mem.shift();
+    document.getElementById('cpuL').setAttribute('points',line(cpu,0,40));document.getElementById('memL').setAttribute('points',line(mem,150,230));
+    document.getElementById('cpu').textContent=Math.round(cpu[cpu.length-1])+'%';document.getElementById('mem').textContent=Math.round(mem[mem.length-1])+' MB'}
+  tick();setInterval(tick,1400);
+  // fake console
+  var term=document.getElementById('term');
+  var msgs=[['ok','Gateway connected · 14 shards ready'],['b','Slash command /play used in Guild 4821'],['t','Heartbeat acknowledged · 41 ms'],['b','Slash command /queue used in Guild 1093'],['w','Rate limit hit on channel send, retrying in 1.2 s'],['ok','Retry succeeded'],['b','Member joined Guild 7710, welcome message sent'],['t','Heartbeat acknowledged · 39 ms'],['b','Ticket #0142 opened in Guild 2284'],['t','Memory 184 MB · CPU 12%']];
+  var n=0;function stamp(){return new Date().toLocaleTimeString('en-GB')}
+  function log(c,t){var d=document.createElement('div');d.innerHTML='<span class="t">'+stamp()+'</span> <span class="'+c+'">'+t+'</span>';term.appendChild(d);while(term.children.length>9)term.removeChild(term.firstChild)}
+  for(var i=0;i<6;i++){var m=msgs[n++%msgs.length];log(m[0],m[1])}
+  setInterval(function(){var m=msgs[n++%msgs.length];log(m[0],m[1])},1700);
+  // deploy button
+  document.getElementById('dep').onclick=function(){var b=this;if(b.disabled)return;b.disabled=true;b.textContent='Building…';
+    var steps=[['b','Deploy started · fetching source'],['t','Installing dependencies'],['t','Building container'],['ok','Bot started · gateway connected']];
+    steps.forEach(function(s,i){setTimeout(function(){log(s[0],s[1]);if(i===steps.length-1){b.textContent='Deployed ✓';setTimeout(function(){b.textContent='Deploy';b.disabled=false},2000)}},(i+1)*700)})};
+})();
+</script>
+</body>
+</html>
