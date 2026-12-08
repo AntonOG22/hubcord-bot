@@ -2,7 +2,7 @@
 // Built-in coding assistant. Uses the USER'S OWN API key (bring your own key) against fixed provider endpoints.
 const PROVIDERS = {
   anthropic: { url: 'https://api.anthropic.com/v1/messages', models: ['claude-haiku-5-5', 'claude-sonnet-5-5'], label: 'Anthropic (Claude)' },
-  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'], label: 'Groq (free tier)' },
+  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'], label: 'Groq (free tier)' },
   mistral: { url: 'https://api.mistral.ai/v1/chat/completions', models: ['mistral-small-latest', 'mistral-large-latest'], label: 'Mistral (free tier)' },
   openai: { url: 'https://api.openai.com/v1/chat/completions', models: ['gpt-4o-mini', 'gpt-4o'], label: 'OpenAI' },
 };
