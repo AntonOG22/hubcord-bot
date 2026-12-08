@@ -564,3 +564,77 @@ body.vip-theme .tab-strip { box-shadow: none; }
 .row-unavailable { opacity: .45; filter: grayscale(1); pointer-events: none; }
 .row-unavailable .unavail-chip { margin-left: 8px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; color: #f0b132; background: rgba(240,177,50,.12); border: 1px solid rgba(240,177,50,.35); filter: none; }
 .feature-unavailable #ai-automod-unconfigured-note { display: none !important; }
+
+/* ======================= Dashboard polish ======================= */
+.content { max-width: 1320px; margin: 0 auto; width: 100%; }
+.tab-panel { max-width: 1240px; margin-left: auto; margin-right: auto; }
+.tab-panel .grid { max-width: none; }
+
+/* page transition + staggered cards */
+.tab-panel:not(.hidden) { animation: tabIn .38s cubic-bezier(.2,.8,.2,1); }
+.tab-panel:not(.hidden) .grid > * { animation: cardIn .5s cubic-bezier(.2,.8,.2,1) both; }
+.tab-panel:not(.hidden) .grid > *:nth-child(1) { animation-delay: .03s; }
+.tab-panel:not(.hidden) .grid > *:nth-child(2) { animation-delay: .07s; }
+.tab-panel:not(.hidden) .grid > *:nth-child(3) { animation-delay: .11s; }
+.tab-panel:not(.hidden) .grid > *:nth-child(4) { animation-delay: .15s; }
+.tab-panel:not(.hidden) .grid > *:nth-child(5) { animation-delay: .19s; }
+.tab-panel:not(.hidden) .grid > *:nth-child(6) { animation-delay: .23s; }
+.tab-panel:not(.hidden) .grid > *:nth-child(n+7) { animation-delay: .27s; }
+@keyframes tabIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tab-panel:not(.hidden), .tab-panel:not(.hidden) .grid > * { animation: none; } }
+
+/* cards: mouse spotlight + glowing edge */
+.tab-panel .card { position: relative; overflow: hidden; isolation: isolate; transition: border-color .25s, transform .25s, box-shadow .25s; }
+.tab-panel .card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 13%, transparent), transparent 45%);
+}
+.tab-panel .card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 70%, transparent), transparent 60%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.tab-panel .card:hover::before, .tab-panel .card:hover::after { opacity: 1; }
+.tab-panel .card:hover { box-shadow: 0 18px 50px -24px rgba(0,0,0,.8); }
+
+/* card titles get a small accent tick */
+.tab-panel .card > h2:first-child { display: flex; align-items: center; gap: 10px; }
+.tab-panel .card > h2:first-child:not(:has(.vip-ico, img))::before {
+  content: ""; width: 4px; height: 1.05em; border-radius: 3px; flex: none;
+  background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 25%, transparent));
+}
+
+/* overview stat cards: icon badge */
+.stat-card { padding-right: 76px; }
+.stat-ico { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 0 26px -6px color-mix(in srgb, var(--accent) 60%, transparent); transition: transform .3s; }
+.stat-ico svg { width: 22px; height: 22px; }
+.stat-card:hover .stat-ico { transform: translateY(-50%) scale(1.1) rotate(-6deg); }
+
+/* server info as a hero */
+.guild-info { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.guild-info > img { width: 92px; height: 92px; border-radius: 26px; object-fit: cover; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), 0 14px 40px -10px color-mix(in srgb, var(--accent) 55%, transparent); }
+.guild-info-stats { flex: 1; min-width: 260px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.guild-info-stats > div { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 4px; transition: border-color .2s, background .2s; }
+.guild-info-stats > div:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.guild-info-stats .label { font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint, #7d8a84); }
+.guild-info-stats .value { font-weight: 700; font-size: 1.02rem; }
+
+/* activity rows */
+#activity-feed .list-row { border-radius: 14px; transition: background .2s, transform .2s; }
+#activity-feed .list-row:hover { background: rgba(255,255,255,.04); transform: translateX(3px); }
+
+/* nicer scrollbars */
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.26); background-clip: padding-box; border: 2px solid transparent; }
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* buttons: press feedback */
+.primary-button, .secondary-button, .danger-button { transition: transform .15s, box-shadow .2s, background .2s, border-color .2s; }
+.primary-button:active, .secondary-button:active, .danger-button:active { transform: translateY(1px) scale(.985); }
+.stat-card .stat-value { white-space: nowrap; font-size: clamp(1.5rem, 2.1vw, 2.2rem); }
