@@ -150,7 +150,7 @@
       </div>
 
       <div class="appbar-search">
-        <span class="appbar-search-icon">🔍</span>
+        <span class="appbar-search-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
         <input type="text" id="feature-search-input" placeholder="Search features…" autocomplete="off" />
         <div id="feature-search-results" class="feature-search-results hidden"></div>
       </div>
@@ -1778,15 +1778,19 @@
     </div>
 
     <!-- ===================== AI AGENT WIDGET ===================== -->
-    <button id="ai-toggle-btn" class="ai-toggle-btn" title="Ask the Emerald AI agent">🤖</button>
+    <button id="ai-toggle-btn" class="ai-toggle-btn" aria-label="Open Emerald AI" title="Ask Emerald AI">
+      <svg class="ai-ic-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg>
+      <svg class="ai-ic-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
 
-    <div id="ai-panel" class="ai-panel hidden">
+    <div id="ai-panel" class="ai-panel hidden" role="dialog" aria-label="Emerald AI">
       <div class="ai-panel-head">
-        <div>
-          <div class="ai-panel-title">AI Agent</div>
-          <div class="ai-panel-sub">Can do anything you can do here — just ask.</div>
+        <div class="ai-avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg></div>
+        <div class="ai-head-text">
+          <div class="ai-panel-title">Emerald AI</div>
+          <div class="ai-panel-sub"><i></i>Can do anything you can do here</div>
         </div>
-        <button id="ai-close-btn" class="ai-close-btn" aria-label="Close">✕</button>
+        <button id="ai-close-btn" class="ai-close-btn" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <select id="ai-model-select" class="hidden" title="Model (owner only)">
         <option value="openai/gpt-oss-20b">gpt-oss-20b (recommended — reliable rate limit)</option>
@@ -1803,11 +1807,16 @@
         <option value="canopylabs/orpheus-arabic-saudi">orpheus-arabic-saudi</option>
       </select>
       <div id="ai-messages" class="ai-messages">
-        <div class="ai-msg ai-msg-assistant">Hi! I can create panels, moderate members, change settings, send messages — anything this dashboard can do. What do you need?</div>
+        <div class="ai-msg ai-msg-assistant">Hi, I can create panels, moderate members, change settings and send messages — anything this dashboard can do. What do you need?</div>
+        <div id="ai-suggestions" class="ai-suggestions">
+          <button type="button" data-prompt="Create a ticket panel called Support">Create a ticket panel</button>
+          <button type="button" data-prompt="Show me the latest warnings in this server">Latest warnings</button>
+          <button type="button" data-prompt="Send an announcement to the announcements channel">Send an announcement</button>
+        </div>
       </div>
       <form id="ai-form" class="ai-form">
-        <input id="ai-input" type="text" placeholder="e.g. create a ticket panel called Bug Reports…" autocomplete="off" />
-        <button type="submit" class="primary-button" id="ai-send-btn">Send</button>
+        <input id="ai-input" type="text" placeholder="Ask Emerald AI to do something…" autocomplete="off" aria-label="Message Emerald AI" />
+        <button type="submit" class="ai-send-btn" id="ai-send-btn" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
     </div>
   </div>

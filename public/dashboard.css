@@ -210,3 +210,274 @@ textarea:focus {
   .content { padding: 24px 18px 60px; }
   .page-head h1 { font-size: 1.8rem; }
 }
+
+/* ---------- Search icon (no emoji) ---------- */
+.appbar-search-icon {
+  opacity: 1;
+  color: var(--text-faint);
+}
+.appbar-search-icon svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.appbar-search:focus-within .appbar-search-icon { color: var(--accent); }
+
+/* ---------- Activity feed icons ---------- */
+.act-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  border-radius: 6px;
+  vertical-align: -3px;
+}
+.act-ico svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.act-ico.join { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.act-ico.leave { background: var(--red-soft); color: var(--red); }
+
+/* ==========================================================================
+   AI assistant — launcher + chat panel
+   ========================================================================== */
+.ai-toggle-btn {
+  right: 26px;
+  bottom: 26px;
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: #04231a;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 62%, white), var(--accent) 60%, color-mix(in srgb, var(--accent) 80%, black));
+  box-shadow: 0 14px 34px -10px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.ai-toggle-btn::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: aiPulse 2.8s ease-out infinite;
+  pointer-events: none;
+}
+.ai-toggle-btn.open::before { animation: none; opacity: 0; }
+@keyframes aiPulse {
+  0% { transform: scale(0.92); opacity: 0.9; }
+  100% { transform: scale(1.28); opacity: 0; }
+}
+.ai-toggle-btn:hover { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, white), var(--accent-hover)); transform: translateY(-2px) scale(1.04); }
+.ai-toggle-btn svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  transition: transform 0.25s ease, opacity 0.2s ease;
+}
+.ai-toggle-btn .ai-ic-close { position: absolute; fill: none; stroke-width: 2.4; stroke-linecap: round; opacity: 0; transform: rotate(-90deg) scale(0.6); }
+.ai-toggle-btn.open .ai-ic-open { opacity: 0; transform: rotate(90deg) scale(0.6); }
+.ai-toggle-btn.open .ai-ic-close { opacity: 1; transform: none; }
+
+.ai-panel {
+  right: 26px;
+  bottom: 96px;
+  width: 410px;
+  height: 580px;
+  max-height: calc(100vh - 130px);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01)), rgba(10, 15, 13, 0.94);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.85), 0 0 60px -30px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transform-origin: 100% 100%;
+}
+.ai-panel:not(.hidden) { animation: aiIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes aiIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+.ai-panel-head {
+  gap: 12px;
+  justify-content: flex-start;
+  padding: 16px 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ai-avatar {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #04231a;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 62%, white), var(--accent));
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.ai-avatar svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
+.ai-head-text { flex: 1; min-width: 0; }
+.ai-panel-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+.ai-panel-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 0.75rem;
+}
+.ai-panel-sub i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.ai-close-btn {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+}
+.ai-close-btn:hover { background: rgba(255, 255, 255, 0.07); }
+.ai-close-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+#ai-model-select {
+  margin: 10px 16px 0;
+  width: calc(100% - 32px);
+  font-size: 0.78rem;
+}
+
+.ai-messages { padding: 18px; gap: 12px; }
+.ai-msg {
+  max-width: 86%;
+  padding: 11px 14px;
+  border-radius: 18px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.ai-msg-assistant {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom-left-radius: 6px;
+}
+.ai-msg-user {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, white), var(--accent));
+  font-weight: 500;
+  border-bottom-right-radius: 6px;
+}
+
+.ai-suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 2px;
+}
+.ai-suggestions button {
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 8px 14px;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.ai-suggestions button:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  transform: translateX(2px);
+}
+
+.ai-action-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  padding: 4px 10px;
+}
+.ai-chip-ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.ai-msg-confirm { border-radius: 16px; }
+.ai-confirm-text { display: flex; gap: 8px; align-items: flex-start; }
+.ai-warn-ic { width: 16px; height: 16px; flex: none; margin-top: 2px; fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.ai-thinking {
+  align-self: flex-start;
+  display: inline-flex;
+  gap: 5px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border-bottom-left-radius: 6px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ai-thinking span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  animation: aiDot 1.2s ease-in-out infinite;
+}
+.ai-thinking span:nth-child(2) { animation-delay: 0.15s; }
+.ai-thinking span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes aiDot {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
+.ai-form {
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ai-form input {
+  border-radius: 999px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.ai-form .ai-send-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #04231a;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 62%, white), var(--accent));
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.ai-form .ai-send-btn:hover { transform: scale(1.06); }
+.ai-form .ai-send-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.ai-send-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 480px) {
+  .ai-panel { right: 12px; left: 12px; width: auto; bottom: 88px; height: calc(100vh - 120px); }
+  .ai-toggle-btn { right: 16px; bottom: 16px; }
+}

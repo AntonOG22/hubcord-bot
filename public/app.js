@@ -617,12 +617,25 @@ function setFeedback(el, text, ok) {
 }
 
 function formatUptime(ms) {
-  const totalSeconds = Math.floor(ms / 1000);
-  const h = Math.floor(totalSeconds / 3600);
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(totalSeconds / 86400);
+  const h = Math.floor((totalSeconds % 86400) / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
   const s = totalSeconds % 60;
-  return `${h}h ${m}m ${s}s`;
+  return d > 0 ? `${d}d ${h}h ${m}m ${s}s` : `${h}h ${m}m ${s}s`;
 }
+
+// The server only reports uptime when /api/status is polled (every 5s), so the
+// counter used to jump in 5-second steps. We remember the last real value and
+// when it arrived, and tick it forward locally every second; each poll
+// re-syncs it to the true value, so it never drifts.
+let uptimeBase = null; // { ms, at }
+function renderLiveUptime() {
+  if (!uptimeBase) return;
+  const el = document.getElementById('bot-uptime');
+  if (el) el.textContent = formatUptime(uptimeBase.ms + (Date.now() - uptimeBase.at));
+}
+setInterval(renderLiveUptime, 1000);
 
 function timeAgo(iso) {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -2243,7 +2256,8 @@ async function refreshStatus() {
 
     document.getElementById('bot-ping').textContent = data.botPing >= 0 ? data.botPing : '—';
     document.getElementById('member-count').textContent = data.memberCount ?? '—';
-    document.getElementById('bot-uptime').textContent = formatUptime(data.botUptimeMs);
+    uptimeBase = { ms: data.botUptimeMs, at: Date.now() };
+    renderLiveUptime();
 
     document.getElementById('vitals-bot-tag').textContent = data.botTag || '—';
     document.getElementById('vitals-ping').textContent = data.botPing >= 0 ? `${data.botPing}ms` : '—';
@@ -2296,7 +2310,7 @@ async function refreshActivity() {
       <div class="list-row">
         ${e.avatar ? `<img class="list-avatar" src="${e.avatar}" alt="" />` : ''}
         <div class="list-main">
-          <div class="list-title">${e.type === 'join' ? '➕' : '➖'} ${escapeHtml(e.tag)}</div>
+          <div class="list-title"><span class="act-ico ${e.type === 'join' ? 'join' : 'leave'}" aria-hidden="true"><svg viewBox="0 0 24 24">${e.type === 'join' ? '<path d="M12 5v14M5 12h14"/>' : '<path d="M5 12h14"/>'}</svg></span>${escapeHtml(e.tag)}</div>
           <div class="list-sub">${e.type === 'join' ? 'Joined' : 'Left'} · ${timeAgo(e.time)}</div>
         </div>
       </div>
@@ -4856,12 +4870,16 @@ const aiInput = document.getElementById('ai-input');
 const aiMessages = document.getElementById('ai-messages');
 const aiSendBtn = document.getElementById('ai-send-btn');
 
-aiToggleBtn.addEventListener('click', () => {
-  aiPanel.classList.toggle('hidden');
-  if (!aiPanel.classList.contains('hidden')) aiInput.focus();
-});
+function setAiOpen(open) {
+  aiPanel.classList.toggle('hidden', !open);
+  aiToggleBtn.classList.toggle('open', open);
+  aiToggleBtn.setAttribute('aria-label', open ? 'Close Emerald AI' : 'Open Emerald AI');
+  if (open) aiInput.focus();
+}
 
-aiCloseBtn.addEventListener('click', () => aiPanel.classList.add('hidden'));
+aiToggleBtn.addEventListener('click', () => setAiOpen(aiPanel.classList.contains('hidden')));
+
+aiCloseBtn.addEventListener('click', () => setAiOpen(false));
 
 function addAiMessage(role, text) {
   const div = document.createElement('div');
@@ -4924,7 +4942,7 @@ function addAiActions(actions) {
   const wrap = document.createElement('div');
   wrap.className = 'ai-actions';
   wrap.innerHTML = actions
-    .map((a) => `<span class="ai-action-chip ${a.ok ? 'ok' : 'fail'}">${a.ok ? '✓' : '✕'} ${escapeHtml(aiActionLabel(a.tool))}</span>`)
+    .map((a) => `<span class="ai-action-chip ${a.ok ? 'ok' : 'fail'}">${a.ok ? '<svg class="ai-chip-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg class="ai-chip-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'}${escapeHtml(aiActionLabel(a.tool))}</span>`)
     .join('');
   aiMessages.appendChild(wrap);
   aiMessages.scrollTop = aiMessages.scrollHeight;
@@ -4941,7 +4959,7 @@ function addAiPendingActions(pendingActions) {
     const div = document.createElement('div');
     div.className = 'ai-msg ai-msg-confirm';
     div.innerHTML = `
-      <div class="ai-confirm-text">⚠️ ${escapeHtml(pending.description)}</div>
+      <div class="ai-confirm-text"><svg class="ai-warn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17.2v.1"/></svg><span>${escapeHtml(pending.description)}</span></div>
       <div class="ai-confirm-buttons">
         <button class="danger-button ai-confirm-yes">Confirm</button>
         <button class="secondary-button ai-confirm-no">Cancel</button>
@@ -4958,11 +4976,11 @@ function addAiPendingActions(pendingActions) {
         });
         const data = await res.json();
         div.querySelector('.ai-confirm-buttons').innerHTML = res.ok && data.ok
-          ? `<span class="ai-action-chip ok">✓ ${escapeHtml(aiActionLabel(pending.tool))}</span>`
-          : `<span class="ai-action-chip fail">✕ Failed — try again</span>`;
+          ? `<span class="ai-action-chip ok"><svg class="ai-chip-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${escapeHtml(aiActionLabel(pending.tool))}</span>`
+          : `<span class="ai-action-chip fail"><svg class="ai-chip-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Failed — try again</span>`;
         if (res.ok && data.ok) refreshEverything();
       } catch {
-        div.querySelector('.ai-confirm-buttons').innerHTML = `<span class="ai-action-chip fail">✕ Failed — try again</span>`;
+        div.querySelector('.ai-confirm-buttons').innerHTML = `<span class="ai-action-chip fail"><svg class="ai-chip-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Failed — try again</span>`;
       }
     });
 
@@ -4972,18 +4990,27 @@ function addAiPendingActions(pendingActions) {
   });
 }
 
+document.querySelectorAll('#ai-suggestions button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    aiInput.value = btn.dataset.prompt;
+    aiForm.requestSubmit();
+  });
+});
+
 aiForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = aiInput.value.trim();
   if (!text || aiBusy || !selectedGuildId) return;
+  document.getElementById('ai-suggestions')?.remove();
 
   addAiMessage('user', text);
   aiInput.value = '';
   aiBusy = true;
   aiSendBtn.disabled = true;
-  const thinking = addAiMessage('thinking', 'Working on it…');
-  thinking.classList.add('ai-thinking');
-  thinking.classList.remove('ai-msg', 'ai-msg-thinking');
+  const thinking = addAiMessage('thinking', '');
+  thinking.className = 'ai-thinking';
+  thinking.innerHTML = '<span></span><span></span><span></span>';
+  thinking.setAttribute('aria-label', 'Working on it');
 
   try {
     const res = await api('/api/ai/chat', {
