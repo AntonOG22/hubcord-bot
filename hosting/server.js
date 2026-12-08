@@ -150,7 +150,6 @@ app.get('/api/me', wrap(async (req, res) => {
   if (!u || u.banned) { req.session = null; return res.status(401).json({ error: 'login_required' }); }
   res.json({ id: u.id, username: u.username, avatar: u.avatar, admin: ADMINS.has(u.id), limits: { bots: 3, memoryMb: Number(process.env.BOT_MEM_MB) || 128 } });
 }));
-app.get('/api/debug-ip', (req, res) => { if (process.env.DEBUG_IP !== '1') return res.status(404).end(); const h = req.headers; res.json({ cf: h['cf-connecting-ip'], tci: h['true-client-ip'], xff: h['x-forwarded-for'], ip: req.ip, chosen: clientIp(req) }); });
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // ---------- bots ----------
