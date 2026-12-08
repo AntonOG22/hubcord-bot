@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="icon" href="/favicon.png" />
-<link rel="stylesheet" href="/app.css?v=4" />
+<link rel="stylesheet" href="/app.css?v=6" />
 </head>
 <body>
 <div id="boot"><img src="/logo.png" alt="" /></div>
@@ -24,9 +24,10 @@
 <div id="authmsg" class="banner hidden" style="max-width:560px;margin:0 auto 20px"></div>
 <div class="pill"><i></i>Free hosting for small Discord bots</div>
 <h1>Put your bot online.<br /><span class="grad">Without a server.</span></h1>
-<p class="lead">Upload your bot or import it from GitHub, add your token and press Start. Emerald Hosting runs Node.js and Python bots for free, with live logs and a built-in file editor.</p>
+<p class="lead">Upload your bot or import it from GitHub, add your token and press Start. Emerald Hosting runs Node.js and Python bots for free, with live logs, a built-in editor, ready-made starters, an AI helper and even a web dashboard with Discord login for your bot.</p>
 <div class="cta"><a class="btn btn-p lg js-login" href="/auth/login">Host my bot</a><a class="btn btn-g lg" href="#how">See how it works</a></div>
 <div class="trust"><span><b>Free</b> to use</span><span><b>3</b> bots per account</span><span><b>Node.js</b> and <b>Python</b></span></div>
+<div class="demo" aria-label="Example console output"><div class="bar"><i></i><i></i><i></i><span>Console · example</span></div><pre id="demoOut"></pre><small>Example output. Your bot prints whatever your code prints.</small></div>
 </section>
 
 <section class="s" id="how"><div class="head"><span>How it works</span><h2>Three steps</h2><p>You need a bot that already runs on your computer.</p></div>
@@ -40,6 +41,13 @@
 <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5M20 12a8 8 0 01-14 5M18 3v4h-4M6 21v-4h4"/></svg></div><h3>Restart after crashes</h3><p>If your bot crashes it is started again with a growing delay. After five crashes in ten minutes it stops so you can fix it.</p></div>
 <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/></svg></div><h3>Separated bots</h3><p>Each bot runs as its own restricted user with limits for memory, CPU, disk and processes.</p></div>
 <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg></div><h3>GitHub import</h3><p>Import a public repository and press Deploy to pull the latest version.</p></div>
+
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 21h8M12 18v3"/></svg></div><h3>Web dashboards</h3><p>Give your bot its own website with Log in with Discord and access rules built in. Choose who may open it.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg></div><h3>AI helper</h3><p>Describe what your bot should do and the helper edits your files, reads the console and restarts the bot. You bring your own API key.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></div><h3>Starter bots</h3><p>Start from a working Discord.js or discord.py bot, a moderation bot, a fun bot or a bot with a dashboard.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3A4 4 0 0011 18.7l1-1"/></svg></div><h3>Token check and invite link</h3><p>Check that your token works and create the invite link for your server with ready-made permission sets.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/><circle cx="18" cy="16" r="3"/></svg></div><h3>Console tools</h3><p>Filter, copy and download your logs, watch memory and CPU live, and send a line to your bot as input.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></div><h3>API tokens</h3><p>Control your bots from your own scripts or from an outside AI tool with a personal API token.</p></div>
 </div></section>
 
 <section class="s" id="free"><div class="head"><span>Limits</span><h2>Free, with fair limits</h2><p>Hosting costs real resources, so every bot gets the same small, fixed allowance.</p></div>
@@ -50,6 +58,8 @@
 <div class="faq">
 <details><summary>Which bots can I host?</summary><p>Bots written in Node.js or Python that fit the limits. Your bot connects out to Discord, so it needs no open ports.</p></details>
 <details><summary>What is not allowed?</summary><p>Crypto mining, spam, selfbots, DDoS or scanning tools, proxies and anything that breaks the Discord Terms of Service. Bots that do this are stopped and the account can be suspended. Bots that use too much memory, CPU or disk are stopped automatically.</p></details>
+<details><summary>Can my bot have a website or dashboard?</summary><p>Yes. Turn on the Dashboard tab of your bot. Your bot runs a small web server, and we put it online at your own address with Log in with Discord and access rules. The easiest start is the starter called Bot + web dashboard.</p></details>
+<details><summary>Does the AI helper cost money?</summary><p>The helper itself is free, but it uses your own account with an AI provider. Some providers have free tiers. Your key is stored encrypted and is only used for your messages.</p></details>
 <details><summary>Can I upload images or other binary files?</summary><p>Not yet. Only text files such as code and config can be stored. Binary files in a zip are skipped.</p></details>
 <details><summary>Why are install scripts disabled?</summary><p>Package install scripts can run arbitrary commands. We skip them to keep the platform safe. Packages that need a native build step may not work.</p></details>
 <details><summary>Will my bot always stay online?</summary><p>We try to keep it running, but this is a free service without guarantees. The platform can restart, and your bot is started again afterwards.</p></details>
@@ -74,11 +84,12 @@
 <div class="usage"><span class="free-tag">FREE</span><div>Bots <b id="uB">0 / 3</b></div><div class="bar"><i id="uBb" style="width:0"></i></div></div>
 </aside>
 <div class="main">
-<div class="tb"><button class="menu" id="menu" aria-label="Menu">☰</button><div class="crumb" id="crumb"></div><div class="sr" style="visibility:hidden"></div><div class="me" id="me"></div></div>
+<div class="tb"><button class="menu" id="menu" aria-label="Menu">☰</button><div class="crumb" id="crumb"></div><button class="sr kbd" id="kbBtn" type="button" aria-label="Search and jump">Search <kbd>Ctrl K</kbd></button><div class="me" id="me"></div></div>
 <div class="view" id="view"></div>
 </div></div>
 <div class="toast" id="toast"></div>
 <script src="/dots.js?v=1"></script>
-<script src="/app.js?v=3"></script>
+<script src="/app.js?v=4"></script>
+<script src="/fx.js?v=1"></script>
 </body>
 </html>

@@ -91,13 +91,13 @@
       '<div><label class="l">Language</label><select class="in" id="nLang"><option value="node">Node.js</option><option value="python">Python</option></select></div>' +
       '<div><label class="l">Start command</label><input class="in mono" id="nStart" value="npm start" /></div></div>' +
       '<label class="l" style="margin-top:18px">Where is your code?</label><div class="opts" id="nSrc">' +
-      '<button class="opt on" data-s="tjs"><h4>Discord.js starter</h4><p>Ready-made bot with a /ping command. Best for beginners.</p></button><button class="opt" data-s="tpy"><h4>discord.py starter</h4><p>The same, in Python.</p></button><button class="opt" data-s="tdj"><h4>Bot + web dashboard (Node.js)</h4><p>Includes a dashboard with Discord login.</p></button><button class="opt" data-s="tdp"><h4>Bot + web dashboard (Python)</h4><p>Same, in Python.</p></button><button class="opt" data-s="empty"><h4>Start empty</h4><p>Write your code in the browser.</p></button><button class="opt" data-s="github"><h4>GitHub repository</h4><p>Import a public repo.</p></button><button class="opt" data-s="upload"><h4>Upload a zip</h4><p>Text files only, up to 4 MB.</p></button></div>' +
+      '<button class="opt on" data-s="tjs"><h4>Discord.js starter</h4><p>Ready-made bot with a /ping command. Best for beginners.</p></button><button class="opt" data-s="tpy"><h4>discord.py starter</h4><p>The same, in Python.</p></button><button class="opt" data-s="tmod"><h4>Moderation bot</h4><p>/kick /ban /timeout /purge with permission checks.</p></button><button class="opt" data-s="tfun"><h4>Fun and utility bot</h4><p>/8ball /dice /poll /avatar /serverinfo and more.</p></button><button class="opt" data-s="tdj"><h4>Bot + web dashboard (Node.js)</h4><p>Includes a dashboard with Discord login.</p></button><button class="opt" data-s="tdp"><h4>Bot + web dashboard (Python)</h4><p>Same, in Python.</p></button><button class="opt" data-s="empty"><h4>Start empty</h4><p>Write your code in the browser.</p></button><button class="opt" data-s="github"><h4>GitHub repository</h4><p>Import a public repo.</p></button><button class="opt" data-s="upload"><h4>Upload a zip</h4><p>Text files only, up to 4 MB.</p></button></div>' +
       '<div id="nExtra" style="margin-top:14px"></div><div class="err" id="nErr"></div><div style="margin-top:12px"><button class="btn btn-p" id="nGo">Create bot</button></div>' +
       '<p class="note">Next step after creating: open the Environment tab and add <b>DISCORD_TOKEN</b> (from the Discord Developer Portal, Bot page). The tutorial in Help explains every click.</p></div>';
     var slugEdited = false;
     $('#nName').oninput = function () { if (!slugEdited) $('#nSlug').value = slugify(this.value); };
     $('#nSlug').oninput = function () { slugEdited = true; this.value = this.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); };
-    function defStart() { if (src === 'tjs' || src === 'tdj') $('#nLang').value = 'node'; if (src === 'tpy' || src === 'tdp') $('#nLang').value = 'python'; var l = $('#nLang').value; $('#nStart').value = l === 'python' ? 'python main.py' : (src === 'empty' ? 'node index.js' : 'npm start'); }
+    function defStart() { if (src === 'tjs' || src === 'tdj' || src === 'tmod' || src === 'tfun') $('#nLang').value = 'node'; if (src === 'tpy' || src === 'tdp') $('#nLang').value = 'python'; var l = $('#nLang').value; $('#nStart').value = l === 'python' ? 'python main.py' : (src === 'empty' ? 'node index.js' : 'npm start'); }
     $('#nLang').onchange = defStart;
     function extra() { $('#nExtra').innerHTML = src === 'github' ? '<label class="l">Repository</label><input class="in mono" id="nRepo" placeholder="owner/name" />' : src === 'upload' ? '<label class="l">Zip file</label><input class="in" id="nFile" type="file" accept=".zip" />' : ''; }
     $$('#nSrc .opt').forEach(function (o) { o.onclick = function () { src = o.dataset.s; $$('#nSrc .opt').forEach(function (x) { x.classList.toggle('on', x === o); }); extra(); defStart(); }; });
@@ -111,7 +111,7 @@
       if (file && file.size > 8 * 1024 * 1024) { err.textContent = 'The zip is larger than 8 MB.'; return; }
       btn.disabled = true; btn.textContent = 'Creating…';
       try {
-        var tpl = { tjs: 'discordjs', tpy: 'discordpy', tdj: 'dashjs', tdp: 'dashpy' }[src]; var b = await api('POST', '/api/bots', { name: name, slug: slug, runtime: $('#nLang').value, start_cmd: $('#nStart').value, source: tpl ? 'empty' : src, template: tpl, repo: src === 'github' ? $('#nRepo').value : undefined });
+        var tpl = { tjs: 'discordjs', tpy: 'discordpy', tdj: 'dashjs', tdp: 'dashpy', tmod: 'modjs', tfun: 'funjs' }[src]; var b = await api('POST', '/api/bots', { name: name, slug: slug, runtime: $('#nLang').value, start_cmd: $('#nStart').value, source: tpl ? 'empty' : src, template: tpl, repo: src === 'github' ? $('#nRepo').value : undefined });
         if (file) await api('POST', '/api/bots/' + b.id + '/upload', undefined, await file.arrayBuffer());
         toast('Bot created'); go('/' + b.slug + '#env');
       } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Create bot'; }
@@ -132,46 +132,127 @@
     ({ console: tabConsole, files: tabFiles, env: tabEnv, dash: tabDash, ai: tabAi, settings: tabSettings })[tab](bot);
   }
   function fmtUp(s) { var d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm ' + (s % 60) + 's'; }
+  function spark(arr, max, cls) {
+    if (arr.length < 2) return '<svg class="spark ' + cls + '" viewBox="0 0 100 28" preserveAspectRatio="none"></svg>';
+    var m = Math.max(max, 1), pts = arr.map(function (v, i) { return (i / (arr.length - 1) * 100).toFixed(1) + ',' + (27 - Math.min(v, m) / m * 25).toFixed(1); }).join(' ');
+    return '<svg class="spark ' + cls + '" viewBox="0 0 100 28" preserveAspectRatio="none"><polygon points="0,28 ' + pts + ' 100,28" class="fill"/><polyline points="' + pts + '"/></svg>';
+  }
   function tabConsole(bot) {
-    $('#tab').innerHTML = '<div class="gs"><div class="g"><span>State</span><b id="gS">–</b></div><div class="g"><span>Memory</span><b id="gM">–</b></div><div class="g"><span>CPU · Uptime</span><b id="gC">–</b></div></div><div class="term" id="term"><div class="ln"><span class="t">Waiting for output…</span></div></div><div class="note">Showing the latest output. The log is kept in memory and is cleared when the bot is deployed again.</div>';
-    var after = 0, lines = [], term = $('#term');
-    var HINTS = [[/Cannot find module|ModuleNotFoundError|No module named/i, 'A package is missing. Node: add it to package.json under dependencies. Python: add it to requirements.txt. Then press Restart.'], [/TOKEN_INVALID|invalid token|Improper token|An invalid token/i, 'Discord rejected your token. Open the Environment tab, check that DISCORD_TOKEN is the Bot token (not the client secret), save, then Restart.'], [/Used disallowed intents|PrivilegedIntents|disallowed intents/i, 'Your bot asks for an intent that is switched off. In the Discord Developer Portal open your app, Bot page, and enable the Message Content / Server Members intent, or remove it from your code.'], [/EADDRINUSE|address already in use/i, 'Your bot tries to open a web port that is already used. Discord bots do not need a web server, remove it.'], [/out of memory|heap out of memory|MemoryError|Memory limit/i, 'Your bot uses more memory than allowed. Cache less data, or remove unused libraries.'], [/SyntaxError|IndentationError/i, 'There is a typo in your code. The line above shows the file and line number. Fix it in the Files tab and press Restart.'], [/KeyError|undefined.*DISCORD_TOKEN|environ/i, 'A variable is missing. Add it in the Environment tab, then Restart.'], [/ENOENT|can.t open file|no such file/i, 'A file was not found. Check the start command in Settings and the file name in the Files tab.']];
+    $('#tab').innerHTML = '<div class="panel" id="todo" style="margin-bottom:14px;display:none"></div>' +
+      '<div class="gs"><div class="g"><span>State</span><b id="gS">–</b></div><div class="g"><span>Memory</span><b id="gM">–</b><div id="sM"></div></div><div class="g"><span>CPU · Uptime</span><b id="gC">–</b><div id="sC"></div></div></div>' +
+      '<div class="hint hidden" id="hint"></div>' +
+      '<div class="ctools"><input class="in" id="cF" placeholder="Filter the output…" autocomplete="off" /><label class="chk sm"><input type="checkbox" id="cFol" checked /> Follow</label><button class="btn btn-g sm" id="cCopy">Copy</button><button class="btn btn-g sm" id="cDl">Download</button><button class="btn btn-g sm" id="cClr">Clear view</button></div>' +
+      '<div class="term" id="term"><div class="ln"><span class="t">Waiting for output…</span></div></div>' +
+      '<form class="cin" id="cForm"><span class="pr">&gt;</span><input class="in mono" id="cIn" maxlength="500" autocomplete="off" placeholder="Send a line to your bot\'s standard input (optional)" /><button class="btn btn-g sm" type="submit">Send</button></form>' +
+      '<div class="note">The log is kept in memory and cleared when the bot is deployed again. Your bot only receives typed lines if it reads standard input.</div>';
+    var after = 0, lines = [], term = $('#term'), hM = [], hC = [], dirty = true, filter = '', envNames = null;
+    var HINTS = [[/Cannot find module|ModuleNotFoundError|No module named/i, 'A package is missing. Node: add it to package.json under dependencies. Python: add it to requirements.txt. Then press Restart.'], [/TOKEN_INVALID|invalid token|Improper token|An invalid token/i, 'Discord rejected your token. Open the Environment tab, check that DISCORD_TOKEN is the Bot token (not the client secret), save, then Restart.'], [/Used disallowed intents|PrivilegedIntents|disallowed intents/i, 'Your bot asks for an intent that is switched off. In the Discord Developer Portal open your app, Bot page, and enable the Message Content / Server Members intent, or remove it from your code.'], [/EADDRINUSE|address already in use/i, 'Your bot tries to open a web port that is already used. Use process.env.PORT, and only if you want a web dashboard.'], [/out of memory|heap out of memory|MemoryError|Memory limit/i, 'Your bot uses more memory than allowed. Cache less data, or remove unused libraries.'], [/SyntaxError|IndentationError/i, 'There is a typo in your code. The line above shows the file and line number. Fix it in the Files tab and press Restart.'], [/KeyError|undefined.*DISCORD_TOKEN|environ/i, 'A variable is missing. Add it in the Environment tab, then Restart.'], [/ENOENT|can.t open file|no such file/i, 'A file was not found. Check the start command in Settings and the file name in the Files tab.'], [/Missing Permissions|DiscordAPIError\[50013\]/i, 'The bot lacks a permission on that server. Re-invite it with more permissions (Environment tab has an invite link builder) or raise its role.'], [/Missing Access|DiscordAPIError\[50001\]/i, 'The bot cannot see that channel or server. Check the channel permissions for the bot role.']];
     function hintFor(text) { for (var i = 0; i < HINTS.length; i++) if (HINTS[i][0].test(text)) return HINTS[i][1]; return null; }
+    function draw() {
+      if (!dirty) return; dirty = false;
+      var f = filter.toLowerCase(), vis = f ? lines.filter(function (l) { return l.m.toLowerCase().indexOf(f) > -1; }) : lines;
+      var atEnd = $('#cFol').checked;
+      term.innerHTML = vis.length ? vis.map(function (l) { return '<div class="ln"><span class="t">' + new Date(l.t).toLocaleTimeString('en-GB') + '</span> <span class="' + (l.s === 'err' ? 'e' : l.s === 'sys' ? 'b' : '') + '">' + esc(l.m) + '</span></div>'; }).join('') : '<div class="ln"><span class="t">' + (lines.length ? 'No lines match the filter.' : 'Waiting for output…') + '</span></div>';
+      if (atEnd) term.scrollTop = term.scrollHeight;
+    }
+    function drawHint() { var el = $('#hint'); if (!el) return; var tail = lines.slice(-40).map(function (l) { return l.m; }).join('\n'), h = (bot.status === 'crashed' || bot.status === 'error' || /Error|Traceback/.test(tail)) ? hintFor(tail) : null; el.innerHTML = h ? '<b>What this probably means:</b> ' + esc(h) + ' <a href="/' + esc(bot.slug) + '#ai" data-nav>Ask the AI helper</a>' : ''; el.classList.toggle('hidden', !h); }
+    function drawTodo() {
+      var el = $('#todo'); if (!el || envNames === null) return;
+      var hasTok = envNames.indexOf('DISCORD_TOKEN') > -1, run = bot.status === 'running';
+      var items = [[true, 'Bot created', null], [hasTok, 'Add your bot token as DISCORD_TOKEN', '#env'], [run, 'Press Start and wait for "Logged in as …"', null], [run, 'Invite the bot to your server (invite link builder in the Environment tab)', '#env']];
+      if (hasTok && run) { el.style.display = 'none'; return; }
+      el.style.display = '';
+      el.innerHTML = '<h3>Next steps</h3><ul class="todo">' + items.map(function (x) { return '<li class="' + (x[0] ? 'ok' : '') + '"><i>' + (x[0] ? '✓' : '') + '</i>' + (x[1] && x[2] && !x[0] ? '<a href="/' + esc(bot.slug) + x[2] + '" data-nav>' + esc(x[1]) + '</a>' : esc(x[1])) + '</li>'; }).join('') + '</ul>';
+    }
     async function poll() {
       try {
         var r = await api('GET', '/api/bots/' + bot.id + '/logs?after=' + after);
-        if (r.lines.length) { lines = lines.concat(r.lines).slice(-300); after = r.next; var atEnd = term.scrollTop + term.clientHeight >= term.scrollHeight - 30; term.innerHTML = lines.map(function (l) { return '<div class="ln"><span class="t">' + new Date(l.t).toLocaleTimeString('en-GB') + '</span> <span class="' + (l.s === 'err' ? 'e' : l.s === 'sys' ? 'b' : '') + '">' + esc(l.m) + '</span></div>'; }).join(''); if (atEnd) term.scrollTop = term.scrollHeight; }
-        else if (r.next < after) { after = 0; lines = []; }
+        if (r.lines.length) { lines = lines.concat(r.lines).slice(-300); after = r.next; dirty = true; }
+        else if (r.next < after) { after = 0; lines = []; dirty = true; }
         var s = ST[r.state] || ST.stopped; $('#gS').textContent = s[1]; bot.status = r.state; $('#bst').innerHTML = pill(bot);
+        if (r.stats) { hM.push(r.stats.rss); hC.push(r.stats.cpu); if (hM.length > 60) { hM.shift(); hC.shift(); } }
         $('#gM').textContent = r.stats ? r.stats.rss + ' / ' + r.stats.memLimit + ' MB' : '–'; $('#gC').textContent = r.stats ? r.stats.cpu + '% · ' + (r.stats.uptime ? fmtUp(r.stats.uptime) : '–') : '–';
+        $('#sM').innerHTML = spark(hM, r.stats ? r.stats.memLimit : 128, 'm'); $('#sC').innerHTML = spark(hC, 100, 'c');
       } catch (e) { $('#gS').textContent = 'Runner unavailable'; }
+      draw(); drawHint(); drawTodo();
     }
-    function drawHint() { var el = $('#hint'); if (!el) return; var tail = lines.slice(-40).map(function (l) { return l.m; }).join('\n'), h = (bot.status === 'crashed' || bot.status === 'error' || /Error|Traceback/.test(tail)) ? hintFor(tail) : null; el.innerHTML = h ? '<b>What this probably means:</b> ' + esc(h) + ' <a href="/' + esc(bot.slug) + '#ai" data-nav>Ask the AI helper</a>' : ''; el.classList.toggle('hidden', !h); }
-    var tm = $('#term'); if (tm) tm.insertAdjacentHTML('beforebegin', '<div class="hint hidden" id="hint"></div>');
-    poll().then(drawHint); every(function () { poll().then(drawHint); }, 2000);
+    $('#cF').oninput = function () { filter = this.value; dirty = true; draw(); };
+    $('#cCopy').onclick = function () { copyText(lines.map(function (l) { return l.m; }).join('\n')); };
+    $('#cDl').onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.map(function (l) { return new Date(l.t).toISOString() + ' ' + l.m; }).join('\n')], { type: 'text/plain' })); a.download = bot.slug + '-log.txt'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); };
+    $('#cClr').onclick = function () { lines = []; dirty = true; draw(); };
+    $('#cForm').onsubmit = async function (e) { e.preventDefault(); var v = $('#cIn').value; if (!v) return; try { await api('POST', '/api/bots/' + bot.id + '/stdin', { line: v }); $('#cIn').value = ''; poll(); } catch (er) { toast(er.message); } };
+    api('GET', '/api/bots/' + bot.id + '/env').then(function (l) { envNames = l.map(function (x) { return x.key; }); drawTodo(); }).catch(function () { envNames = []; });
+    poll(); every(poll, 2000);
   }
   async function tabFiles(bot) {
-    var list = [], cur = null;
-    async function load() { list = await api('GET', '/api/bots/' + bot.id + '/files'); draw(); }
+    var list = [], cur = null, saved = '', dirty = false;
+    var BADGE = { js: 'JS', mjs: 'JS', cjs: 'JS', ts: 'TS', py: 'PY', json: '{}', md: 'MD', txt: 'TXT', yml: 'YML', yaml: 'YML', html: 'HTM', css: 'CSS', env: 'ENV' };
+    function badge(p) { var e = (p.split('.').pop() || '').toLowerCase(); return '<i class="fb fb-' + (BADGE[e] ? e : 'x') + '">' + (BADGE[e] || '·') + '</i>'; }
+    async function load() { list = (await api('GET', '/api/bots/' + bot.id + '/files')).sort(function (a, b) { return a.path.localeCompare(b.path); }); draw(); }
+    function lineNos(t) { var n = t.split('\n').length, o = ''; for (var i = 1; i <= n; i++) o += i + '\n'; return o; }
+    function stat() { var t = $('#ft').value; $('#fStat').textContent = t.split('\n').length + ' lines · ' + t.length + ' characters'; $('#fGut').textContent = lineNos(t); $('#fDot').classList.toggle('on', t !== saved); dirty = t !== saved; }
     function draw() {
-      $('#tab').innerHTML = '<div class="files"><div class="panel tree"><div class="d">▾ ' + esc(bot.slug) + '</div>' + (list.length ? list.map(function (f) { return '<button data-f="' + esc(f.path) + '" class="' + (f.path === cur ? 'on' : '') + '">' + esc(f.path) + '</button>'; }).join('') : '<div class="d">No files yet</div>') + '<div class="rowb" style="margin-top:10px;flex-wrap:wrap"><button class="btn btn-g sm" id="fNew">New file</button><label class="btn btn-g sm" style="cursor:pointer">Upload zip<input type="file" id="fZip" accept=".zip" hidden></label></div></div>' +
-        '<div class="ed"><div class="eh"><span>' + (cur ? esc(cur) : 'Select a file') + '</span>' + (cur ? '<button class="btn btn-d sm" id="fDel" style="margin-left:auto">Delete</button><button class="btn btn-p sm" id="fSave">Save</button>' : '') + '</div><textarea id="ft" spellcheck="false" ' + (cur ? '' : 'disabled') + '></textarea><div class="err" id="fErr"></div><div class="note">Changes apply the next time the bot starts. Press Restart after saving.</div></div></div>';
-      $$('.tree button[data-f]').forEach(function (b) { b.onclick = async function () { try { var f = await api('GET', '/api/bots/' + bot.id + '/files?path=' + encodeURIComponent(b.dataset.f)); cur = f.path; draw(); $('#ft').value = f.content; } catch (e) { toast(e.message); } }; });
-      $('#fNew').onclick = function () { var n = prompt('File name (for example config.json or src/utils.js)'); if (!n) return; api('PUT', '/api/bots/' + bot.id + '/files', { path: n.trim(), content: '' }).then(function () { cur = n.trim(); return load().then(function () { $('#ft').value = ''; }); }).catch(function (e) { toast(e.message); }); };
-      $('#fZip').onchange = async function () { var f = this.files[0]; if (!f) return; if (!confirm('This replaces all files of this bot with the zip contents. Continue?')) return; try { var r = await api('POST', '/api/bots/' + bot.id + '/upload', undefined, await f.arrayBuffer()); toast(r.count + ' files uploaded' + (r.skipped ? ', ' + r.skipped + ' skipped' : '')); cur = null; load(); } catch (e) { toast(e.message); } };
-      var sv = $('#fSave'); if (sv) sv.onclick = async function () { try { await api('PUT', '/api/bots/' + bot.id + '/files', { path: cur, content: $('#ft').value }); toast('Saved'); } catch (e) { $('#fErr').textContent = e.message; } };
-      var dl = $('#fDel'); if (dl) dl.onclick = async function () { if (!confirm('Delete ' + cur + '?')) return; try { await api('DELETE', '/api/bots/' + bot.id + '/files?path=' + encodeURIComponent(cur)); cur = null; load(); } catch (e) { toast(e.message); } };
+      var seenDirs = {};
+      var tree = list.length ? list.map(function (f) {
+        var parts = f.path.split('/'), out = '';
+        for (var d = 0; d < parts.length - 1; d++) { var dp = parts.slice(0, d + 1).join('/'); if (!seenDirs[dp]) { seenDirs[dp] = 1; out += '<div class="dir" style="padding-left:' + (10 + d * 14) + 'px">▾ ' + esc(parts[d]) + '</div>'; } }
+        return out + '<button data-f="' + esc(f.path) + '" class="' + (f.path === cur ? 'on' : '') + '" style="padding-left:' + (10 + (parts.length - 1) * 14) + 'px">' + badge(f.path) + esc(parts[parts.length - 1]) + '</button>';
+      }).join('') : '<div class="d">No files yet</div>';
+      $('#tab').innerHTML = '<div class="files"><div class="panel tree"><div class="d">' + esc(bot.slug) + '</div>' + tree + '<div class="rowb" style="margin-top:10px;flex-wrap:wrap"><button class="btn btn-g sm" id="fNew">New file</button><label class="btn btn-g sm" style="cursor:pointer">Upload zip<input type="file" id="fZip" accept=".zip" hidden></label></div></div>' +
+        '<div class="ed"><div class="eh"><span class="fname">' + (cur ? esc(cur) + '<b class="dot" id="fDot"></b>' : 'Select a file') + '</span>' + (cur ? '<span class="eact"><button class="btn btn-g sm" id="fRen">Rename</button><button class="btn btn-d sm" id="fDel">Delete</button><button class="btn btn-p sm" id="fSave">Save</button></span>' : '') + '</div>' +
+        '<div class="edbody"><pre class="gut" id="fGut" aria-hidden="true">1</pre><textarea id="ft" spellcheck="false" wrap="off" ' + (cur ? '' : 'disabled') + '></textarea></div>' +
+        '<div class="estat"><span id="fStat">&nbsp;</span><span>Ctrl+S saves · Tab indents</span></div><div class="err" id="fErr"></div><div class="note">Changes apply the next time the bot starts. Press Restart after saving.</div></div></div>';
+      $$('.tree button[data-f]').forEach(function (b) { b.onclick = async function () { if (dirty && !confirm('You have unsaved changes in ' + cur + '. Discard them?')) return; try { var f = await api('GET', '/api/bots/' + bot.id + '/files?path=' + encodeURIComponent(b.dataset.f)); cur = f.path; saved = f.content; draw(); $('#ft').value = f.content; stat(); } catch (e) { toast(e.message); } }; });
+      $('#fNew').onclick = function () { var n = prompt('File name (for example config.json or src/utils.js)'); if (!n) return; n = n.trim(); api('PUT', '/api/bots/' + bot.id + '/files', { path: n, content: '' }).then(function () { cur = n; saved = ''; return load().then(function () { $('#ft').value = ''; stat(); }); }).catch(function (e) { toast(e.message); }); };
+      $('#fZip').onchange = async function () { var f = this.files[0]; if (!f) return; if (!confirm('This replaces all files of this bot with the zip contents. Continue?')) return; try { var r = await api('POST', '/api/bots/' + bot.id + '/upload', undefined, await f.arrayBuffer()); toast(r.count + ' files uploaded' + (r.skipped ? ', ' + r.skipped + ' skipped' : '')); cur = null; dirty = false; load(); } catch (e) { toast(e.message); } };
+      var ta = $('#ft');
+      if (cur) {
+        ta.oninput = stat; ta.onscroll = function () { $('#fGut').scrollTop = ta.scrollTop; };
+        ta.onkeydown = function (e) {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+          else if (e.key === 'Tab') { e.preventDefault(); var s = ta.selectionStart, en = ta.selectionEnd; ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(en); ta.selectionStart = ta.selectionEnd = s + 2; stat(); }
+        };
+      }
+      async function save() { try { await api('PUT', '/api/bots/' + bot.id + '/files', { path: cur, content: ta.value }); saved = ta.value; stat(); toast('Saved'); $('#fErr').textContent = ''; } catch (e) { $('#fErr').textContent = e.message; } }
+      var sv = $('#fSave'); if (sv) sv.onclick = save;
+      var rn = $('#fRen'); if (rn) rn.onclick = async function () { var n = prompt('New name for ' + cur, cur); if (!n || n.trim() === cur) return; n = n.trim(); try { await api('PUT', '/api/bots/' + bot.id + '/files', { path: n, content: ta.value }); await api('DELETE', '/api/bots/' + bot.id + '/files?path=' + encodeURIComponent(cur)); cur = n; saved = ta.value; var keep = ta.value; await load(); $('#ft').value = keep; stat(); toast('Renamed'); } catch (e) { toast(e.message); } };
+      var dl = $('#fDel'); if (dl) dl.onclick = async function () { if (!confirm('Delete ' + cur + '?')) return; try { await api('DELETE', '/api/bots/' + bot.id + '/files?path=' + encodeURIComponent(cur)); cur = null; dirty = false; load(); } catch (e) { toast(e.message); } };
     }
     try { await load(); } catch (e) { $('#tab').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
   }
   async function tabEnv(bot) {
-    var rows = [];
+    var rows = [], chk = null;
     try { rows = (await api('GET', '/api/bots/' + bot.id + '/env')).map(function (e) { return { key: e.key, saved: true }; }); } catch (e) {}
+    var PRESETS = { basic: ['Basic', 'Read and send messages, embeds, reactions', 85056], mod: ['Moderator', 'Basic plus kick, ban, timeout and delete messages', 1099511721030], admin: ['Administrator', 'Everything. Only if you really need it', 8] };
+    function inviteUrl(id, p) { return 'https://discord.com/oauth2/authorize?client_id=' + encodeURIComponent(id) + '&permissions=' + PRESETS[p][2] + '&scope=bot%20applications.commands'; }
+    function checkBox() {
+      if (!chk) return '<p>Make sure the token works and get an invite link for your server.</p><button class="btn btn-g sm" id="tChk">Check token and create invite link</button>';
+      if (!chk.ok) return '<div class="err" style="display:block">' + ({ missing: 'There is no DISCORD_TOKEN saved yet. Add it above and press Save first.', invalid: 'Discord says this token is invalid. Reset it in the Developer Portal (Bot page, Reset Token) and save the new one.', unreadable: 'The saved token could not be read. Please save it again.', unavailable: 'Discord could not be reached. Try again in a minute.' }[chk.reason] || 'Check failed.') + '</div><button class="btn btn-g sm" id="tChk" style="margin-top:10px">Check again</button>';
+      return '<div class="bt" style="margin-bottom:12px"><span class="av" style="width:44px;height:44px">' + (chk.avatar ? '<img src="' + esc(chk.avatar) + '" alt="" width="44" height="44" style="border-radius:50%">' : esc((chk.name || '?')[0].toUpperCase())) + '</span><div><b>' + esc(chk.name) + '</b><br><small style="color:var(--ac2)">✓ Token works</small></div></div>' +
+        '<label class="l">Permissions for the invite</label><div class="opts" id="tPre">' + Object.keys(PRESETS).map(function (k, i) { return '<button class="opt' + (i === 0 ? ' on' : '') + '" data-p="' + k + '"><h4>' + PRESETS[k][0] + '</h4><p>' + PRESETS[k][1] + '</p></button>'; }).join('') + '</div>' +
+        '<div class="rowb" style="margin-top:12px"><input class="in mono" id="tUrl" readonly value="' + esc(inviteUrl(chk.id, 'basic')) + '" /><button class="btn btn-g sm" id="tCopy">Copy</button><a class="btn btn-p sm" id="tOpen" target="_blank" rel="noopener" href="' + esc(inviteUrl(chk.id, 'basic')) + '">Invite</a></div><p class="note">Slash commands need the applications.commands scope, which is included.</p>';
+    }
     function draw() {
-      $('#tab').innerHTML = '<div class="panel"><h3>Environment variables</h3><p>Your bot reads these like normal environment variables, for example <span class="url">process.env.TOKEN</span> or <span class="url">os.environ["TOKEN"]</span>. They are encrypted and can never be shown again. Leave a saved value empty to keep it.</p><div id="rows">' + rows.map(function (r, i) { return '<div class="kv"><input class="in mono" data-k="' + i + '" value="' + esc(r.key) + '" placeholder="NAME" ' + (r.saved ? 'readonly' : '') + ' /><input class="in mono" type="password" data-v="' + i + '" autocomplete="new-password" placeholder="' + (r.saved ? '•••••••• saved' : 'value') + '" /><span></span><button class="ib" data-d="' + i + '" title="Remove">✕</button></div>'; }).join('') + '</div><div class="err" id="eErr"></div><div class="rowb" style="margin-top:12px"><button class="btn btn-g sm" id="eAdd">+ Add variable</button><button class="btn btn-p sm" id="eSave">Save</button></div><p class="note">Press Restart after saving so the bot picks up the new values.</p></div>';
+      var chips = ['DISCORD_TOKEN', 'CLIENT_ID', 'DATABASE_URL', 'API_KEY'].filter(function (c) { return !rows.some(function (r) { return r.key === c; }); });
+      $('#tab').innerHTML = '<div class="panel"><h3>Environment variables</h3><p>Your bot reads these like normal environment variables, for example <span class="url">process.env.DISCORD_TOKEN</span> or <span class="url">os.environ["DISCORD_TOKEN"]</span>. They are encrypted and can never be shown again. Leave a saved value empty to keep it.</p>' +
+        (chips.length ? '<div class="chips">Quick add: ' + chips.map(function (c) { return '<button class="chip" data-c="' + c + '">+ ' + c + '</button>'; }).join('') + '</div>' : '') +
+        '<div id="rows">' + rows.map(function (r, i) { return '<div class="kv"><input class="in mono" data-k="' + i + '" value="' + esc(r.key) + '" placeholder="NAME" ' + (r.saved ? 'readonly' : '') + ' /><input class="in mono" type="password" data-v="' + i + '" autocomplete="new-password" placeholder="' + (r.saved ? '•••••••• saved' : 'value') + '" /><span></span><button class="ib" data-d="' + i + '" title="Remove">✕</button></div>'; }).join('') + '</div><div class="err" id="eErr"></div><div class="rowb" style="margin-top:12px;flex-wrap:wrap"><button class="btn btn-g sm" id="eAdd">+ Add variable</button><button class="btn btn-g sm" id="ePaste">Paste a .env file</button><button class="btn btn-p sm" id="eSave">Save</button></div><p class="note">Press Restart after saving so the bot picks up the new values. Where do I find the token? Developer Portal, your app, Bot page, Reset Token.</p></div>' +
+        '<div class="panel" style="margin-top:14px"><h3>Token check and invite link</h3><div id="tBox">' + checkBox() + '</div></div>';
       $$('[data-d]').forEach(function (b) { b.onclick = function () { sync(); rows.splice(+b.dataset.d, 1); draw(); }; });
+      $$('[data-c]').forEach(function (b) { b.onclick = function () { sync(); rows.push({ key: b.dataset.c, saved: false }); draw(); var v = $$('[data-v]'); if (v.length) v[v.length - 1].focus(); }; });
       $('#eAdd').onclick = function () { sync(); rows.push({ key: '', saved: false }); draw(); };
-      $('#eSave').onclick = async function () { sync(); var items = rows.filter(function (r) { return r.key; }).map(function (r) { return { key: r.key, value: r.value ? r.value : (r.saved ? null : '') }; }); try { await api('PUT', '/api/bots/' + bot.id + '/env', { items: items }); rows = items.map(function (i) { return { key: i.key, saved: true }; }); toast('Saved'); draw(); } catch (e) { $('#eErr').textContent = e.message; } };
+      $('#ePaste').onclick = function () {
+        var t = prompt('Paste the content of your .env file (lines like NAME=value):'); if (!t) return; sync(); var n = 0;
+        t.split(/\r?\n/).forEach(function (ln) { var m = ln.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/); if (!m) return; var v = m[2].replace(/^(['"])(.*)\1$/, '$2'), ex = rows.filter(function (r) { return r.key === m[1]; })[0]; if (ex) ex.value = v; else rows.push({ key: m[1], saved: false, value: v }); n++; });
+        toast(n + ' variable(s) added. Check them and press Save.'); draw(); $$('[data-v]').forEach(function (i) { var r = rows[+i.dataset.v]; if (r && r.value) i.value = r.value; });
+      };
+      $('#eSave').onclick = async function () { sync(); var items = rows.filter(function (r) { return r.key; }).map(function (r) { return { key: r.key, value: r.value ? r.value : (r.saved ? null : '') }; }); try { await api('PUT', '/api/bots/' + bot.id + '/env', { items: items }); rows = items.map(function (i) { return { key: i.key, saved: true }; }); chk = null; toast('Saved'); draw(); } catch (e) { $('#eErr').textContent = e.message; } };
+      bindCheck();
+    }
+    function bindCheck() {
+      var b = $('#tChk'); if (b) b.onclick = async function () { b.disabled = true; b.textContent = 'Checking…'; try { chk = await api('POST', '/api/bots/' + bot.id + '/token-check', {}); } catch (e) { chk = { ok: false, reason: 'unavailable' }; toast(e.message); } $('#tBox').innerHTML = checkBox(); bindCheck(); };
+      $$('#tPre .opt').forEach(function (o) { o.onclick = function () { $$('#tPre .opt').forEach(function (x) { x.classList.toggle('on', x === o); }); var u = inviteUrl(chk.id, o.dataset.p); $('#tUrl').value = u; $('#tOpen').href = u; }; });
+      var c = $('#tCopy'); if (c) c.onclick = function () { copyText($('#tUrl').value); };
     }
     function sync() { $$('[data-k]').forEach(function (i) { rows[+i.dataset.k].key = i.value.trim(); }); $$('[data-v]').forEach(function (i) { rows[+i.dataset.v].value = i.value; }); }
     draw();
@@ -234,8 +315,10 @@
   function tabSettings(bot) {
     $('#tab').innerHTML = '<div class="panel"><h3>General</h3><p>Name, language and how your bot is started.</p><div class="fg"><div><label class="l">Bot name</label><input class="in" id="sName" maxlength="40" value="' + esc(bot.name) + '" /></div><div><label class="l">Language</label><select class="in" id="sLang"><option value="node"' + (bot.runtime === 'node' ? ' selected' : '') + '>Node.js</option><option value="python"' + (bot.runtime === 'python' ? ' selected' : '') + '>Python</option></select></div><div style="grid-column:1/-1"><label class="l">Start command</label><input class="in mono" id="sStart" value="' + esc(bot.start_cmd) + '" /><p class="note">Allowed: <span class="url">npm start</span>, <span class="url">npm run script</span>, <span class="url">node file.js</span> or <span class="url">python file.py</span>.</p></div></div><div style="grid-column:1/-1"><label class="chk"><input type="checkbox" id="sAuto"' + (bot.auto_restart !== false ? ' checked' : '') + ' /> Restart my bot automatically if it crashes</label><p class="note">If off, the bot stays stopped after a crash so you can read the logs first.</p></div><div style="grid-column:1/-1"><label class="l">Crash alert (optional)</label><input class="in mono" id="sHook" placeholder="' + (bot.has_webhook ? 'A webhook is saved. Paste a new one to replace it, or type - to remove it.' : 'https://discord.com/api/webhooks/…') + '" autocomplete="off" /><p class="note">Create a webhook in a Discord channel (Channel settings, Integrations, Webhooks). We post a message there when your bot stops unexpectedly.</p></div></div><div class="err" id="sErr"></div><div style="margin-top:12px"><button class="btn btn-p sm" id="sSave">Save changes</button></div></div>' +
       '<div class="panel" style="margin-top:14px"><h3>Backup</h3><p>Download all files of this bot as a zip. Environment variables are never included.</p><a class="btn btn-g sm" href="/api/bots/' + esc(bot.id) + '/export">Download zip</a></div>' +
+      '<div class="panel" style="margin-top:14px"><h3>Duplicate</h3><p>Make a copy of this bot\'s files as a new bot, for example to try changes safely. Variables like your token are not copied. It uses one of your 3 slots.</p><button class="btn btn-g sm" id="sClone">Duplicate this bot</button></div>' +
       '<div class="panel" style="margin-top:14px;border-color:rgba(240,101,95,.3)"><h3 style="color:var(--red)">Danger zone</h3><p>Deleting a bot removes its files and variables permanently.</p><button class="btn btn-d sm" id="sDel">Delete this bot</button></div>';
     $('#sSave').onclick = async function () { try { var body = { name: $('#sName').value, runtime: $('#sLang').value, start_cmd: $('#sStart').value, auto_restart: $('#sAuto').checked }; var hk = $('#sHook').value.trim(); if (hk) body.webhook = hk === '-' ? '' : hk; var r = await api('PATCH', '/api/bots/' + bot.id, body); bot.has_webhook = r.has_webhook; bot.auto_restart = r.auto_restart; bot.name = r.name; bot.runtime = r.runtime; bot.start_cmd = r.start_cmd; toast('Saved. Restart the bot to apply.'); } catch (e) { $('#sErr').textContent = e.message; } };
+    $('#sClone').onclick = async function () { this.disabled = true; try { var r = await api('POST', '/api/bots/' + bot.id + '/clone', {}); toast('Copy created'); go('/' + r.slug + '#env'); } catch (e) { toast(e.message); this.disabled = false; } };
     $('#sDel').onclick = async function () { if (prompt('Type the address "' + bot.slug + '" to delete this bot permanently.') !== bot.slug) return; try { await api('DELETE', '/api/bots/' + bot.id); toast('Bot deleted'); go('/dashboard'); } catch (e) { toast(e.message); } };
   }
 
@@ -291,6 +374,29 @@
       $$('[data-ia]').forEach(function (b) { b.onclick = async function () { try { await api('POST', '/api/admin/ip-allow', { ip_hash: b.dataset.ia, allow: b.dataset.al === '1' }); pgAdmin(); } catch (e) { toast(e.message); } }; });
     } catch (e) { $('#adm').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
   }
+
+  // ---------- command palette (Ctrl/Cmd+K or /) ----------
+  function palette() {
+    if ($('#pal')) return;
+    var items = [['My bots', '/dashboard'], ['New bot', '/new'], ['Activity', '/activity'], ['Account and API tokens', '/account'], ['Help and rules', '/help']];
+    bots.forEach(function (b) { [['console', 'Console'], ['files', 'Files'], ['env', 'Environment'], ['dash', 'Dashboard'], ['ai', 'AI helper'], ['settings', 'Settings']].forEach(function (t) { items.push([b.name + ' · ' + t[1], '/' + b.slug + '#' + t[0]]); }); });
+    var el = document.createElement('div'); el.id = 'pal'; el.className = 'pal';
+    el.innerHTML = '<div class="palbox" role="dialog" aria-label="Go to"><input id="palIn" autocomplete="off" placeholder="Go to a page or bot…" /><div id="palList"></div><div class="palhint">↑ ↓ to move · Enter to open · Esc to close</div></div>';
+    document.body.appendChild(el);
+    var sel = 0, shown = [];
+    function render() { var q = $('#palIn').value.toLowerCase(); shown = items.filter(function (x) { return x[0].toLowerCase().indexOf(q) > -1; }).slice(0, 9); sel = Math.min(sel, Math.max(0, shown.length - 1)); $('#palList').innerHTML = shown.length ? shown.map(function (x, i) { return '<button class="palit' + (i === sel ? ' on' : '') + '" data-i="' + i + '">' + esc(x[0]) + '</button>'; }).join('') : '<div class="palit" style="opacity:.6">Nothing found</div>'; $$('.palit[data-i]').forEach(function (b) { b.onclick = function () { pick(+b.dataset.i); }; }); }
+    function close() { el.remove(); }
+    function pick(i) { var x = shown[i]; if (!x) return; close(); var p = x[1].split('#'); history.pushState(null, '', x[1]); route(); }
+    el.onclick = function (e) { if (e.target === el) close(); };
+    $('#palIn').oninput = function () { sel = 0; render(); };
+    $('#palIn').onkeydown = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, shown.length - 1); render(); } else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); render(); } else if (e.key === 'Enter') pick(sel); };
+    render(); $('#palIn').focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+    if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (!typing && e.key === '/' && me)) { if (!me) return; e.preventDefault(); palette(); }
+  });
+  var kb = document.getElementById('kbBtn'); if (kb) kb.onclick = palette;
 
   route();
 })();

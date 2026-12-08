@@ -171,7 +171,7 @@ const TEMPLATES = {
   ],
 };
 const fs = require('fs');
-for (const [key, dir] of [['dashjs', 'dashboard-js'], ['dashpy', 'dashboard-py']]) {
+for (const [key, dir] of [['dashjs', 'dashboard-js'], ['dashpy', 'dashboard-py'], ['modjs', 'moderation-js'], ['funjs', 'fun-js']]) {
   TEMPLATES[key] = fs.readdirSync(path.join(__dirname, 'templates', dir), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).map((f) => ({ path: f, content: fs.readFileSync(path.join(__dirname, 'templates', dir, f), 'utf8') }));
 }
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
@@ -196,7 +196,7 @@ app.post('/api/bots', requireUser, limitCreate, wrap(async (req, res) => {
   if (!SLUG_RE.test(slug)) return res.status(400).json({ error: 'Address must be 3–30 characters: letters, numbers and dashes.' });
   if (!['node', 'python'].includes(runtime)) return res.status(400).json({ error: 'Choose Node.js or Python.' });
   if (!['empty', 'github', 'upload'].includes(source)) return res.status(400).json({ error: 'Bad source.' });
-  const template = ['discordjs', 'discordpy', 'dashjs', 'dashpy'].includes(b.template) ? b.template : null;
+  const template = ['discordjs', 'discordpy', 'dashjs', 'dashpy', 'modjs', 'funjs'].includes(b.template) ? b.template : null;
   const start = String(b.start_cmd || (runtime === 'node' ? (source === 'empty' && !template ? 'node index.js' : 'npm start') : 'python main.py')).trim();
   if (!validStart(runtime, start)) return res.status(400).json({ error: runtime === 'node' ? 'Start command must be "npm start", "npm run <script>" or "node <file>".' : 'Start command must be "python <file>".' });
   if ((await db('h_bots_list', { owner: req.user.id })).length >= 3) return res.status(409).json({ error: DB_ERRORS.bot_limit[1] });
@@ -207,7 +207,7 @@ app.post('/api/bots', requireUser, limitCreate, wrap(async (req, res) => {
     const chk = await db('h_ip_check', { ip_hash: ih });
     if (!chk.allowed) return res.status(409).json({ error: 'The free limit is 3 bots per person. Other accounts on your network already use the free slots. If you share a network with family or friends, ask the admin to allow it.' });
   }
-  if (template && { discordjs: 'node', dashjs: 'node', discordpy: 'python', dashpy: 'python' }[template] !== runtime) return res.status(400).json({ error: 'That starter needs a different language.' });
+  if (template && { discordjs: 'node', dashjs: 'node', modjs: 'node', funjs: 'node', discordpy: 'python', dashpy: 'python' }[template] !== runtime) return res.status(400).json({ error: 'That starter needs a different language.' });
   let imported = null, repo = null;
   if (source === 'github') { const z = await fetchGithubZip(b.repo); imported = importZip(z.buf); repo = z.repo; if (!imported.files.length) return res.status(400).json({ error: 'No usable text files found in that repository.' }); }
   const bot = await db('h_bot_create', { owner: req.user.id, name, slug, runtime, start_cmd: start, source, repo });
@@ -267,6 +267,46 @@ app.post('/api/bots/:id/power', requireUser, limitPower, loadBot, wrap(async (re
   const action = (req.body || {}).action;
   if (!['start', 'stop', 'restart'].includes(action)) return res.status(400).json({ error: 'Bad action.' });
   res.json(pub(await doPower(req.user, req.bot, action)));
+}));
+// send a line to the bot's standard input (console input box)
+const limitStdin = rateLimit({ windowMs: 60000, limit: 40, keyGenerator: (r) => r.user?.id || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'Slow down a little.' } });
+app.post('/api/bots/:id/stdin', requireUser, loadBot, limitStdin, wrap(async (req, res) => {
+  const line = (req.body || {}).line;
+  if (typeof line !== 'string' || !line.length || line.length > 500) return res.status(400).json({ error: 'Type something up to 500 characters.' });
+  try { await runner('POST', `/bots/${req.bot.id}/stdin`, { line }, 5000); } catch (e) { return res.status(e.status === 429 ? 429 : 409).json({ error: e.status === 429 ? 'The bot is not reading its input.' : 'The bot is not running.' }); }
+  res.json({ ok: true });
+}));
+
+// copy a bot (files only, never variables) into a new bot; counts toward the 3-bot limit
+app.post('/api/bots/:id/clone', requireUser, requireCookie, loadBot, limitCreate, wrap(async (req, res) => {
+  if ((await db('h_bots_list', { owner: req.user.id })).length >= 3) return res.status(409).json({ error: DB_ERRORS.bot_limit[1] });
+  const files = await db('h_files_get', { bot_id: req.bot.id });
+  const base = req.bot.slug.replace(/-copy(-\d+)?$/, '').slice(0, 22);
+  let bot = null;
+  for (let i = 1; i <= 6 && !bot; i++) {
+    const slug = i === 1 ? `${base}-copy` : `${base}-copy-${i}`;
+    try { bot = await db('h_bot_create', { owner: req.user.id, name: (req.bot.name + ' copy').slice(0, 40), slug, runtime: req.bot.runtime, start_cmd: req.bot.start_cmd, source: 'empty', repo: null }); }
+    catch (e) { if (e.message !== 'slug_taken') throw e; }
+  }
+  if (!bot) return res.status(409).json({ error: 'Could not find a free address for the copy.' });
+  if (files.length) await db('h_files_replace', { bot_id: bot.id, files });
+  audit(req.user.id, bot.id, 'bot_cloned', req.bot.slug);
+  res.status(201).json(pub(bot));
+}));
+
+// check the bot token saved in DISCORD_TOKEN against Discord (only name/id/avatar come back, never the token)
+const limitTok = rateLimit({ windowMs: 10 * 60000, limit: 20, keyGenerator: (r) => r.user?.id || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'Please wait a few minutes before checking again.' } });
+app.post('/api/bots/:id/token-check', requireUser, requireCookie, loadBot, limitTok, wrap(async (req, res) => {
+  const e = (await db('h_env_get', { bot_id: req.bot.id })).find((x) => x.key === 'DISCORD_TOKEN');
+  if (!e) return res.json({ ok: false, reason: 'missing' });
+  let tok; try { tok = decrypt(e.value_enc); } catch { return res.json({ ok: false, reason: 'unreadable' }); }
+  try {
+    const r = await fetch('https://discord.com/api/v10/users/@me', { headers: { Authorization: 'Bot ' + tok }, signal: AbortSignal.timeout(8000) });
+    if (r.status === 401) return res.json({ ok: false, reason: 'invalid' });
+    if (!r.ok) return res.json({ ok: false, reason: 'unavailable' });
+    const u = await r.json();
+    res.json({ ok: true, id: String(u.id), name: u.username, avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64` : null });
+  } catch { res.json({ ok: false, reason: 'unavailable' }); }
 }));
 app.get('/api/bots/:id/export', requireUser, loadBot, wrap(async (req, res) => {
   const files = await db('h_files_get', { bot_id: req.bot.id });

@@ -102,9 +102,10 @@ function baseEnv(b, install) {
 function run(b, cmd, args, install) {
   const app = path.join(b.slot.dir, 'app');
   const wrapper = 'ulimit -c 0 && ulimit -f 200000 && ulimit -n 512 && ulimit -u 256 && exec "$@" || { echo "sandbox limits could not be applied" >&2; exit 126; }';
-  const opts = { cwd: app, env: baseEnv(b, install), detached: true, stdio: ['ignore', 'pipe', 'pipe'] };
+  const opts = { cwd: app, env: baseEnv(b, install), detached: true, stdio: [install ? 'ignore' : 'pipe', 'pipe', 'pipe'] };
   if (process.getuid && process.getuid() === 0) { opts.uid = b.slot.uid; opts.gid = b.slot.uid; }
   const child = spawn('/bin/bash', ['-c', wrapper, 'bash', cmd, ...args], opts);
+  if (child.stdin) child.stdin.on('error', () => {});
   child.stdout.on('data', (d) => addLog(b, 'out', d.toString('utf8')));
   child.stderr.on('data', (d) => addLog(b, 'err', d.toString('utf8')));
   child.on('error', (e) => addLog(b, 'sys', 'Failed to start process: ' + e.message));
@@ -300,6 +301,15 @@ app.get('/bots/:id/port', (req, res) => {
   const b = bots.get(req.params.id);
   if (!b || !b.slot || !b.slot.id || b.state !== 'running') return res.json({ port: null, state: b ? b.state : 'stopped' });
   res.json({ port: WEB_PORT_BASE + slots.indexOf(b.slot), state: b.state });
+});
+app.post('/bots/:id/stdin', (req, res) => {
+  const b = bots.get(req.params.id);
+  const line = String((req.body || {}).line == null ? '' : (req.body || {}).line).replace(/[\u0000\r]/g, '').slice(0, 500);
+  if (!b || !b.child || b.state !== 'running' || !b.child.stdin || b.child.stdin.destroyed) return res.status(409).json({ error: 'The bot is not running.' });
+  if (b.child.stdin.writableLength > 8192) return res.status(429).json({ error: 'The bot is not reading its input.' });
+  b.child.stdin.write(line + '\n');
+  pushLog(b, 'sys', '> ' + line);
+  res.json({ ok: true });
 });
 app.post('/bots/:id/stop', async (req, res) => { await stopBot(req.params.id); res.json({ ok: true }); });
 app.use((err, req, res, next) => { res.status(400).json({ error: 'bad_request' }); });
