@@ -39,6 +39,22 @@
   decorate();
   new MutationObserver(decorate).observe(document.body, { childList: true, subtree: true });
 
+  // page-head icon badge per category, copied from the matching tab-strip icon
+  function pageIcons() {
+    document.querySelectorAll('.tab-panel').forEach(function (panel) {
+      var head = panel.querySelector('.page-head');
+      if (!head || head.querySelector('.page-head-ico')) return;
+      var btn = document.querySelector('.nav-button[data-tab="' + panel.id.replace('tab-', '') + '"] .nav-icon svg');
+      if (!btn) return;
+      var b = document.createElement('span');
+      b.className = 'page-head-ico';
+      b.setAttribute('aria-hidden', 'true');
+      b.appendChild(btn.cloneNode(true));
+      head.insertBefore(b, head.firstChild);
+    });
+  }
+  pageIcons();
+
   // count-up for numeric stats when their value changes
   function countUp(el) {
     var shown = parseFloat(el.dataset.shown || '0'), target = parseFloat(el.textContent);
