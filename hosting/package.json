@@ -1,0 +1,19 @@
+{
+  "name": "emerald-hosting",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Free Discord bot hosting: panel (server.js) and runner (runner.js)",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "runner": "node runner.js"
+  },
+  "dependencies": {
+    "cookie-session": "^2.1.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0"
+  }
+}

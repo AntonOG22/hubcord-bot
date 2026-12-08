@@ -1,0 +1,313 @@
+'use strict';
+// Emerald Hosting — runner. Executes user bots as unprivileged, resource-limited processes.
+// Never exposed to browsers: every endpoint except /health needs an HMAC signature from the panel.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn, spawnSync } = require('child_process');
+const express = require('express');
+const { signedFetch, verifySigned, validEnvKey, validPath, validStart } = require('./lib/common');
+
+const PORT = Number(process.env.RUNNER_PORT) || 10001;
+const PANEL_URL = process.env.PANEL_URL || '';
+const SECRET = process.env.RUNNER_SECRET || '';
+const BASE = process.env.BOTS_DIR || '/var/hosting';
+const MAX_BOTS = Number(process.env.MAX_BOTS) || 2;
+const MEM_MB = Number(process.env.BOT_MEM_MB) || 128;
+const INSTALL_MEM_MB = Number(process.env.INSTALL_MEM_MB) || 250;
+const DISK_MB = Number(process.env.BOT_DISK_MB) || 150;
+const CPU_LIMIT = Number(process.env.BOT_CPU) || 0.8;   // average share of one core, sustained
+const UID_BASE = Number(process.env.UID_BASE) || 20000;
+const INSTALL_TIMEOUT_MS = 180000;
+const TICK = 5000;
+
+const log = (...a) => console.log('[runner]', ...a);
+const slots = Array.from({ length: MAX_BOTS }, (_, i) => ({ uid: UID_BASE + i, id: null, dir: path.join(BASE, 'slot' + i) }));
+const bots = new Map(); // id -> bot
+let isolated = false;
+
+// ---------- isolation self-test: fail closed ----------
+function selfTest() {
+  if (typeof process.getuid !== 'function' || process.getuid() !== 0) return process.env.ALLOW_UNISOLATED === '1';
+  const t = spawnSync('id', ['-u'], { uid: UID_BASE, gid: UID_BASE, encoding: 'utf8' });
+  return t.status === 0 && t.stdout.trim() === String(UID_BASE);
+}
+function prepareDirs() {
+  fs.mkdirSync(BASE, { recursive: true });
+  if (process.getuid && process.getuid() === 0) fs.chmodSync(BASE, 0o711);
+  for (const s of slots) { fs.mkdirSync(s.dir, { recursive: true }); chownTree(s.dir, s.uid); try { fs.chmodSync(s.dir, 0o700); } catch {} }
+}
+function chownTree(p, uid) {
+  if (!(process.getuid && process.getuid() === 0)) return;
+  try { fs.lchownSync(p, uid, uid); const st = fs.lstatSync(p); if (st.isDirectory()) for (const f of fs.readdirSync(p)) chownTree(path.join(p, f), uid); } catch {}
+}
+function rmContents(dir) { for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { recursive: true, force: true }); }
+
+// ---------- /proc helpers ----------
+function procs() {
+  const out = [];
+  let names; try { names = fs.readdirSync('/proc'); } catch { return out; }
+  for (const n of names) {
+    if (!/^\d+$/.test(n)) continue;
+    try {
+      const st = fs.readFileSync(`/proc/${n}/status`, 'utf8');
+      const uid = Number(/^Uid:\s+(\d+)/m.exec(st)[1]);
+      const rss = Number((/^VmRSS:\s+(\d+)/m.exec(st) || [0, 0])[1]) / 1024;
+      const stat = fs.readFileSync(`/proc/${n}/stat`, 'utf8');
+      const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      out.push({ pid: Number(n), uid, rss, ticks: Number(f[11]) + Number(f[12]) });
+    } catch {}
+  }
+  return out;
+}
+function killUid(uid) {
+  for (const p of procs()) if (p.uid === uid) { try { process.kill(p.pid, 'SIGKILL'); } catch {} }
+}
+function dirSizeMb(dir) {
+  let total = 0;
+  (function walk(d) { let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { try { total += fs.lstatSync(p).size; } catch {} } } })(dir);
+  return total / 1048576;
+}
+
+// ---------- logging (bounded ring buffer, rate limited) ----------
+function addLog(b, stream, text) {
+  const now = Date.now();
+  if (now - b.rate.t > 1000) { if (b.rate.dropped) pushLog(b, 'sys', `(${b.rate.dropped} log lines dropped: too much output)`); b.rate = { t: now, n: 0, dropped: 0 }; }
+  for (const line of String(text).split(/\r?\n/)) {
+    if (!line) continue;
+    if (++b.rate.n > 150) { b.rate.dropped++; continue; }
+    pushLog(b, stream, line.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 400));
+  }
+}
+function pushLog(b, s, m) { b.seq++; b.logs.push({ n: b.seq, t: Date.now(), s, m }); if (b.logs.length > 400) b.logs.shift(); }
+
+// ---------- panel communication ----------
+const panel = (method, p, body) => signedFetch(PANEL_URL, SECRET, method, p, body, 15000);
+async function report(b, status, lastExit) {
+  b.state = status;
+  for (let i = 0; i < 2; i++) { try { await panel('POST', '/internal/status', { id: b.id, status, last_exit: lastExit || null, restarts: b.restarts }); return; } catch {} }
+}
+
+// ---------- process execution ----------
+function baseEnv(b, install) {
+  const home = path.join(b.slot.dir, 'home');
+  const env = { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: home, TMPDIR: path.join(b.slot.dir, 'tmp'), LANG: 'C.UTF-8', NODE_ENV: 'production', npm_config_cache: path.join(b.slot.dir, '.npm'), npm_config_update_notifier: 'false', npm_config_fund: 'false', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1', PYTHONPATH: path.join(b.slot.dir, 'app', '.libs') };
+  if (b.runtime === 'node') env.NODE_OPTIONS = `--max-old-space-size=${Math.max(48, Math.floor((install ? INSTALL_MEM_MB : MEM_MB) * 0.7))}`;
+  for (const [k, v] of Object.entries(b.env || {})) if (validEnvKey(k) && typeof v === 'string') env[k] = v;
+  return env;
+}
+function run(b, cmd, args, install) {
+  const app = path.join(b.slot.dir, 'app');
+  const wrapper = 'ulimit -c 0 && ulimit -f 200000 && ulimit -n 512 && ulimit -u 256 && exec "$@" || { echo "sandbox limits could not be applied" >&2; exit 126; }';
+  const opts = { cwd: app, env: baseEnv(b, install), detached: true, stdio: ['ignore', 'pipe', 'pipe'] };
+  if (process.getuid && process.getuid() === 0) { opts.uid = b.slot.uid; opts.gid = b.slot.uid; }
+  const child = spawn('/bin/bash', ['-c', wrapper, 'bash', cmd, ...args], opts);
+  child.stdout.on('data', (d) => addLog(b, 'out', d.toString('utf8')));
+  child.stderr.on('data', (d) => addLog(b, 'err', d.toString('utf8')));
+  child.on('error', (e) => addLog(b, 'sys', 'Failed to start process: ' + e.message));
+  return child;
+}
+function killBot(b, reason) {
+  if (reason && !b.killReason) b.killReason = reason;
+  try { if (b.child && b.child.pid) process.kill(-b.child.pid, 'SIGKILL'); } catch {}
+  killUid(b.slot.uid);
+}
+async function waitGone(b) { for (let i = 0; i < 20; i++) { if (!procs().some((p) => p.uid === b.slot.uid)) return; killUid(b.slot.uid); await new Promise((r) => setTimeout(r, 100)); } }
+
+async function writeFiles(b, files) {
+  const dir = b.slot.dir, app = path.join(dir, 'app');
+  killUid(b.slot.uid);
+  rmContents(dir);
+  for (const sub of ['app', 'home', 'tmp']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
+  for (const f of files) {
+    if (!validPath(f.path) || typeof f.content !== 'string') continue;
+    const p = path.join(app, f.path);
+    if (!p.startsWith(app + path.sep)) continue;
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, f.content, { mode: 0o644 });
+  }
+  chownTree(dir, b.slot.uid);
+  try { fs.chmodSync(dir, 0o700); } catch {}
+}
+
+function resolveCmd(runtime, startCmd) {
+  const parts = startCmd.trim().split(/\s+/);
+  if (runtime === 'python' && parts[0] === 'python') parts[0] = 'python3';
+  return { cmd: parts[0], args: parts.slice(1) };
+}
+
+async function install(b) {
+  const app = path.join(b.slot.dir, 'app');
+  let job = null;
+  if (b.runtime === 'node' && fs.existsSync(path.join(app, 'package.json'))) job = ['npm', ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-progress', '--loglevel=error']];
+  if (b.runtime === 'python' && fs.existsSync(path.join(app, 'requirements.txt'))) job = ['python3', ['-m', 'pip', 'install', '--no-cache-dir', '--disable-pip-version-check', '--break-system-packages', '--target', path.join(app, '.libs'), '-r', 'requirements.txt']];
+  if (!job) return true;
+  addLog(b, 'sys', 'Installing dependencies…');
+  b.phase = 'install';
+  const child = run(b, job[0], job[1], true);
+  b.child = child;
+  const timer = setTimeout(() => killBot(b, 'Install timed out after 3 minutes'), INSTALL_TIMEOUT_MS);
+  const code = await new Promise((res) => child.on('close', (c) => res(c)));
+  clearTimeout(timer);
+  b.child = null;
+  await waitGone(b);
+  if (b.stopping) return false;
+  if (code !== 0) { addLog(b, 'sys', `Install failed (exit ${code}${b.killReason ? ', ' + b.killReason : ''}).`); return false; }
+  addLog(b, 'sys', 'Dependencies installed.');
+  return true;
+}
+
+function allocSlot() { return slots.find((s) => !s.id); }
+
+async function launch(b) {
+  b.stopping = false; b.killReason = null; b.cpuHigh = 0;
+  await report(b, 'installing');
+  const bundle = await panel('GET', `/internal/bundle/${b.id}`).catch(() => null);
+  if (!bundle) { release(b); return; }
+  b.rev = bundle.rev; b.runtime = bundle.runtime; b.env = bundle.env; b.slug = bundle.slug;
+  if (!validStart(bundle.runtime, bundle.start_cmd)) { addLog(b, 'sys', 'Start command rejected.'); await report(b, 'error', 'Invalid start command'); release(b); return; }
+  await writeFiles(b, bundle.files);
+  b.logs = []; b.seq = b.seq || 0;
+  pushLog(b, 'sys', `Deploying revision ${b.rev}…`);
+  if (!(await install(b))) { if (!b.stopping) { await report(b, 'error', b.killReason || 'Dependency install failed'); } release(b); return; }
+  await startProcess(b, bundle.start_cmd);
+}
+
+async function startProcess(b, startCmd) {
+  if (b.stopping) return release(b);
+  b.startCmd = startCmd;
+  const { cmd, args } = resolveCmd(b.runtime, startCmd);
+  b.phase = 'run';
+  await report(b, 'starting');
+  pushLog(b, 'sys', `Starting: ${startCmd}`);
+  const child = run(b, cmd, args, false);
+  b.child = child; b.startedAt = Date.now();
+  const confirm = setTimeout(() => { if (b.child === child && !b.stopping) report(b, 'running'); }, 6000);
+  child.on('close', async (code, signal) => {
+    clearTimeout(confirm);
+    if (b.child !== child) return;
+    b.child = null;
+    await waitGone(b);
+    if (b.stopping) return release(b);
+    const why = b.killReason || (signal ? `signal ${signal}` : `exit code ${code}`);
+    pushLog(b, 'sys', `Process stopped (${why}).`);
+    const now = Date.now();
+    b.crashes = b.crashes.filter((t) => now - t < 600000); b.crashes.push(now);
+    if (b.killReason || b.crashes.length > 5) {
+      b.restarts = b.crashes.length;
+      pushLog(b, 'sys', b.killReason ? `Stopped by the platform: ${b.killReason}.` : 'Crashed too many times. Fix the problem and press Start.');
+      await report(b, 'crashed', b.killReason || `Crashed repeatedly (${why})`);
+      return release(b);
+    }
+    b.restarts = b.crashes.length;
+    const wait = Math.min(5000 * 2 ** (b.crashes.length - 1), 120000);
+    pushLog(b, 'sys', `Restarting in ${Math.round(wait / 1000)} s…`);
+    await report(b, 'starting', `Exited (${why}), restarting`);
+    b.timer = setTimeout(() => { b.timer = null; startProcess(b, startCmd); }, wait);
+  });
+}
+
+function release(b) {
+  if (b.timer) clearTimeout(b.timer);
+  b.slot.id = null;
+  b.child = null; b.phase = 'idle';
+  if (b.state !== 'queued') bots.delete(b.id);
+}
+
+async function stopBot(id) {
+  const b = bots.get(id);
+  if (!b) return;
+  b.stopping = true;
+  if (b.timer) { clearTimeout(b.timer); b.timer = null; }
+  if (b.state === 'queued') { bots.delete(id); return; }
+  killBot(b);
+  if (!b.child) { await waitGone(b); release(b); }
+}
+
+// ---------- reconcile with the panel (desired state lives in the database) ----------
+let reconciling = false;
+async function reconcile() {
+  if (reconciling || !isolated) return;
+  reconciling = true;
+  try {
+    const desired = await panel('GET', '/internal/desired');
+    const want = new Map(desired.map((d) => [d.id, d]));
+    for (const id of [...bots.keys()]) if (!want.has(id)) await stopBot(id);
+    for (const d of desired) {
+      let b = bots.get(d.id);
+      if (b && b.rev !== undefined && b.rev !== d.rev && b.slot.id === d.id && b.state !== 'queued') { await stopBot(d.id); await new Promise((r) => setTimeout(r, 300)); b = null; }
+      if (b && b.state !== 'queued') continue;
+      const slot = allocSlot();
+      if (!slot) { if (!b) { b = newBot(d.id, null); b.state = 'queued'; bots.set(d.id, b); pushLog(b, 'sys', 'Waiting for free capacity on the platform…'); await report(b, 'queued'); } continue; }
+      if (!b) { b = newBot(d.id, slot); bots.set(d.id, b); } else b.slot = slot;
+      slot.id = d.id;
+      launch(b).catch((e) => { log('launch error', e.message); release(b); });
+    }
+  } catch (e) { log('reconcile skipped:', e.message); }
+  reconciling = false;
+}
+function newBot(id, slot) { return { id, slot, state: 'starting', logs: [], seq: 0, rate: { t: 0, n: 0, dropped: 0 }, crashes: [], restarts: 0, startedAt: 0, stats: { rss: 0, cpu: 0 }, cpuHist: [], cpuHigh: 0, phase: 'idle' }; }
+
+// ---------- watchdog: memory, CPU, disk ----------
+let lastSample = Date.now(), lastTicks = new Map(), diskTick = 0;
+function watchdog() {
+  const now = Date.now(), dt = (now - lastSample) / 1000; lastSample = now;
+  const all = procs(), byUid = new Map();
+  for (const p of all) { const e = byUid.get(p.uid) || { rss: 0, ticks: 0 }; e.rss += p.rss; e.ticks += p.ticks; byUid.set(p.uid, e); }
+  diskTick++;
+  for (const b of bots.values()) {
+    if (!b.slot || !b.slot.id || b.stopping) continue;
+    const u = byUid.get(b.slot.uid) || { rss: 0, ticks: 0 };
+    const prev = lastTicks.get(b.slot.uid) || u.ticks;
+    const cpu = Math.max(0, u.ticks - prev) / 100 / dt;
+    lastTicks.set(b.slot.uid, u.ticks);
+    b.stats = { rss: Math.round(u.rss), cpu: Math.round(cpu * 100) };
+    const limit = b.phase === 'install' ? INSTALL_MEM_MB : MEM_MB;
+    if (u.rss > limit) { killBot(b, `Memory limit exceeded (${Math.round(u.rss)} MB of ${limit} MB)`); continue; }
+    b.cpuHist.push(cpu); if (b.cpuHist.length > 12) b.cpuHist.shift();
+    const avg = b.cpuHist.reduce((a, c) => a + c, 0) / b.cpuHist.length;
+    b.cpuHigh = b.cpuHist.length >= 12 && avg > CPU_LIMIT ? b.cpuHigh + 1 : 0;
+    if (b.cpuHigh >= 24) { killBot(b, 'CPU limit exceeded for 2+ minutes'); continue; }
+    if (diskTick % 6 === 0 && dirSizeMb(b.slot.dir) > DISK_MB) killBot(b, `Disk limit exceeded (${DISK_MB} MB)`);
+  }
+  for (const k of [...lastTicks.keys()]) if (!byUid.has(k)) lastTicks.delete(k);
+  // whole-container guard: if memory gets critical, stop the biggest bot
+  try {
+    const max = fs.readFileSync('/sys/fs/cgroup/memory.max', 'utf8').trim();
+    if (max !== 'max') { const cur = Number(fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8')); if (cur / Number(max) > 0.93) { const big = [...bots.values()].filter((b) => b.child).sort((a, b) => b.stats.rss - a.stats.rss)[0]; if (big) killBot(big, 'Platform memory pressure'); } }
+  } catch {}
+}
+
+// ---------- HTTP ----------
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '10kb', verify: (req, res, buf) => { req.rawBody = buf; } }));
+app.get('/health', (req, res) => res.json({ ok: true }));
+app.use(verifySigned(SECRET));
+app.post('/nudge', (req, res) => { reconcile(); res.json({ ok: true }); });
+app.get('/info', (req, res) => res.json({ isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, node: process.version }));
+app.get('/bots/:id/logs', (req, res) => {
+  const b = bots.get(req.params.id);
+  const after = Math.max(0, parseInt(req.query.after, 10) || 0);
+  if (!b) return res.json({ lines: [], next: after, state: 'stopped', stats: null });
+  const lines = b.logs.filter((l) => l.n > after).slice(-300);
+  res.json({ lines, next: b.seq, state: b.state, stats: { rss: b.stats.rss, cpu: b.stats.cpu, uptime: b.child && b.phase === 'run' ? Math.round((Date.now() - b.startedAt) / 1000) : 0, memLimit: MEM_MB } });
+});
+app.post('/bots/:id/stop', async (req, res) => { await stopBot(req.params.id); res.json({ ok: true }); });
+app.use((err, req, res, next) => { res.status(400).json({ error: 'bad_request' }); });
+
+async function main() {
+  if (!SECRET || SECRET.length < 32 || !PANEL_URL) { console.error('[runner] RUNNER_SECRET (>=32 chars) and PANEL_URL are required'); process.exit(1); }
+  isolated = selfTest();
+  log(`uid=${process.getuid ? process.getuid() : '?'} isolation=${isolated} maxBots=${MAX_BOTS} mem=${MEM_MB}MB`);
+  if (!isolated) log('REFUSING to run bots: cannot drop privileges. Bots stay stopped.');
+  else prepareDirs();
+  app.listen(PORT, '127.0.0.1', () => log('listening on 127.0.0.1:' + PORT + ' (internal only)'));
+  setInterval(watchdog, TICK);
+  setInterval(reconcile, 15000);
+  setTimeout(reconcile, 1500);
+  const bye = () => { for (const b of bots.values()) killBot(b); process.exit(0); };
+  process.on('SIGTERM', bye); process.on('SIGINT', bye);
+}
+if (require.main === module) main();
+module.exports = { app };

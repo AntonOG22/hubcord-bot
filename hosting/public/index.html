@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Emerald Hosting</title>
+<meta name="description" content="Free hosting for small Discord bots (Node.js and Python)." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="icon" href="/favicon.png" />
+<link rel="stylesheet" href="/app.css?v=2" />
+</head>
+<body>
+<div id="boot"><img src="/logo.png" alt="" /></div>
+
+<!-- ============== LANDING ============== -->
+<div id="landing" class="hidden">
+<nav class="top"><a class="brand" href="/" data-nav><img src="/logo.png" alt="" />Emerald <small>Hosting</small></a>
+<div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#free">Limits</a><a href="#faq">FAQ</a></div>
+<a class="btn btn-p sm js-login" href="/auth/login">Log in with Discord</a></nav>
+
+<section class="s hero">
+<div id="authmsg" class="banner hidden" style="max-width:560px;margin:0 auto 20px"></div>
+<div class="pill"><i></i>Free hosting for small Discord bots</div>
+<h1>Put your bot online.<br /><span class="grad">Without a server.</span></h1>
+<p class="lead">Upload your bot or import it from GitHub, add your token and press Start. Emerald Hosting runs Node.js and Python bots for free, with live logs and a built-in file editor.</p>
+<div class="cta"><a class="btn btn-p lg js-login" href="/auth/login">Host my bot</a><a class="btn btn-g lg" href="#how">See how it works</a></div>
+<div class="trust"><span><b>Free</b> to use</span><span><b>3</b> bots per account</span><span><b>Node.js</b> and <b>Python</b></span></div>
+</section>
+
+<section class="s" id="how"><div class="head"><span>How it works</span><h2>Three steps</h2><p>You need a bot that already runs on your computer.</p></div>
+<div class="grid3"><div class="card"><b class="n">01</b><h3>Add your bot</h3><p>Import a public GitHub repository, upload a zip, or start with an empty project and write code in the browser.</p></div><div class="card"><b class="n">02</b><h3>Add your token</h3><p>Paste your bot token and other secrets into the Environment tab. They are encrypted and can never be read back.</p></div><div class="card"><b class="n">03</b><h3>Press Start</h3><p>We install your dependencies and run the bot. Watch the output live and restart it any time.</p></div></div></section>
+
+<section class="s" id="features"><div class="head"><span>Features</span><h2>What you get</h2></div>
+<div class="grid3">
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></div><h3>Live logs</h3><p>See everything your bot prints, as it happens, in your browser.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg></div><h3>File editor</h3><p>Edit your code and config files without any FTP client.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div><h3>Encrypted variables</h3><p>Tokens are encrypted before they are stored and are never shown again.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5M20 12a8 8 0 01-14 5M18 3v4h-4M6 21v-4h4"/></svg></div><h3>Restart after crashes</h3><p>If your bot crashes it is started again with a growing delay. After five crashes in ten minutes it stops so you can fix it.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/></svg></div><h3>Separated bots</h3><p>Each bot runs as its own restricted user with limits for memory, CPU, disk and processes.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg></div><h3>GitHub import</h3><p>Import a public repository and press Deploy to pull the latest version.</p></div>
+</div></section>
+
+<section class="s" id="free"><div class="head"><span>Limits</span><h2>Free, with fair limits</h2><p>Hosting costs real resources, so every bot gets the same small, fixed allowance.</p></div>
+<div class="free"><div class="big"><span class="pill"><i></i>Free</span><h3>0 €</h3><p>No card, no trial. Capacity is limited: when the platform is full, new bots wait in a queue until space is free.</p><ul class="ul"><li>Node.js 22 and Python 3</li><li>Live logs and file editor</li><li>Encrypted environment variables</li><li>Dependencies installed from package.json or requirements.txt</li></ul></div>
+<div class="lim"><div>Bots per account<b>3</b></div><div>Memory per bot<b>128 MB</b></div><div>Disk per bot<b>150 MB</b></div><div>Project size<b>4 MB of text</b></div><div>Environment variables<b>30</b></div><div>Install scripts<b>disabled</b></div></div></div></section>
+
+<section class="s" id="faq"><div class="head"><span>FAQ</span><h2>Good to know</h2></div>
+<div class="faq">
+<details><summary>Which bots can I host?</summary><p>Bots written in Node.js or Python that fit the limits. Your bot connects out to Discord, so it needs no open ports.</p></details>
+<details><summary>What is not allowed?</summary><p>Crypto mining, spam, selfbots, DDoS or scanning tools, proxies and anything that breaks the Discord Terms of Service. Bots that do this are stopped and the account can be suspended. Bots that use too much memory, CPU or disk are stopped automatically.</p></details>
+<details><summary>Can I upload images or other binary files?</summary><p>Not yet. Only text files such as code and config can be stored. Binary files in a zip are skipped.</p></details>
+<details><summary>Why are install scripts disabled?</summary><p>Package install scripts can run arbitrary commands. We skip them to keep the platform safe. Packages that need a native build step may not work.</p></details>
+<details><summary>Will my bot always stay online?</summary><p>We try to keep it running, but this is a free service without guarantees. The platform can restart, and your bot is started again afterwards.</p></details>
+<details><summary>How is my token protected?</summary><p>Variables are encrypted before they are stored, they are never sent back to your browser, and your bot is the only process that receives them.</p></details>
+</div></section>
+
+<div class="final"><img src="/logo.png" alt="" /><h2>Ready to put your bot online?</h2><a class="btn btn-p lg js-login" href="/auth/login">Log in with Discord</a></div>
+<footer class="f">Emerald Hosting · part of the Emerald family<br />Not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</footer>
+</div>
+
+<!-- ============== APP ============== -->
+<div id="app" class="hidden">
+<aside class="side" id="side">
+<a class="brand" href="/" data-nav><img src="/logo.png" alt="" />Emerald <small>Hosting</small></a>
+<a class="nv" href="/dashboard" data-nav data-r="dashboard"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>My bots<span class="cnt" id="ncnt">0</span></a>
+<a class="nv" href="/new" data-nav data-r="new"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>New bot</a>
+<a class="nv" href="/activity" data-nav data-r="activity"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity</a>
+<a class="nv hidden" href="/admin" data-nav data-r="admin" id="navAdmin"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/></svg>Admin</a>
+<div class="lbl">Account</div>
+<a class="nv" href="/account" data-nav data-r="account"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>Account</a>
+<a class="nv" href="/help" data-nav data-r="help"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.8.6-1.5 1-1.5 2M12 17h.01"/></svg>Help and rules</a>
+<div class="usage"><span class="free-tag">FREE</span><div>Bots <b id="uB">0 / 3</b></div><div class="bar"><i id="uBb" style="width:0"></i></div></div>
+</aside>
+<div class="main">
+<div class="tb"><button class="menu" id="menu" aria-label="Menu">☰</button><div class="crumb" id="crumb"></div><div class="sr" style="visibility:hidden"></div><div class="me" id="me"></div></div>
+<div class="view" id="view"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script src="/app.js?v=1"></script>
+</body>
+</html>
