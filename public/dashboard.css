@@ -558,3 +558,9 @@ body.vip-theme .tab-strip { box-shadow: none; }
 .ai-messages[inert] { display: none; }
 .ai-form[inert] { opacity: .45; }
 .ai-sub-off i { background: #f0b132 !important; box-shadow: 0 0 0 3px rgba(240,177,50,.2) !important; animation: none !important; }
+
+.groq-line { display: inline-flex; align-items: center; gap: 5px; }
+.groq-ico { width: 12px; height: 12px; border-radius: 3px; }
+.row-unavailable { opacity: .45; filter: grayscale(1); pointer-events: none; }
+.row-unavailable .unavail-chip { margin-left: 8px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; color: #f0b132; background: rgba(240,177,50,.12); border: 1px solid rgba(240,177,50,.35); filter: none; }
+.feature-unavailable #ai-automod-unconfigured-note { display: none !important; }
