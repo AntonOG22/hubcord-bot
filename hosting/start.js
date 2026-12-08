@@ -24,4 +24,4 @@ function start(name, file, env, opts) {
 }
 start('panel', 'server.js', panelEnv, { uid: PANEL_UID, gid: PANEL_UID });
 start('runner', 'runner.js', runnerEnv, {});
-for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { for (const c of Object.values(children)) { c.removeAllListeners('exit'); c.kill(s); } setTimeout(() => process.exit(0), 1500); });
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { for (const c of Object.values(children)) { c.removeAllListeners('exit'); try { c.kill(s); } catch {} } setTimeout(() => process.exit(0), 1500); });
