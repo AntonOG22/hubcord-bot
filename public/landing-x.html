@@ -17,7 +17,7 @@
 
 <nav class="x-nav" id="x-nav">
   <a href="/" class="x-brand"><img src="logo-512.png" alt="" />Emerald</a>
-  <div class="x-links"><a href="#features">Features</a><a href="#how">How it works</a><a href="#security">Security</a><a href="/changelog.html">Changelog</a></div>
+  <div class="x-links"><a href="#features">Features</a><a href="#how">How it works</a><a href="#security">Security</a><a href="#status">Status</a><a href="/changelog.html">Changelog</a></div>
   <a href="/auth/login" class="x-btn x-btn-primary x-btn-sm">Login with Discord</a>
 </nav>
 
@@ -82,15 +82,15 @@
       <h3>Automod and anti-raid</h3>
       <p>Filters, escalating punishments and automatic slowmode when a burst hits.</p>
     </article>
-    <article class="bx bx-wide reveal" style="--d:.08s">
-      <div class="bx-vis bx-vis-cmd"><code><b>!</b>giveaway <i>start</i> "Nitro" 24h</code><code><b>!</b>warn <i>@user</i> spam</code><code><b>!</b>rank</code></div>
-      <h3>Over 100 commands, one permission builder</h3>
-      <p>Decide per role who can use what, rename commands and watch it all update without touching Discord.</p>
-    </article>
     <article class="bx reveal" style="--d:.16s">
       <div class="bx-vis bx-vis-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
       <h3>Isolated by design</h3>
       <p>Each server's data is fully separate. There is no global inbox.</p>
+    </article>
+    <article class="bx bx-full reveal" style="--d:.08s">
+      <div class="bx-vis bx-vis-cmd"><code><b>!</b>giveaway <i>start</i> "Nitro" 24h</code><code><b>!</b>warn <i>@user</i> spam</code><code><b>!</b>rank</code></div>
+      <h3>Over 100 commands, one permission builder</h3>
+      <p>Decide per role who can use what, rename commands and watch it all update without touching Discord.</p>
     </article>
   </div>
 </section>
@@ -119,7 +119,58 @@
   </div>
 </section>
 
-<section class="x-final">
+<section class="x-section x-status" id="status">
+        <div class="x-head reveal"><span>Status</span><h2>Is Emerald up right now?</h2></div>
+        <div class="st-card" id="st-card" data-state="loading">
+          <div class="st-top">
+            <span class="st-pulse"></span>
+            <div><strong id="st-title">Checking…</strong><div class="st-sub" id="st-sub">Contacting the bot</div></div>
+            <span class="st-time" id="st-time"></span>
+          </div>
+          <div class="st-grid">
+            <div class="st-item"><span>Discord gateway</span><b id="st-gw">—</b><i data-k="gw"></i></div>
+            <div class="st-item"><span>Dashboard</span><b id="st-dash">—</b><i data-k="dash"></i></div>
+            <div class="st-item"><span>Ping</span><b id="st-ping">—</b></div>
+            <div class="st-item"><span>Uptime</span><b id="st-up">—</b></div>
+            <div class="st-item"><span>Servers</span><b id="st-srv">—</b></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="x-section x-dev" id="developer">
+        <div class="x-head reveal"><span>Developer</span><h2>Built and run by one person</h2></div>
+        <div class="dev-card" id="dev-card" data-status="offline" data-uid="1496498092004868279">
+          <div class="dev-banner"></div>
+          <div class="dev-body">
+            <div class="dev-top">
+              <div class="dev-avatar-wrap"><img id="dev-avatar" class="dev-avatar" src="logo-512.png" alt="" width="84" height="84" /><span class="dev-dot" id="dev-dot"></span></div>
+              <span class="dev-platform" id="dev-platform" hidden></span>
+            </div>
+            <div class="dev-name-row"><strong id="dev-name">Developer</strong><span class="dev-tag" id="dev-tag" hidden></span></div>
+            <div class="dev-handle" id="dev-handle"></div>
+            <div class="dev-status-text" id="dev-status-text">Checking status…</div>
+            <div class="dev-panel">
+              <div class="dev-section-title">About me</div>
+              <p class="dev-about">I build and run Emerald. Found a bug or have an idea? Send me a message.</p>
+              <div class="dev-section-title dev-mt">Member since</div>
+              <p class="dev-about" id="dev-since">—</p>
+            </div>
+            <div class="dev-panel" id="dev-act-panel">
+              <div class="dev-section-title" id="dev-act-title">Status</div>
+              <div id="dev-acts"></div>
+            </div>
+            <form class="dev-dm" id="dev-dm" autocomplete="off">
+              <input id="dev-dm-input" type="text" maxlength="200" placeholder="Message @developer" aria-label="Message the developer on Discord" />
+              <button type="submit" aria-label="Open Discord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>
+            </form>
+            <div class="dev-actions">
+              <a class="dev-btn dev-btn-primary" id="dev-dm-link" href="https://discord.com/users/1496498092004868279" target="_blank" rel="noopener noreferrer">Message on Discord</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="x-final">
   <img src="logo-512.png" alt="" class="x-final-gem" aria-hidden="true" />
   <h2 class="reveal">Ready to run a calmer server?</h2>
   <a href="/auth/login" class="x-btn x-btn-primary x-btn-lg reveal">Login with Discord<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
@@ -130,7 +181,10 @@
   <p>Emerald — not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</p>
 </footer>
 
+<script>window.EMERALD_DEMO = true;</script>
 <script src="dots.js?v=1"></script>
+<script src="status.js"></script>
+<script src="devcard.js"></script>
 <script src="landing-x.js"></script>
 </body>
 </html>

@@ -88,8 +88,13 @@
     $('dev-status-text').textContent = ok ? text : 'Status unavailable right now';
     renderActs(d, status);
   }
+  var DEMO = { tracked: true, status: 'online', username: 'Anton23456', handle: 'anton234560105', tag: 'ANBS', platform: 'web', customStatus: null, spotify: null, activities: [],
+    avatar: 'https://cdn.discordapp.com/avatars/1496498092004868279/5db79298bb9baffe223a02d989e9061b.png?size=128',
+    tagBadge: 'https://cdn.discordapp.com/guild-tag-badges/1494720909645189252/344636899e7eb3b32b36250bb97bd6bf.png?size=64' };
   function poll() {
-    fetch('/api/public/dev-presence').then(function (r) { return r.json(); }).then(render).catch(function () { render(null); });
+    fetch('/api/public/dev-presence').then(function (r) { return r.json(); }).then(render).catch(function () {
+      render(window.EMERALD_DEMO ? DEMO : null);
+    });
   }
 
   $('dev-dm').addEventListener('submit', function (e) {

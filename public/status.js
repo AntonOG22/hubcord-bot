@@ -29,6 +29,8 @@
     $('st-time').textContent = 'Updated ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
   function tick() { if (base) $('st-up').textContent = dur(base.ms + (Date.now() - base.at)); }
-  function poll() { fetch('/api/public/status').then(function (r) { return r.json(); }).then(render).catch(function () { render(null); }); }
+  var DEMO = { online: true, ping: 48, uptimeMs: 93784000, servers: 12 };
+  function fail() { render(window.EMERALD_DEMO ? DEMO : null); }
+  function poll() { fetch('/api/public/status').then(function (r) { return r.json(); }).then(render).catch(fail); }
   poll(); setInterval(poll, 8000); setInterval(tick, 1000);
 })();
