@@ -357,7 +357,9 @@
 .dev-tag img { width: 14px; height: 14px; border-radius: 3px; }
 
 /* ---- locked page: no selection, no sideways movement ---- */
-html, body { overflow-x: hidden; overscroll-behavior-x: none; max-width: 100%; }
+/* only html clips sideways overflow; body must stay a plain block, otherwise it becomes a second scroll container and vertical scrolling sticks */
+html { overflow-x: hidden; overscroll-behavior-x: none; }
+body { overflow-x: clip; max-width: 100%; }
 body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 img { -webkit-user-drag: none; user-drag: none; }
