@@ -76,7 +76,11 @@
       $('dev-dm-input').placeholder = 'Message @' + (handle || 'developer');
     }
     var tg = $('dev-tag');
-    if (ok && d.tag) { tg.textContent = d.tag; tg.hidden = false; } else { tg.hidden = true; }
+    if (ok && d.tag) {
+      tg.textContent = '';
+      if (d.tagBadge) { var bi = document.createElement('img'); bi.src = d.tagBadge; bi.alt = ''; bi.width = 14; bi.height = 14; tg.appendChild(bi); }
+      tg.appendChild(document.createTextNode(d.tag)); tg.hidden = false;
+    } else { tg.hidden = true; }
     var pl = $('dev-platform');
     if (ok && d.platform && status !== 'offline') { pl.textContent = PLAT[d.platform]; pl.hidden = false; } else { pl.hidden = true; }
     var text = LABEL[status] || 'Offline';

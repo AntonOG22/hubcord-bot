@@ -353,3 +353,5 @@
 .dev-btn-primary:hover { filter: brightness(1.08); background: linear-gradient(145deg, #6fe3b0, #34c98a); }
 .dev-spotify + .dev-act { margin-top: 12px; border-top: 1px solid rgba(255,255,255,.06); }
 .dev-dm input { border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+.dev-tag { display: inline-flex; align-items: center; gap: 4px; }
+.dev-tag img { width: 14px; height: 14px; border-radius: 3px; }

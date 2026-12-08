@@ -552,6 +552,7 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
           spotify: d.listening_to_spotify && d.spotify ? { song: d.spotify.song, artist: d.spotify.artist, album: d.spotify.album, art: d.spotify.album_art_url, start: d.spotify.timestamps && d.spotify.timestamps.start, end: d.spotify.timestamps && d.spotify.timestamps.end } : null,
           platform: d.active_on_discord_mobile ? 'mobile' : d.active_on_discord_desktop ? 'desktop' : d.active_on_discord_web ? 'web' : null,
           tag: u.primary_guild && u.primary_guild.tag ? u.primary_guild.tag : null,
+          tagBadge: u.primary_guild && u.primary_guild.badge && u.primary_guild.identity_guild_id ? `https://cdn.discordapp.com/guild-tag-badges/${u.primary_guild.identity_guild_id}/${u.primary_guild.badge}.png?size=64` : null,
           handle: u.username || null,
           activities: act.slice(0, 3).map((a) => ({ name: a.name, details: a.details || null, state: a.state || null, type: a.type })),
         };
