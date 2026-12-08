@@ -1,0 +1,5 @@
+# Emerald Hosting
+
+> Free Discord bot hosting. Up to 3 bots per account, Node.js and Python, browser editor, console, encrypted environment variables.
+
+- [Guide for AI assistants](/ai-guide.md): platform rules, limits, working example bots, error fixes and the HTTP API.

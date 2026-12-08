@@ -164,7 +164,7 @@ async function launch(b) {
   await report(b, 'installing');
   const bundle = await panel('GET', `/internal/bundle/${b.id}`).catch(() => null);
   if (!bundle) { release(b); return; }
-  b.rev = bundle.rev; b.runtime = bundle.runtime; b.env = bundle.env; b.slug = bundle.slug;
+  b.autoRestart = bundle.auto_restart !== false; b.rev = bundle.rev; b.runtime = bundle.runtime; b.env = bundle.env; b.slug = bundle.slug;
   if (!validStart(bundle.runtime, bundle.start_cmd)) { addLog(b, 'sys', 'Start command rejected.'); await report(b, 'error', 'Invalid start command'); release(b); return; }
   await writeFiles(b, bundle.files);
   b.logs = []; b.seq = b.seq || 0;
@@ -193,9 +193,9 @@ async function startProcess(b, startCmd) {
     pushLog(b, 'sys', `Process stopped (${why}).`);
     const now = Date.now();
     b.crashes = b.crashes.filter((t) => now - t < 600000); b.crashes.push(now);
-    if (b.killReason || b.crashes.length > 5) {
+    if (b.killReason || b.crashes.length > 5 || b.autoRestart === false) {
       b.restarts = b.crashes.length;
-      pushLog(b, 'sys', b.killReason ? `Stopped by the platform: ${b.killReason}.` : 'Crashed too many times. Fix the problem and press Start.');
+      pushLog(b, 'sys', b.killReason ? `Stopped by the platform: ${b.killReason}.` : b.autoRestart === false ? 'Auto-restart is off, so the bot stays stopped. Press Start to run it again.' : 'Crashed too many times. Fix the problem and press Start.');
       await report(b, 'crashed', b.killReason || `Crashed repeatedly (${why})`);
       return release(b);
     }
