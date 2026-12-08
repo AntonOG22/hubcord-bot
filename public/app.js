@@ -501,6 +501,12 @@ async function boot() {
     const res = await api('/api/me');
     if (!res.ok) return showScreen('landing');
     me = await res.json();
+    // Logged in: landing shows "Dashboard" instead of "Login with Discord".
+    document.querySelectorAll('#landing-screen a[href="/auth/login"]').forEach((a) => {
+      a.href = '/dashboard';
+      a.textContent = 'Dashboard';
+    });
+    if (!/^\/dashboard/.test(window.location.pathname)) return showScreen('landing');
     showScreen('picker');
     await loadPicker();
   } catch {

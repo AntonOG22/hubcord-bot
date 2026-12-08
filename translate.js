@@ -1,16 +1,15 @@
 // React with a country flag emoji on any message to get it translated —
-// opt-in per server, off by default. Uses the same Groq account/model as
-// aiAutomod.js (cheap, reliable rate limit), with its own hard timeout so a
-// slow/stuck translation call can never hang the reaction handler.
+// opt-in per server, off by default. Uses Google Translate (the keyless web
+// endpoint — no AI, no API key), with its own hard timeout so a slow/stuck
+// translation call can never hang the reaction handler.
 const { EmbedBuilder } = require('discord.js');
 const { makeGuildStore } = require('./guildStore');
 const { brandFooter } = require('./brand');
 
 const configStore = makeGuildStore('translate-config.json', () => ({ enabled: false }));
 
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const MODEL = 'openai/gpt-oss-20b';
-const TIMEOUT_MS = 15_000;
+const GOOGLE_URL = 'https://translate.googleapis.com/translate_a/single';
+const TIMEOUT_MS = 10_000;
 
 // Flag emoji -> language to translate into. Not exhaustive — covers the
 // languages people actually reach for, not literally every UN flag.
@@ -25,32 +24,50 @@ const FLAG_LANGUAGES = {
   '🇹🇭': 'Thai', '🇮🇩': 'Indonesian',
 };
 
+const LANGUAGE_CODES = {
+  'English': 'en',
+  'German': 'de',
+  'French': 'fr',
+  'Spanish': 'es',
+  'Italian': 'it',
+  'Portuguese': 'pt',
+  'Portuguese (Brazilian)': 'pt',
+  'Dutch': 'nl',
+  'Polish': 'pl',
+  'Russian': 'ru',
+  'Ukrainian': 'uk',
+  'Turkish': 'tr',
+  'Arabic': 'ar',
+  'Japanese': 'ja',
+  'Korean': 'ko',
+  'Chinese (Simplified)': 'zh-CN',
+  'Chinese (Traditional)': 'zh-TW',
+  'Hindi': 'hi',
+  'Swedish': 'sv',
+  'Norwegian': 'no',
+  'Danish': 'da',
+  'Finnish': 'fi',
+  'Greek': 'el',
+  'Czech': 'cs',
+  'Hungarian': 'hu',
+  'Romanian': 'ro',
+  'Vietnamese': 'vi',
+  'Thai': 'th',
+  'Indonesian': 'id',
+};
+
 async function translate(text, language) {
-  if (!process.env.GROQ_API_KEY) return null;
+  const code = LANGUAGE_CODES[language];
+  if (!code) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(GROQ_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          {
-            role: 'system',
-            content: `Translate the user's message to ${language}. Reply with only the translation, nothing else — no quotes, no explanation. If it's already in ${language}, just repeat it as-is.`,
-          },
-          { role: 'user', content: text.slice(0, 1500) },
-        ],
-        temperature: 0.2,
-        reasoning_effort: 'low',
-        reasoning_format: 'hidden',
-      }),
-    });
+    const url = `${GOOGLE_URL}?client=gtx&sl=auto&tl=${encodeURIComponent(code)}&dt=t&q=${encodeURIComponent(text.slice(0, 1500))}`;
+    const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) return null;
     const data = await res.json();
-    return data.choices?.[0]?.message?.content?.trim() || null;
+    const out = Array.isArray(data?.[0]) ? data[0].map((seg) => (seg && seg[0]) || '').join('').trim() : '';
+    return out || null;
   } catch (err) {
     console.error('Translate request failed:', err.message);
     return null;

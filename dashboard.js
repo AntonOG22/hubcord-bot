@@ -523,6 +523,19 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
     res.json(config);
   });
 
+  // Public, aggregate-only bot status for the landing page (no per-server data).
+  app.get('/api/public/status', (req, res) => {
+    res.set('Cache-Control', 'public, max-age=10');
+    const ready = typeof client.isReady === 'function' ? client.isReady() : !!client.user;
+    res.json({
+      online: ready,
+      ping: ready ? Math.round(client.ws.ping) : null,
+      uptimeMs: Date.now() - startedAt,
+      servers: ready ? client.guilds.cache.size : null,
+      checkedAt: Date.now(),
+    });
+  });
+
   // Public developer-presence card for the landing page. The browser cannot call
   // Lanyard directly (CSP connect-src is 'self'), so it is proxied + cached here.
   // Requires the developer to be in the Lanyard Discord server (discord.gg/lanyard).

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Emerald — Changelog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="icon" type="image/png" href="favicon-48.png" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="dashboard.css?v=11" />
+<link rel="stylesheet" href="landing.css?v=8" />
+<style>
+  .cl-page { position: relative; z-index: 1; max-width: 820px; margin: 0 auto; padding: 56px 28px 100px; }
+  .cl-page h1 { font-family: var(--font-display); font-size: 2.4rem; margin: 0 0 8px; letter-spacing: -0.03em; }
+  .cl-lead { color: var(--text-dim); margin: 0 0 40px; }
+  .cl-entry { display: grid; grid-template-columns: 150px 1fr; gap: 24px; margin-bottom: 26px; }
+  .cl-date { color: var(--text-dim); font-size: 0.9rem; font-weight: 600; padding-top: 22px; }
+  .cl-card { background: rgba(17,22,20,.85); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 22px 24px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .cl-card h2 { margin: 0 0 14px; font-family: var(--font-display); font-size: 1.25rem; }
+  .cl-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .cl-card li { display: flex; gap: 12px; align-items: baseline; line-height: 1.5; color: #d5ded9; font-size: 0.95rem; }
+  .cl-tag { flex: none; min-width: 74px; text-align: center; font-size: 0.68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; }
+  .cl-new { color: #3ecf8e; background: rgba(62,207,142,.14); }
+  .cl-improved { color: #5ab0ff; background: rgba(90,176,255,.14); }
+  .cl-fixed { color: #f0b132; background: rgba(240,177,50,.14); }
+  .cl-removed { color: #f0655f; background: rgba(240,101,95,.14); }
+  @media (max-width: 680px) { .cl-entry { grid-template-columns: 1fr; gap: 8px; } .cl-date { padding-top: 0; } .cl-card li { flex-direction: column; gap: 4px; } .cl-tag { align-self: flex-start; } }
+</style>
+</head>
+<body>
+
+  <div id="landing-screen" class="screen">
+    <nav class="landing-nav">
+      <div class="landing-brand"><img src="favicon.svg" class="brand-mark" alt="Emerald" />Emerald</div>
+      <a href="/" class="discord-login-btn nav-login-btn" style="background:var(--surface-3); color:var(--text); box-shadow:none;">Back to Emerald</a>
+    </nav>
+
+    <main class="cl-page">
+      <h1>Changelog</h1>
+      <p class="cl-lead">What's new in Emerald, newest first.</p>
+      <article class="cl-entry">
+        <div class="cl-date">December 8, 2026</div>
+        <div class="cl-card"><h2>A fresh look</h2><ul><li><span class="cl-tag cl-new">New</span><span>Brand-new landing page with an interactive dot-grid background, a live developer card and a live status section.</span></li><li><span class="cl-tag cl-new">New</span><span>Redesigned dashboard: pill tabs, glass cards, new headings and the real Emerald gem as logo and favicon.</span></li><li><span class="cl-tag cl-new">New</span><span>Redesigned VIP tab with a premium gold look, icon cards and a clear active banner.</span></li><li><span class="cl-tag cl-new">New</span><span>Live status on the start page: online state, ping, uptime and server count, straight from the bot.</span></li><li><span class="cl-tag cl-new">New</span><span>Changelog page (this one).</span></li><li><span class="cl-tag cl-new">New</span><span>When you're logged in, the start page now shows a Dashboard button instead of Login with Discord.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>The dashboard uptime now ticks live every second.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>Auto-Translate now uses Google Translate instead of AI. React with a flag emoji to translate a message — no API key needed.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>Settings that belong to a switch (join/leave messages, escalating punishments, raid slowmode, ban appeals and more) now fold away while the switch is off.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>Dark role colors are lightened so role chips stay readable on the dark theme.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>Stream Alerts use the real Twitch and YouTube logos.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>The Emerald AI widget got a redesign; the search and AI areas no longer use emojis.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>Better mobile layout for the top bar, and the whole site is locked against accidental zooming and sideways scrolling.</span></li><li><span class="cl-tag cl-removed">Removed</span><span>The Twitch Bot link in the dashboard top bar.</span></li><li><span class="cl-tag cl-removed">Removed</span><span>The Twitch Chat Bridge is switched off for now and shown as currently unavailable.</span></li><li><span class="cl-tag cl-removed">Removed</span><span>AI features (Emerald AI chat, AI Automod, AI persona, AI ticket summaries) are marked as under construction.</span></li></ul></div>
+      </article>
+      <article class="cl-entry">
+        <div class="cl-date">December 7, 2026</div>
+        <div class="cl-card"><h2>Music and hosting</h2><ul><li><span class="cl-tag cl-fixed">Fixed</span><span>Music commands are temporarily unavailable. They report that clearly instead of failing silently.</span></li><li><span class="cl-tag cl-fixed">Fixed</span><span>Purge now deletes in the right batch size and reports the correct number of deleted messages.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>Faster, more reliable song lookups with a time limit on every search.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>Emerald now runs on its new hosting address; the retired one no longer starts the bot.</span></li></ul></div>
+      </article>
+      <article class="cl-entry">
+        <div class="cl-date">September 16, 2026</div>
+        <div class="cl-card"><h2>Tickets and games</h2><ul><li><span class="cl-tag cl-new">New</span><span>VIP: generated leaderboard and server-stats cards.</span></li><li><span class="cl-tag cl-new">New</span><span>Play tic-tac-toe and Imposter against Emerald itself.</span></li><li><span class="cl-tag cl-fixed">Fixed</span><span>No more ghost tickets: pending saves are flushed when the bot shuts down, and the ticket menu resets after use.</span></li><li><span class="cl-tag cl-fixed">Fixed</span><span>Fixed duplicate ticket creation.</span></li><li><span class="cl-tag cl-improved">Improved</span><span>The bot now disconnects from Discord immediately on shutdown.</span></li></ul></div>
+      </article>
+      <article class="cl-entry">
+        <div class="cl-date">September 15, 2026</div>
+        <div class="cl-card"><h2>VIP arrives</h2><ul><li><span class="cl-tag cl-new">New</span><span>VIP link system: unlock VIP for a server with a one-time link.</span></li><li><span class="cl-tag cl-new">New</span><span>VIP badges, command aliases, scheduled announcements, saved playlists, 24/7 voice mode, ticket ratings and analytics export.</span></li><li><span class="cl-tag cl-new">New</span><span>VIP rank cards and welcome/leave banners, generated on the fly.</span></li><li><span class="cl-tag cl-new">New</span><span>VIP ticket panel editing, a gold dashboard theme and nicer level-up cards.</span></li><li><span class="cl-tag cl-new">New</span><span>!meme command, with the aliases !memes and !randommeme.</span></li><li><span class="cl-tag cl-fixed">Fixed</span><span>Fixed the VIP rank card never being sent on some servers.</span></li><li><span class="cl-tag cl-fixed">Fixed</span><span>Security fixes: argument injection in song lookups and a logout that could be triggered by a link.</span></li></ul></div>
+      </article>
+      <article class="cl-entry">
+        <div class="cl-date">September 13, 2026</div>
+        <div class="cl-card"><h2>Appeals, summaries and translation</h2><ul><li><span class="cl-tag cl-new">New</span><span>Ban appeals: banned members get a DM with a link to appeal after logging in with Discord.</span></li><li><span class="cl-tag cl-new">New</span><span>Flag-emoji auto-translate (opt-in per server).</span></li><li><span class="cl-tag cl-new">New</span><span>AI summaries when a ticket closes.</span></li><li><span class="cl-tag cl-new">New</span><span>Server Preview for the owner: a Discord-shaped view of any server, including embeds, buttons and mentions.</span></li><li><span class="cl-tag cl-fixed">Fixed</span><span>Fixed the appeal page not loading on appeal links.</span></li><li><span class="cl-tag cl-fixed">Fixed</span><span>Security audit: fixed a cross-site scripting issue in how the dashboard escaped text.</span></li></ul></div>
+      </article>
+      <article class="cl-entry">
+        <div class="cl-date">September 12, 2026</div>
+        <div class="cl-card"><h2>Custom icons</h2><ul><li><span class="cl-tag cl-new">New</span><span>Emerald's own custom emoji are uploaded automatically on startup and used in every icon category.</span></li><li><span class="cl-tag cl-new">New</span><span>!customicons (admin only) lists every custom emoji with its name.</span></li></ul></div>
+      </article>
+    </main>
+
+    <div class="landing-footer">
+      <div class="landing-footer-links">
+        <a href="/">Home</a>
+        <span aria-hidden="true">·</span>
+        <a href="/changelog.html">Changelog</a>
+        <span aria-hidden="true">·</span>
+        <a href="/terms.html">Terms of Service</a>
+      </div>
+      <div>Emerald — not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</div>
+    </div>
+  </div>
+
+<script src="dots.js?v=1"></script>
+<script src="lock.js?v=1"></script>
+</body>
+</html>

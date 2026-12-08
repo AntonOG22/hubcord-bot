@@ -12,8 +12,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="stylesheet" href="style.css?v=4" />
-<link rel="stylesheet" href="landing.css?v=6" />
-<link rel="stylesheet" href="dashboard.css?v=10" />
+<link rel="stylesheet" href="landing.css?v=8" />
+<link rel="stylesheet" href="dashboard.css?v=11" />
 </head>
 <body>
 
@@ -29,6 +29,8 @@
         <div class="lp-links">
           <a href="#features">Features</a>
           <a href="#security">Security</a>
+          <a href="#status">Status</a>
+          <a href="/changelog.html">Changelog</a>
           <a href="/terms.html">Terms</a>
         </div>
         <div class="lp-nav-cta">
@@ -94,6 +96,24 @@
         <div class="lp-note">What Administrator access does <strong>not</strong> mean: it doesn't give Emerald — or anyone using the dashboard — access to any server you haven't explicitly logged into and been confirmed by Discord to manage. Every dashboard action is still re-verified live against your actual Discord permissions on every request (see the <a href="/terms.html">Terms</a> for the full breakdown). You can always review or remove the bot's role and its permissions directly in your own Discord server settings at any time.</div>
       </section>
 
+      <section class="lp-section lp-status" id="status">
+        <div class="lp-head lp-head-narrow"><span>Status</span><h2>Is Emerald up right now?</h2><p>Live from the bot itself, refreshed every few seconds.</p></div>
+        <div class="st-card" id="st-card" data-state="loading">
+          <div class="st-top">
+            <span class="st-pulse"></span>
+            <div><strong id="st-title">Checking…</strong><div class="st-sub" id="st-sub">Contacting the bot</div></div>
+            <span class="st-time" id="st-time"></span>
+          </div>
+          <div class="st-grid">
+            <div class="st-item"><span>Discord gateway</span><b id="st-gw">—</b><i data-k="gw"></i></div>
+            <div class="st-item"><span>Dashboard</span><b id="st-dash">—</b><i data-k="dash"></i></div>
+            <div class="st-item"><span>Ping</span><b id="st-ping">—</b></div>
+            <div class="st-item"><span>Uptime</span><b id="st-up">—</b></div>
+            <div class="st-item"><span>Servers</span><b id="st-srv">—</b></div>
+          </div>
+        </div>
+      </section>
+
       <section class="lp-section lp-dev" id="developer">
         <div class="lp-head lp-head-narrow"><span>Developer</span><h2>Built and run by one person</h2><p>Questions or feedback? Here's the developer, live from Discord.</p></div>
         <div class="dev-card" id="dev-card" data-status="offline" data-uid="1496498092004868279">
@@ -133,7 +153,7 @@
       </section>
 
       <footer class="lp-footer">
-        <div class="lp-footer-links"><a href="/terms.html">Terms of Service</a><span aria-hidden="true">·</span><a href="/terms.html#privacy">Privacy</a></div>
+        <div class="lp-footer-links"><a href="/changelog.html">Changelog</a><span aria-hidden="true">·</span><a href="/terms.html">Terms of Service</a><span aria-hidden="true">·</span><a href="/terms.html#privacy">Privacy</a></div>
         <div>Emerald — not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</div>
       </footer>
     </div>
@@ -605,11 +625,10 @@
             <p id="verification-feedback" class="feedback-text"></p>
           </section>
 
-          <section class="card feature-unavailable">
-            <h2>Auto-Translate <span class="unavail-chip">Under construction</span></h2>
-            <p class="unavail-note">Auto-Translate uses AI and is under construction right now. It'll be back soon.</p>
-            <div class="unavail-body" inert aria-disabled="true">
-            <p class="muted small">React with a country flag emoji on any message to get it translated and posted as a reply — off by default.</p>
+          <section class="card">
+            <h2>Auto-Translate</h2>
+            
+            <p class="muted small">React with a country flag emoji on any message to get it translated (via Google Translate) and posted as a reply — off by default.</p>
             <div class="toggle-row">
               <span class="toggle-label">Enabled</span>
               <label class="toggle-switch">
@@ -619,7 +638,6 @@
             </div>
             <button id="translate-save-btn" class="secondary-button">Save</button>
             <p id="translate-feedback" class="feedback-text"></p>
-          </div>
           </section>
 
         </div>
@@ -1877,8 +1895,9 @@
   </div>
 
   <script src="dots.js?v=1"></script>
-  <script src="devcard.js?v=4"></script>
-  <script src="app.js?v=13"></script>
+  <script src="devcard.js?v=5"></script>
+  <script src="status.js?v=1"></script>
+  <script src="app.js?v=14"></script>
   <script src="collapse.js?v=1"></script>
 <script src="lock.js?v=1"></script>
 </body>
