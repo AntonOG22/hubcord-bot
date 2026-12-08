@@ -28,6 +28,7 @@
   // cursor glow
   var cur = $('#x-cursor');
   window.addEventListener('mousemove', function (e) {
+    if (reduce) return;
     cur.style.opacity = 1;
     cur.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
   }, { passive: true });
@@ -54,7 +55,13 @@
     frameUpdate();
   });
   stage.addEventListener('mouseleave', function () { mx = my = 0; frameUpdate(); });
-  window.addEventListener('scroll', function () { nav.classList.toggle('scrolled', window.scrollY > 24); frameUpdate(); }, { passive: true });
+  var tick = false;
+  window.addEventListener('scroll', function () {
+    if (tick) return; tick = true;
+    requestAnimationFrame(function () { tick = false; nav.classList.toggle('scrolled', window.scrollY > 24); if (inView) frameUpdate(); });
+  }, { passive: true });
+  var inView = true;
+  new IntersectionObserver(function (es) { inView = es[0].isIntersecting; }, { rootMargin: '200px' }).observe(stage);
   frameUpdate();
 
   // spotlight cards
