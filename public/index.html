@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="stylesheet" href="style.css?v=4" />
 <link rel="stylesheet" href="landing.css?v=6" />
-<link rel="stylesheet" href="dashboard.css?v=7" />
+<link rel="stylesheet" href="dashboard.css?v=8" />
 </head>
 <body>
 
@@ -1829,7 +1829,7 @@
         <div class="ai-avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg></div>
         <div class="ai-head-text">
           <div class="ai-panel-title">Emerald AI</div>
-          <div class="ai-panel-sub"><i></i>Can do anything you can do here</div>
+          <div class="ai-panel-sub ai-sub-off"><i></i>Under construction</div>
         </div>
         <button id="ai-close-btn" class="ai-close-btn" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
@@ -1847,7 +1847,12 @@
         <option value="canopylabs/orpheus-v1-english">orpheus-v1-english</option>
         <option value="canopylabs/orpheus-arabic-saudi">orpheus-arabic-saudi</option>
       </select>
-      <div id="ai-messages" class="ai-messages">
+      <div class="ai-unavail" role="status">
+        <div class="ai-unavail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L3.5 17.5a2 2 0 002.8 2.8l5.8-5.8a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.8-2.4z"/></svg></div>
+        <h3>Not available right now</h3>
+        <p>Emerald AI is currently being worked on. It'll be back soon.</p>
+      </div>
+      <div id="ai-messages" class="ai-messages" inert>
         <div class="ai-msg ai-msg-assistant">Hi, I can create panels, moderate members, change settings and send messages — anything this dashboard can do. What do you need?</div>
         <div id="ai-suggestions" class="ai-suggestions">
           <button type="button" data-prompt="Create a ticket panel called Support">Create a ticket panel</button>
@@ -1855,8 +1860,8 @@
           <button type="button" data-prompt="Send an announcement to the announcements channel">Send an announcement</button>
         </div>
       </div>
-      <form id="ai-form" class="ai-form">
-        <input id="ai-input" type="text" placeholder="Ask Emerald AI to do something…" autocomplete="off" aria-label="Message Emerald AI" />
+      <form id="ai-form" class="ai-form" inert>
+        <input id="ai-input" type="text" disabled placeholder="Emerald AI is under construction…" autocomplete="off" aria-label="Message Emerald AI" />
         <button type="submit" class="ai-send-btn" id="ai-send-btn" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
     </div>
@@ -1864,7 +1869,7 @@
 
   <script src="dots.js?v=1"></script>
   <script src="devcard.js?v=4"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
   <script src="collapse.js?v=1"></script>
 <script src="lock.js?v=1"></script>
 </body>

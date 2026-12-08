@@ -4889,7 +4889,7 @@ function setAiOpen(open) {
   aiPanel.classList.toggle('hidden', !open);
   aiToggleBtn.classList.toggle('open', open);
   aiToggleBtn.setAttribute('aria-label', open ? 'Close Emerald AI' : 'Open Emerald AI');
-  if (open) aiInput.focus();
+  if (open && !aiInput.disabled) aiInput.focus();
 }
 
 aiToggleBtn.addEventListener('click', () => setAiOpen(aiPanel.classList.contains('hidden')));
