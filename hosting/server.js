@@ -154,6 +154,15 @@ app.get('/api/me', wrap(async (req, res) => {
   if (!u || u.banned) { req.session = null; return res.status(401).json({ error: 'login_required' }); }
   res.json({ id: u.id, username: u.username, avatar: u.avatar, admin: ADMINS.has(u.id), limits: { bots: 3, memoryMb: Number(process.env.BOT_MEM_MB) || 128 } });
 }));
+let platCache = { t: 0, v: null };
+app.get('/api/platform', wrap(async (req, res) => {
+  if (Date.now() - platCache.t > 5000) {
+    let v = { available: false };
+    try { const i = await runner('GET', '/info', undefined, 2500); v = { available: true, slots: i.max, running: i.running }; } catch {}
+    platCache = { t: Date.now(), v };
+  }
+  res.json(platCache.v);
+}));
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // ---------- bots ----------
@@ -308,6 +317,32 @@ app.post('/api/bots/:id/token-check', requireUser, requireCookie, loadBot, limit
     res.json({ ok: true, id: String(u.id), name: u.username, avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64` : null });
   } catch { res.json({ ok: false, reason: 'unavailable' }); }
 }));
+app.get('/api/bots/:id/dash-stats', requireUser, loadBot, (req, res) => res.json(dash.stats(req.bot.slug)));
+
+// search text inside the bot's files (case-insensitive), capped
+app.get('/api/bots/:id/search', requireUser, loadBot, wrap(async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 80).toLowerCase();
+  if (q.length < 2) return res.status(400).json({ error: 'Type at least 2 characters.' });
+  const out = [];
+  for (const f of await db('h_files_get', { bot_id: req.bot.id })) {
+    const lines = f.content.split('\n');
+    for (let i = 0; i < lines.length && out.length < 60; i++) if (lines[i].toLowerCase().includes(q)) out.push({ path: f.path, line: i + 1, text: lines[i].trim().slice(0, 160) });
+    if (out.length >= 60) break;
+  }
+  res.json(out);
+}));
+
+// send a test message to the saved crash-alert webhook
+const limitHook = rateLimit({ windowMs: 10 * 60000, limit: 6, keyGenerator: (r) => r.user?.id || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'Please wait a few minutes before testing again.' } });
+app.post('/api/bots/:id/webhook-test', requireUser, requireCookie, loadBot, limitHook, wrap(async (req, res) => {
+  if (!req.bot.webhook_enc) return res.status(400).json({ error: 'No webhook is saved yet.' });
+  let url; try { url = decrypt(req.bot.webhook_enc); } catch { return res.status(400).json({ error: 'The saved webhook could not be read. Save it again.' }); }
+  if (!/^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\//.test(url)) return res.status(400).json({ error: 'Bad webhook.' });
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000), body: JSON.stringify({ username: 'Emerald Hosting', allowed_mentions: { parse: [] }, content: `✅ Test alert for **${String(req.bot.name).slice(0, 40)}**. If you can read this, crash alerts work.` }) }).catch(() => null);
+  if (!r || !r.ok) return res.status(502).json({ error: 'Discord did not accept the webhook. Is it still valid?' });
+  res.json({ ok: true });
+}));
+
 app.get('/api/bots/:id/export', requireUser, loadBot, wrap(async (req, res) => {
   const files = await db('h_files_get', { bot_id: req.bot.id });
   res.set({ 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${req.bot.slug}.zip"` });

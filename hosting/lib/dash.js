@@ -33,6 +33,9 @@ module.exports = function mountDash(app, o) {
   const portCache = new Map(); // bot id -> { port, exp }
   const conc = new Map(); // slug -> open requests
   const rate = new Map(); // slug -> { t, n }
+  const stats = new Map(); // slug -> { since, hits, users:Set, offline }
+  const stat = (slug) => { let s = stats.get(slug); if (!s) { s = { since: Date.now(), hits: 0, users: new Set(), logins: 0, offline: 0 }; stats.set(slug, s); if (stats.size > 2000) stats.delete(stats.keys().next().value); } return s; };
+  o.stats = (slug) => { const s = stats.get(slug); return s ? { since: s.since, hits: s.hits, visitors: s.users.size, logins: s.logins, offline: s.offline } : { since: Date.now(), hits: 0, visitors: 0, logins: 0, offline: 0 }; };
 
   setInterval(() => {
     const now = Date.now();
@@ -172,6 +175,7 @@ h1{margin:0 0 10px;font-size:1.4rem}p{color:#93a39b;line-height:1.6;font-size:.9
       let sid = cookies(req).ehd;
       let s = sid && sessions.get(sid);
       if (!s) { sid = crypto.randomBytes(24).toString('hex'); s = { by: {}, exp: 0 }; sessions.set(sid, s); if (sessions.size > 20000) sessions.delete(sessions.keys().next().value); }
+      stat(st.slug).logins++;
       s.by[st.slug] = user; s.exp = Date.now() + 12 * 3600 * 1000;
       setCookie(res, 'ehd', sid, 12 * 3600, '/d');
       res.set('cache-control', 'no-store');
@@ -213,6 +217,7 @@ h1{margin:0 0 10px;font-size:1.4rem}p{color:#93a39b;line-height:1.6;font-size:.9
     }
 
     const port = await getPort(bot);
+    if (!port) { stat(slug).offline++; }
     if (!port) return page(res, 503, 'Dashboard offline', `<h1>${esc(bot.name)} is offline</h1><p>The bot is not running, so its dashboard is not available. If you own this bot, press Start in your panel.</p>`);
 
     const now = Date.now(), r = rate.get(slug) || { t: now, n: 0 };
@@ -223,6 +228,7 @@ h1{margin:0 0 10px;font-size:1.4rem}p{color:#93a39b;line-height:1.6;font-size:.9
     const cl = Number(req.headers['content-length'] || 0);
     if (cl > MAX_BODY) return res.status(413).send('Request too large');
 
+    { const st2 = stat(slug); st2.hits++; if (user && st2.users.size < 5000) st2.users.add(user.id); }
     conc.set(slug, open + 1);
     let done = false;
     const finish = () => { if (!done) { done = true; conc.set(slug, Math.max(0, (conc.get(slug) || 1) - 1)); } };
