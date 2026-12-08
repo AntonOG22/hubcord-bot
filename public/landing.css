@@ -318,3 +318,38 @@
 .dev-sep { height: 1px; background: rgba(255,255,255,.08); margin: 14px 0; }
 .dev-section-title { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #c9d3ce; }
 .dev-activity { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; color: #e6ede9; line-height: 1.4; word-break: break-word; }
+
+/* ---- developer card v2 ---- */
+.dev-card { max-width: 380px; }
+.dev-top { display: flex; align-items: flex-end; justify-content: space-between; }
+.dev-platform { font-size: 11px; color: #9aa7a0; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.05); margin-bottom: 6px; }
+.dev-tag { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,.08); color: #d4dcd8; }
+.dev-handle { font-size: 13px; color: #9aa7a0; margin-top: 1px; }
+.dev-panel { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); }
+.dev-about { margin: 6px 0 0; font-size: 13px; color: #d9e2dd; line-height: 1.5; }
+.dev-mt { margin-top: 12px; }
+.dev-act { padding: 8px 0; font-size: 13px; color: #e6ede9; }
+.dev-act + .dev-act { border-top: 1px solid rgba(255,255,255,.06); }
+.dev-act-name { font-weight: 700; }
+.dev-act-sub { color: #9aa7a0; font-size: 12px; }
+.dev-act-idle { color: #9aa7a0; }
+.dev-spotify { display: flex; gap: 12px; margin-top: 8px; }
+.dev-art { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; flex: none; }
+.dev-sp-info { min-width: 0; flex: 1; }
+.dev-sp-song { font-weight: 700; font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-sp-sub { font-size: 12px; color: #9aa7a0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); margin-top: 8px; overflow: hidden; }
+.dev-bar i { display: block; height: 100%; width: 0; background: #1db954; border-radius: 4px; transition: width 1s linear; }
+.dev-times { display: flex; justify-content: space-between; font-size: 10px; color: #9aa7a0; margin-top: 3px; }
+.dev-dm { display: flex; gap: 8px; margin-top: 14px; padding: 4px 4px 4px 14px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); align-items: center; }
+.dev-dm:focus-within { border-color: var(--accent); }
+.dev-dm input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; font-size: 13px; padding: 9px 0; }
+.dev-dm button { width: 34px; height: 34px; border-radius: 9px; border: 0; cursor: pointer; display: grid; place-items: center; color: #04140c; background: var(--accent); }
+.dev-dm button svg { width: 16px; height: 16px; }
+.dev-actions { display: flex; gap: 8px; margin-top: 10px; }
+.dev-btn { flex: 1; text-align: center; padding: 10px 12px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; color: #e6ede9; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); text-decoration: none; }
+.dev-btn:hover { background: rgba(255,255,255,.1); }
+.dev-btn-primary { color: #04140c; background: linear-gradient(145deg, #6fe3b0, #34c98a); border: 0; }
+.dev-btn-primary:hover { filter: brightness(1.08); background: linear-gradient(145deg, #6fe3b0, #34c98a); }
+.dev-spotify + .dev-act { margin-top: 12px; border-top: 1px solid rgba(255,255,255,.06); }
+.dev-dm input { border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }

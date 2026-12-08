@@ -149,7 +149,7 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-          imgSrc: ["'self'", 'data:', 'https://cdn.discordapp.com', 'https://media.discordapp.net', ...(supabaseOrigin ? [supabaseOrigin] : [])],
+          imgSrc: ["'self'", 'data:', 'https://cdn.discordapp.com', 'https://media.discordapp.net', 'https://i.scdn.co', ...(supabaseOrigin ? [supabaseOrigin] : [])],
           connectSrc: ["'self'"],
           frameAncestors: ["'none'"],
           baseUri: ["'self'"],
@@ -549,7 +549,11 @@ function startDashboard(client, { port, clientId, clientSecret, sessionSecret, p
           avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : null,
           customStatus: custom ? { text: custom.state || '', emoji: custom.emoji ? custom.emoji.name : null } : null,
           activity: act[0] ? { name: act[0].name, details: act[0].details || null, state: act[0].state || null, type: act[0].type } : null,
-          spotify: d.listening_to_spotify && d.spotify ? { song: d.spotify.song, artist: d.spotify.artist } : null,
+          spotify: d.listening_to_spotify && d.spotify ? { song: d.spotify.song, artist: d.spotify.artist, album: d.spotify.album, art: d.spotify.album_art_url, start: d.spotify.timestamps && d.spotify.timestamps.start, end: d.spotify.timestamps && d.spotify.timestamps.end } : null,
+          platform: d.active_on_discord_mobile ? 'mobile' : d.active_on_discord_desktop ? 'desktop' : d.active_on_discord_web ? 'web' : null,
+          tag: u.primary_guild && u.primary_guild.tag ? u.primary_guild.tag : null,
+          handle: u.username || null,
+          activities: act.slice(0, 3).map((a) => ({ name: a.name, details: a.details || null, state: a.state || null, type: a.type })),
         };
       }
       devPresenceCache = { at: Date.now(), body };
