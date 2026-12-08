@@ -9,241 +9,325 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="icon" href="logo.png" />
 <style>
-:root{--bg:#050908;--ac:#3ecf8e;--ac2:#7af0c0;--cy:#3be0d2;--tx:#eef5f1;--dim:#93a39b;--card:rgba(15,22,19,.72);--bd:rgba(255,255,255,.09);--red:#f0655f;--yel:#f0b132;--blue:#7ab8ff}
+:root{--bg:#050908;--panel:#0b110e;--ac:#3ecf8e;--ac2:#7af0c0;--tx:#eef5f1;--dim:#93a39b;--mut:#6e7d76;--card:rgba(15,22,19,.78);--bd:rgba(255,255,255,.09);--red:#f0655f;--yel:#f0b132;--blue:#7ab8ff;--vio:#b48cff}
 *{box-sizing:border-box}html{scroll-behavior:smooth;overflow-x:hidden}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-h1,h2,h3,.brand,.btn{font-family:Manrope,sans-serif}a{color:inherit;text-decoration:none}
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(60vmax 40vmax at 12% -8%,rgba(18,168,106,.28),transparent 70%),radial-gradient(50vmax 40vmax at 100% 20%,rgba(11,107,102,.28),transparent 70%),radial-gradient(40vmax 30vmax at 50% 110%,rgba(53,224,161,.12),transparent 70%)}
-body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1.4px);background-size:28px 28px;mask-image:radial-gradient(ellipse at 50% 20%,#000,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 20%,#000,transparent 75%)}
-main,nav,footer,.ribbon{position:relative;z-index:2}
-.ribbon{text-align:center;padding:9px 12px;font-size:.8rem;color:#04140c;background:linear-gradient(90deg,var(--ac2),var(--ac));font-weight:700;font-family:Manrope}
-nav{position:sticky;top:12px;z-index:50;display:flex;align-items:center;gap:26px;width:max-content;max-width:calc(100% - 24px);margin:14px auto 0;padding:8px 10px 8px 18px;border-radius:999px;background:rgba(10,15,13,.88);border:1px solid var(--bd)}
-.brand{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.brand img{width:26px;height:26px}.brand small{font-weight:600;color:var(--ac);font-size:.78rem;padding:2px 8px;border-radius:99px;background:rgba(62,207,142,.12);border:1px solid rgba(62,207,142,.3)}
+h1,h2,h3,h4,.brand,.btn{font-family:Manrope,sans-serif}a{color:inherit;text-decoration:none}button{font-family:inherit}
+.hidden{display:none!important}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(60vmax 40vmax at 12% -8%,rgba(18,168,106,.26),transparent 70%),radial-gradient(50vmax 40vmax at 100% 20%,rgba(11,107,102,.26),transparent 70%)}
+body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.4px);background-size:28px 28px;mask-image:radial-gradient(ellipse at 50% 15%,#000,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 15%,#000,transparent 75%)}
+#landing,#login,#app{position:relative;z-index:2}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:700;border-radius:999px;cursor:pointer;border:0;white-space:nowrap;transition:transform .2s,box-shadow .2s,background .2s;font-size:.95rem;padding:12px 22px}
+.btn-p{color:#04140c;background:linear-gradient(135deg,#7af0c0,#2fc486);box-shadow:0 10px 30px -8px rgba(62,207,142,.7),inset 0 1px 0 rgba(255,255,255,.5)}.btn-p:hover{transform:translateY(-2px)}
+.btn-g{color:#fff;background:rgba(255,255,255,.06);border:1px solid var(--bd)}.btn-g:hover{background:rgba(255,255,255,.12)}
+.btn-d{color:var(--red);background:rgba(240,101,95,.08);border:1px solid rgba(240,101,95,.35)}.btn-d:hover{background:rgba(240,101,95,.16)}
+.sm{padding:8px 14px;font-size:.82rem}.lg{padding:16px 28px;font-size:1.02rem}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;cursor:pointer}.brand img{width:26px;height:26px}.brand small{font-weight:600;color:var(--ac);font-size:.74rem;padding:2px 8px;border-radius:99px;background:rgba(62,207,142,.12);border:1px solid rgba(62,207,142,.3)}
+.ribbon{position:relative;z-index:3;text-align:center;padding:8px 12px;font-size:.78rem;color:#04140c;background:linear-gradient(90deg,var(--ac2),var(--ac));font-weight:700;font-family:Manrope}
+/* ===== landing ===== */
+nav.top{position:sticky;top:12px;z-index:50;display:flex;align-items:center;gap:26px;width:max-content;max-width:calc(100% - 24px);margin:14px auto 0;padding:8px 10px 8px 18px;border-radius:999px;background:rgba(10,15,13,.9);border:1px solid var(--bd)}
 .links{display:flex;gap:20px;font-size:.88rem;color:var(--dim)}.links a:hover{color:#fff}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:700;border-radius:999px;cursor:pointer;border:0;white-space:nowrap;transition:transform .2s,box-shadow .2s,background .2s;font-size:.95rem}
-.btn-p{color:#04140c;background:linear-gradient(135deg,#7af0c0,#2fc486);box-shadow:0 10px 34px -8px rgba(62,207,142,.7),inset 0 1px 0 rgba(255,255,255,.5)}.btn-p:hover{transform:translateY(-2px);box-shadow:0 16px 44px -8px rgba(62,207,142,.9)}
-.btn-g{color:#fff;background:rgba(255,255,255,.06);border:1px solid var(--bd)}.btn-g:hover{background:rgba(255,255,255,.12);transform:translateY(-2px)}
-.sm{padding:9px 16px;font-size:.84rem}.lg{padding:16px 28px;font-size:1.02rem}
-section{max-width:1160px;margin:0 auto;padding:84px 22px}
-.head{text-align:center;margin-bottom:50px}.head span{font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ac)}
-.head h2{font-size:clamp(2rem,4.4vw,3.1rem);line-height:1.08;letter-spacing:-.035em;margin:12px 0 10px}.head p{color:var(--dim);max-width:600px;margin:0 auto;line-height:1.6}
-/* hero */
-.hero{text-align:center;padding-top:90px}
+section.s{max-width:1100px;margin:0 auto;padding:76px 22px}
+.head{text-align:center;margin-bottom:44px}.head span{font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ac)}.head h2{font-size:clamp(1.9rem,4.2vw,3rem);line-height:1.08;letter-spacing:-.035em;margin:12px 0 10px}.head p{color:var(--dim);max-width:580px;margin:0 auto;line-height:1.6}
+.hero{text-align:center;padding-top:84px}
 .pill{display:inline-flex;gap:9px;align-items:center;padding:7px 15px;border-radius:99px;font-size:.82rem;color:var(--ac2);background:rgba(62,207,142,.08);border:1px solid rgba(62,207,142,.25)}.pill i{width:7px;height:7px;border-radius:50%;background:var(--ac)}
-.hero h1{font-size:clamp(2.6rem,7vw,5.4rem);line-height:1.02;letter-spacing:-.045em;margin:22px 0 20px;font-weight:800}
+.hero h1{font-size:clamp(2.6rem,7vw,5.2rem);line-height:1.02;letter-spacing:-.045em;margin:22px 0 20px;font-weight:800}
 .grad{background:linear-gradient(100deg,#7af0c0,#3ecf8e 45%,#3be0d2);-webkit-background-clip:text;background-clip:text;color:transparent}
-.lead{max-width:660px;margin:0 auto 32px;color:var(--dim);font-size:1.1rem;line-height:1.65}
+.lead{max-width:640px;margin:0 auto 30px;color:var(--dim);font-size:1.08rem;line-height:1.65}
 .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
-.trust{margin-top:26px;color:#6e7d76;font-size:.85rem;display:flex;gap:22px;justify-content:center;flex-wrap:wrap}.trust b{color:var(--ac2)}
-/* console */
-.win{max-width:1000px;margin:70px auto 0;border-radius:20px;overflow:hidden;background:#09100d;border:1px solid rgba(255,255,255,.12);box-shadow:0 60px 120px -30px rgba(0,0,0,.9),0 0 140px -30px rgba(62,207,142,.4);text-align:left}
-.bar{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#0e1512;border-bottom:1px solid rgba(255,255,255,.07)}.bar i{width:11px;height:11px;border-radius:50%}.bar i:nth-child(1){background:#ff5f57}.bar i:nth-child(2){background:#febc2e}.bar i:nth-child(3){background:#28c840}.bar em{margin-left:10px;font:500 .76rem 'JetBrains Mono',monospace;color:#6e7d76;font-style:normal}
-.dash{display:grid;grid-template-columns:200px 1fr;min-height:400px}
-.side{padding:16px 12px;border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:4px;font-size:.86rem;color:var(--dim)}
-.side b{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:10px;font-weight:600}.side b.on{background:rgba(62,207,142,.12);color:var(--ac2)}
-.side .lbl{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#566159;margin:12px 11px 4px}
-.pane{padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.ptop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ptop h3{margin:0;font-size:1.15rem}.status{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:700;color:var(--ac2);padding:4px 11px;border-radius:99px;background:rgba(62,207,142,.1);border:1px solid rgba(62,207,142,.3)}.status i{width:7px;height:7px;border-radius:50%;background:var(--ac);animation:pulse 2s infinite}
-@keyframes pulse{70%{box-shadow:0 0 0 7px transparent}0%{box-shadow:0 0 0 0 var(--ac)}}
-.ptop .act{margin-left:auto;display:flex;gap:8px}.mini{padding:7px 13px;border-radius:9px;font:700 .78rem Manrope;border:1px solid var(--bd);background:rgba(255,255,255,.05);color:#fff;cursor:pointer}.mini.rd{color:var(--red);border-color:rgba(240,101,95,.35)}.mini.gr{color:#04140c;background:var(--ac);border:0}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.st{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}.st span{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:#8a958f;font-weight:700}.st b{display:block;font:800 1.3rem Manrope;margin-top:4px}.st svg{width:100%;height:28px;margin-top:4px}
-.term{flex:1;min-height:170px;max-height:190px;overflow:hidden;border-radius:12px;background:#060b09;border:1px solid rgba(255,255,255,.07);padding:12px 14px;font:400 .78rem/1.65 'JetBrains Mono',monospace;color:#b9c8c0;display:flex;flex-direction:column;justify-content:flex-end}
-.term .t{color:#566159}.term .ok{color:var(--ac)}.term .w{color:var(--yel)}.term .b{color:var(--blue)}
-.term .cur{display:inline-block;width:7px;height:13px;background:var(--ac);vertical-align:-2px;animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:0}}
-/* steps */
+.trust{margin-top:24px;color:var(--mut);font-size:.85rem;display:flex;gap:22px;justify-content:center;flex-wrap:wrap}.trust b{color:var(--ac2)}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.card{position:relative;padding:28px;border-radius:22px;background:var(--card);border:1px solid var(--bd);transition:transform .25s,border-color .25s}.card:hover{transform:translateY(-4px);border-color:rgba(62,207,142,.35)}
-.card b.n{font:800 3rem Manrope;letter-spacing:-.05em;background:linear-gradient(180deg,var(--ac2),transparent 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.card h3{margin:6px 0;font-size:1.2rem}.card p{margin:0;color:var(--dim);line-height:1.6;font-size:.94rem}
-.ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(62,207,142,.1);border:1px solid rgba(62,207,142,.25);margin-bottom:14px}.ic svg{width:22px;height:22px;fill:none;stroke:var(--ac2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.grid2x3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-/* runtimes */
-.rt{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.rt span{padding:11px 18px;border-radius:14px;background:var(--card);border:1px solid var(--bd);font:600 .92rem Manrope;display:flex;gap:9px;align-items:center}.rt span i{width:9px;height:9px;border-radius:50%}
-/* deploy flow */
-.flow{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
-.code{padding:22px;border-radius:20px;background:#07100c;border:1px solid var(--bd);font:400 .84rem/1.8 'JetBrains Mono',monospace;color:#b9c8c0;overflow:auto}.code .k{color:var(--blue)}.code .s{color:var(--ac2)}.code .c{color:#566159}
-.pipe{padding:22px;border-radius:20px;background:var(--card);border:1px solid var(--bd);display:flex;flex-direction:column;gap:10px}
-.pipe div{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);font-size:.9rem}.pipe div i{width:20px;height:20px;border-radius:50%;background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23042' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/13px no-repeat;flex:none}.pipe div span{margin-left:auto;color:var(--dim);font-size:.78rem}
-/* pricing */
-.tog{display:flex;gap:4px;width:max-content;margin:0 auto 34px;padding:4px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--bd)}.tog button{border:0;background:none;color:var(--dim);font:700 .86rem Manrope;padding:9px 18px;border-radius:99px;cursor:pointer}.tog button.on{background:var(--ac);color:#04140c}.tog em{font-style:normal;font-size:.7rem;margin-left:6px;color:#04140c;background:rgba(255,255,255,.55);padding:1px 6px;border-radius:99px}
-.price{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:stretch}
-.plan{padding:26px;border-radius:22px;background:var(--card);border:1px solid var(--bd);display:flex;flex-direction:column;gap:14px;position:relative}
-.plan.pop{border-color:rgba(62,207,142,.55);background:linear-gradient(180deg,rgba(62,207,142,.1),var(--card) 60%);box-shadow:0 30px 80px -30px rgba(62,207,142,.45)}
-.plan .tag{position:absolute;top:-12px;left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:99px;background:var(--ac);color:#04140c;font:800 .7rem Manrope;letter-spacing:.06em}
-.plan h3{margin:0;font-size:1.1rem}.plan .pr{font:800 2.5rem Manrope;letter-spacing:-.04em}.plan .pr small{font-size:.9rem;color:var(--dim);font-weight:600}
-.plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;color:#cfe0d7;font-size:.9rem;flex:1}.plan li{display:flex;gap:9px;align-items:flex-start}.plan li::before{content:"";flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23042' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/10px no-repeat}
-.plan .btn{width:100%;padding:13px 16px}
-/* compare */
-.cmp{max-width:900px;margin:0 auto;border-radius:20px;overflow:hidden;border:1px solid var(--bd);background:var(--card)}
-.cmp table{width:100%;border-collapse:collapse;font-size:.92rem}.cmp th,.cmp td{padding:14px 18px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}.cmp th{font:700 .8rem Manrope;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}.cmp td:first-child{color:#cfe0d7}.cmp .y{color:var(--ac)}.cmp .no{color:#566159}.cmp tr:last-child td{border:0}.cmp td.em,.cmp th.em{background:rgba(62,207,142,.06)}
-/* security + faq */
-.sec{display:grid;grid-template-columns:1.2fr 1fr;gap:36px;align-items:center;padding:42px;border-radius:28px;background:linear-gradient(135deg,rgba(62,207,142,.1),rgba(16,23,20,.7) 55%);border:1px solid rgba(62,207,142,.22)}
-.sec h2{font-size:clamp(1.6rem,3vw,2.2rem);letter-spacing:-.03em;margin:8px 0 12px}.sec p{color:var(--dim);line-height:1.65;margin:0}
-.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}.checks li{display:flex;gap:12px;align-items:center;padding:13px 15px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.07);font-size:.92rem}.checks li::before{content:"";flex:none;width:19px;height:19px;border-radius:50%;background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23042' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/12px no-repeat}
-.road{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;position:relative}.road .card{padding:22px}.road .card b{display:inline-block;font:700 .72rem Manrope;letter-spacing:.1em;text-transform:uppercase;color:var(--ac);margin-bottom:8px}.road .card.done b{color:#04140c;background:var(--ac);padding:2px 9px;border-radius:99px}
-.faq{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:10px}.faq details{border-radius:16px;background:var(--card);border:1px solid var(--bd);padding:0 20px}.faq summary{cursor:pointer;padding:18px 0;font:700 1rem Manrope;list-style:none;display:flex;justify-content:space-between;gap:16px}.faq summary::after{content:"+";color:var(--ac);font-size:1.3rem;line-height:1}.faq details[open] summary::after{content:"–"}.faq summary::-webkit-details-marker{display:none}.faq p{margin:0 0 18px;color:var(--dim);line-height:1.65;font-size:.94rem}
-.final{text-align:center;padding:130px 22px;position:relative}.final::before{content:"";position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;background:radial-gradient(circle closest-side,rgba(62,207,142,.22),transparent);pointer-events:none}.final img{position:relative;width:110px;filter:drop-shadow(0 20px 50px rgba(62,207,142,.6))}.final h2{position:relative;font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.04em;margin:10px 0 28px}.final .btn{position:relative}
-footer{text-align:center;padding:30px 22px 50px;color:#6e7d76;font-size:.84rem;border-top:1px solid var(--bd)}footer p{margin:8px 0 0}
-.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s cubic-bezier(.2,.8,.2,1) var(--d,0s),transform .7s cubic-bezier(.2,.8,.2,1) var(--d,0s)}.reveal.in{opacity:1;transform:none}
-@media(max-width:960px){.price{grid-template-columns:1fr 1fr}.grid3,.grid2x3{grid-template-columns:1fr 1fr}.road{grid-template-columns:1fr 1fr}.flow,.sec{grid-template-columns:1fr}.dash{grid-template-columns:1fr}.side{display:none}}
-@media(max-width:640px){.links{display:none}.price,.grid3,.grid2x3,.road{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.cmp{overflow-x:auto}.sec{padding:26px}}
-@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+.card{position:relative;padding:26px;border-radius:22px;background:var(--card);border:1px solid var(--bd)}
+.card h3{margin:6px 0;font-size:1.15rem}.card p{margin:0;color:var(--dim);line-height:1.6;font-size:.93rem}
+.card b.n{font:800 2.8rem Manrope;letter-spacing:-.05em;background:linear-gradient(180deg,var(--ac2),transparent 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:rgba(62,207,142,.1);border:1px solid rgba(62,207,142,.25);margin-bottom:12px}.ic svg,.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ic svg{stroke:var(--ac2)}
+.free{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:stretch}
+.free .big{padding:34px;border-radius:26px;background:linear-gradient(145deg,rgba(62,207,142,.14),rgba(16,23,20,.8) 60%);border:1px solid rgba(62,207,142,.4);box-shadow:0 30px 80px -30px rgba(62,207,142,.45)}
+.free .big h3{font:800 3.4rem Manrope;letter-spacing:-.05em;margin:6px 0}.free .big p{color:var(--dim);line-height:1.65;margin:0 0 18px}
+.lim{display:flex;flex-direction:column;gap:10px}.lim div{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-radius:14px;background:var(--card);border:1px solid var(--bd);font-size:.92rem}.lim b{font-family:Manrope;color:var(--ac2)}
+.ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:.92rem;color:#cfe0d7}.ul li{display:flex;gap:10px}.ul li::before{content:"";flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23042' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/10px no-repeat}
+.faq{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:10px}.faq details{border-radius:16px;background:var(--card);border:1px solid var(--bd);padding:0 20px}.faq summary{cursor:pointer;padding:17px 0;font:700 1rem Manrope;list-style:none;display:flex;justify-content:space-between;gap:16px}.faq summary::after{content:"+";color:var(--ac);font-size:1.3rem;line-height:1}.faq details[open] summary::after{content:"–"}.faq summary::-webkit-details-marker{display:none}.faq p{margin:0 0 17px;color:var(--dim);line-height:1.65;font-size:.93rem}
+.final{text-align:center;padding:110px 22px}.final img{width:100px;filter:drop-shadow(0 20px 50px rgba(62,207,142,.6))}.final h2{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.04em;margin:10px 0 26px}
+footer.f{text-align:center;padding:28px 22px 46px;color:var(--mut);font-size:.84rem;border-top:1px solid var(--bd)}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.8,.2,1) var(--d,0s),transform .7s cubic-bezier(.2,.8,.2,1) var(--d,0s)}.reveal.in{opacity:1;transform:none}
+/* ===== login ===== */
+#login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.lbox{width:100%;max-width:420px;padding:36px;border-radius:26px;background:var(--card);border:1px solid var(--bd);text-align:center;box-shadow:0 40px 100px -30px rgba(0,0,0,.8)}
+.lbox img{width:64px;filter:drop-shadow(0 12px 30px rgba(62,207,142,.5))}.lbox h2{margin:14px 0 6px;font-size:1.6rem;letter-spacing:-.03em}.lbox p{color:var(--dim);font-size:.92rem;line-height:1.6;margin:0 0 22px}
+.dc{background:#5865f2;color:#fff;width:100%;padding:14px}.dc:hover{background:#6b77f7;transform:translateY(-2px)}
+.lbox small{display:block;margin-top:16px;color:var(--mut);font-size:.78rem}
+/* ===== app ===== */
+#app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+.side{position:sticky;top:0;height:100vh;padding:18px 14px;background:rgba(8,12,10,.92);border-right:1px solid var(--bd);display:flex;flex-direction:column;gap:4px}
+.side .brand{padding:4px 8px 16px}
+.nv{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;color:var(--dim);font-weight:600;font-size:.9rem;cursor:pointer;border:0;background:none;width:100%;text-align:left}.nv:hover{background:rgba(255,255,255,.05);color:#fff}.nv.on{background:rgba(62,207,142,.12);color:var(--ac2)}
+.nv .cnt{margin-left:auto;font-size:.72rem;padding:1px 8px;border-radius:99px;background:rgba(255,255,255,.07)}
+.side .lbl{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#566159;margin:14px 12px 4px}
+.usage{margin-top:auto;padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--bd);font-size:.8rem}.usage b{font-family:Manrope}.bar{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0 10px}.bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#2fc486,#7af0c0);transition:width .5s}
+.usage .free-tag{display:inline-block;margin-bottom:8px;padding:2px 9px;border-radius:99px;background:rgba(62,207,142,.14);color:var(--ac2);font:800 .66rem Manrope;letter-spacing:.08em}
+.main{min-width:0;display:flex;flex-direction:column}
+.tb{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 26px;background:rgba(5,9,8,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--bd)}
+.menu{display:none;border:1px solid var(--bd);background:none;color:#fff;border-radius:10px;padding:7px 10px;cursor:pointer}
+.crumb{font:700 .95rem Manrope;color:var(--dim)}.crumb b{color:#fff}
+.sr{margin-left:auto;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--bd);min-width:200px;color:var(--mut);font-size:.85rem}.sr input{all:unset;flex:1;color:#fff;min-width:0}
+.me{display:flex;align-items:center;gap:10px;padding:5px 12px 5px 5px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--bd);font-size:.85rem;font-weight:600;cursor:pointer}.av{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#7af0c0,#2fc486);color:#04140c;display:grid;place-items:center;font:800 .8rem Manrope}
+.view{padding:26px;max-width:1180px;width:100%}
+.vh{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}.vh h1{margin:0;font-size:1.7rem;letter-spacing:-.03em}.vh p{margin:2px 0 0;color:var(--dim);font-size:.92rem}.vh .sp{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{padding:18px;border-radius:18px;background:var(--card);border:1px solid var(--bd)}.kpi span{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#8a958f;font-weight:700}.kpi b{display:block;font:800 1.7rem Manrope;margin-top:6px;letter-spacing:-.03em}.kpi em{font-style:normal;font-size:.78rem;color:var(--dim)}
+.bots{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.bot{padding:20px;border-radius:20px;background:var(--card);border:1px solid var(--bd);display:flex;flex-direction:column;gap:14px;cursor:pointer;transition:transform .2s,border-color .2s}.bot:hover{transform:translateY(-3px);border-color:rgba(62,207,142,.4)}
+.bt{display:flex;align-items:center;gap:12px}.bav{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font:800 1.1rem Manrope;color:#04140c}.bt h3{margin:0;font-size:1.05rem}.bt small{color:var(--mut);font-size:.78rem}
+.st{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:.74rem;font-weight:700;padding:4px 10px;border-radius:99px}.st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.st.on{color:var(--ac2);background:rgba(62,207,142,.1);border:1px solid rgba(62,207,142,.3)}.st.on i{animation:pulse 2s infinite}.st.off{color:#8a958f;background:rgba(255,255,255,.05);border:1px solid var(--bd)}.st.bld{color:var(--yel);background:rgba(240,177,50,.1);border:1px solid rgba(240,177,50,.3)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 currentColor}70%{box-shadow:0 0 0 7px transparent}}
+.mt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mt div{padding:9px 11px;border-radius:11px;background:rgba(255,255,255,.04);font-size:.74rem;color:var(--mut)}.mt b{display:block;font:700 .95rem Manrope;color:#fff;margin-top:2px}
+.rowb{display:flex;gap:8px}
+.new{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:190px;border-style:dashed;color:var(--dim);text-align:center}.new:hover{color:var(--ac2)}.new .plus{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(62,207,142,.1);font-size:1.5rem;color:var(--ac2)}
+.panel{border-radius:20px;background:var(--card);border:1px solid var(--bd);padding:20px}.panel h3{margin:0 0 4px;font-size:1.05rem}.panel>p{margin:0 0 16px;color:var(--dim);font-size:.88rem;line-height:1.55}
+.two{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}
+.act div{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:.88rem}.act div:last-child{border:0}.act i{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}.act span{margin-left:auto;color:var(--mut);font-size:.76rem;white-space:nowrap}
+/* tabs */
+.tabs{display:flex;gap:4px;margin-bottom:18px;padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--bd);width:max-content;max-width:100%;overflow-x:auto}.tabs button{border:0;background:none;color:var(--dim);font:700 .86rem Manrope;padding:9px 16px;border-radius:10px;cursor:pointer;white-space:nowrap}.tabs button.on{background:rgba(62,207,142,.14);color:var(--ac2)}
+.pwr{display:flex;gap:8px;flex-wrap:wrap}
+.gs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.g{padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--bd)}.g span{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#8a958f;font-weight:700}.g b{display:block;font:800 1.3rem Manrope;margin-top:3px}.g svg{width:100%;height:34px;margin-top:6px}
+.term{height:300px;overflow:hidden;border-radius:16px 16px 0 0;background:#050a08;border:1px solid var(--bd);border-bottom:0;padding:14px 16px;font:400 .78rem/1.7 'JetBrains Mono',monospace;color:#b9c8c0;display:flex;flex-direction:column;justify-content:flex-end}
+.term .t{color:#566159}.term .ok{color:var(--ac)}.term .w{color:var(--yel)}.term .b{color:var(--blue)}.term .e{color:var(--red)}
+.cmd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:0 0 16px 16px;background:#08100c;border:1px solid var(--bd);font:400 .82rem 'JetBrains Mono',monospace}.cmd span{color:var(--ac)}.cmd input{all:unset;flex:1;color:#fff}
+.files{display:grid;grid-template-columns:240px 1fr;gap:14px}.tree{padding:12px;display:flex;flex-direction:column;gap:2px;font:500 .82rem 'JetBrains Mono',monospace}.tree button{all:unset;cursor:pointer;padding:7px 10px;border-radius:8px;color:var(--dim)}.tree button:hover{background:rgba(255,255,255,.05);color:#fff}.tree button.on{background:rgba(62,207,142,.12);color:var(--ac2)}.tree .d{color:#8a958f;padding:7px 10px}
+.ed{display:flex;flex-direction:column;min-width:0}.ed .eh{display:flex;align-items:center;gap:10px;margin-bottom:10px;font:600 .85rem 'JetBrains Mono',monospace;color:var(--dim)}.ed textarea{width:100%;min-height:300px;resize:vertical;padding:14px;border-radius:14px;background:#050a08;border:1px solid var(--bd);color:#cfe0d7;font:400 .8rem/1.7 'JetBrains Mono',monospace;outline:0;tab-size:2}.ed textarea:focus{border-color:var(--ac)}
+.kv{display:grid;grid-template-columns:1fr 1.4fr auto auto;gap:8px;align-items:center;margin-bottom:8px}
+.in{padding:11px 13px;border-radius:11px;background:rgba(255,255,255,.05);border:1px solid var(--bd);color:#fff;font:500 .88rem Inter;outline:0;width:100%;min-width:0}.in:focus{border-color:var(--ac)}.in.mono{font-family:'JetBrains Mono',monospace;font-size:.82rem}
+select.in{appearance:none}label.l{display:block;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#8a958f;font-weight:700;margin:0 0 6px}
+.ib{width:38px;height:38px;border-radius:10px;border:1px solid var(--bd);background:rgba(255,255,255,.05);color:var(--dim);cursor:pointer;display:grid;place-items:center}.ib:hover{color:#fff;background:rgba(255,255,255,.1)}
+.bk{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:.9rem}.bk:last-child{border:0}.bk small{color:var(--mut);display:block;margin-top:2px}.bk .rowb{margin-left:auto}
+.sw{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06)}.sw:last-child{border:0}.sw div small{display:block;color:var(--mut);margin-top:2px;font-size:.8rem}.sw .tg{margin-left:auto}
+.tg{width:44px;height:25px;border-radius:99px;background:rgba(255,255,255,.12);border:0;position:relative;cursor:pointer;flex:none;transition:.2s}.tg::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:.2s}.tg.on{background:var(--ac)}.tg.on::after{left:22px;background:#04140c}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+/* wizard */
+.steps{display:flex;gap:10px;margin-bottom:22px}.steps div{flex:1;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--bd);font:700 .84rem Manrope;color:var(--mut);display:flex;gap:10px;align-items:center}.steps div b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);font-size:.78rem}.steps div.on{color:#fff;border-color:rgba(62,207,142,.5)}.steps div.on b,.steps div.done b{background:var(--ac);color:#04140c}.steps div.done{color:var(--ac2)}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.opt{padding:18px;border-radius:16px;background:var(--card);border:1px solid var(--bd);cursor:pointer;text-align:left;color:#fff;transition:.2s}.opt:hover{border-color:rgba(62,207,142,.4)}.opt.on{border-color:var(--ac);background:rgba(62,207,142,.08)}.opt h4{margin:8px 0 4px;font-size:1rem}.opt p{margin:0;color:var(--dim);font-size:.82rem;line-height:1.5}
+.toast{position:fixed;right:20px;bottom:20px;z-index:99;padding:13px 18px;border-radius:14px;background:#0f1a15;border:1px solid rgba(62,207,142,.45);font-size:.88rem;box-shadow:0 20px 50px rgba(0,0,0,.6);transform:translateY(20px);opacity:0;transition:.3s;pointer-events:none}.toast.show{transform:none;opacity:1}
+.empty{padding:30px;text-align:center;color:var(--mut);border:1px dashed var(--bd);border-radius:16px;font-size:.9rem}
+@media(max-width:1000px){.kpis{grid-template-columns:1fr 1fr}.two,.free,.files{grid-template-columns:1fr}.grid3,.opts{grid-template-columns:1fr}}
+@media(max-width:820px){#app{grid-template-columns:1fr}.side{position:fixed;left:0;top:0;z-index:60;width:250px;transform:translateX(-100%);transition:transform .25s}.side.open{transform:none}.menu{display:block}.sr{display:none}.me{margin-left:auto}.links{display:none}.gs,.fg{grid-template-columns:1fr}.kv{grid-template-columns:1fr 1fr}.view{padding:18px}.tb{padding:10px 16px}.steps div span{display:none}}
 </style>
 </head>
 <body>
-<div class="ribbon">Concept page — Emerald Hosting is an idea, not a live product yet. Prices and numbers are placeholders.</div>
-<nav>
-  <a class="brand" href="#"><img src="logo.png" alt="" />Emerald <small>Hosting</small></a>
-  <div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#compare">Compare</a><a href="#faq">FAQ</a></div>
-  <a href="#pricing" class="btn btn-p sm">Get started</a>
-</nav>
+<div class="ribbon">Concept — Emerald Hosting is an idea, not a live product. This whole interface is a clickable mock-up with fake data.</div>
 
-<main>
-<section class="hero">
-  <div class="pill reveal"><i></i>Bot hosting, made for Discord</div>
-  <h1 class="reveal" style="--d:.08s">Your bot.<br /><span class="grad">Always online.</span></h1>
-  <p class="lead reveal" style="--d:.16s">Emerald Hosting runs your Discord bot 24/7 on managed servers. Connect a GitHub repo or drop in a zip, add your token, press Deploy. No server to rent, no terminal to learn.</p>
-  <div class="cta reveal" style="--d:.24s"><a href="#pricing" class="btn btn-p lg">Host my bot</a><a href="#how" class="btn btn-g lg">See how it works</a></div>
-  <div class="trust reveal" style="--d:.3s"><span><b>99.9%</b> uptime target</span><span><b>&lt; 60 s</b> from upload to online</span><span><b>Free</b> starter plan</span><span><b>Auto-restart</b> on crash</span></div>
+<!-- ============== LANDING ============== -->
+<div id="landing">
+<nav class="top"><a class="brand" data-go="landing"><img src="logo.png" alt="" />Emerald <small>Hosting</small></a>
+<div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#free">Free</a><a href="#faq">FAQ</a></div>
+<button class="btn btn-p sm" data-go="login">Log in</button></nav>
 
-  <div class="win reveal" style="--d:.3s">
-    <div class="bar"><i></i><i></i><i></i><em>hosting.emerald · my-music-bot</em></div>
-    <div class="dash">
-      <div class="side">
-        <b class="on">▣ Overview</b><b>▤ Console</b><b>▥ Files</b><b>▦ Environment</b><b>▧ Backups</b>
-        <div class="lbl">Account</div><b>▨ Billing</b><b>▩ Team</b>
-      </div>
-      <div class="pane">
-        <div class="ptop"><h3>my-music-bot</h3><span class="status"><i></i>Online</span>
-          <div class="act"><button class="mini">Restart</button><button class="mini rd">Stop</button><button class="mini gr" id="dep">Deploy</button></div></div>
-        <div class="stats">
-          <div class="st"><span>CPU</span><b id="cpu">12%</b><svg viewBox="0 0 120 28" preserveAspectRatio="none"><polyline id="cpuL" fill="none" stroke="#3ecf8e" stroke-width="2" points=""/></svg></div>
-          <div class="st"><span>Memory</span><b id="mem">184 MB</b><svg viewBox="0 0 120 28" preserveAspectRatio="none"><polyline id="memL" fill="none" stroke="#3be0d2" stroke-width="2" points=""/></svg></div>
-          <div class="st"><span>Uptime</span><b id="up">12d 4h</b><svg viewBox="0 0 120 28" preserveAspectRatio="none"><polyline fill="none" stroke="#7ab8ff" stroke-width="2" points="0,20 20,18 40,21 60,16 80,17 100,14 120,15"/></svg></div>
-        </div>
-        <div class="term" id="term"></div>
-      </div>
-    </div>
-  </div>
+<section class="s hero">
+<div class="pill reveal"><i></i>100% free Discord bot hosting</div>
+<h1 class="reveal" style="--d:.08s">Your bot.<br /><span class="grad">Always online. Free.</span></h1>
+<p class="lead reveal" style="--d:.16s">Emerald Hosting runs your Discord bot 24/7 on managed servers. Connect GitHub or drop in a zip, add your token, press Deploy. No server to rent, no credit card, no paid plans.</p>
+<div class="cta reveal" style="--d:.24s"><button class="btn btn-p lg" data-go="login">Host my bot for free</button><button class="btn btn-g lg" id="peek">Open the panel preview</button></div>
+<div class="trust reveal" style="--d:.3s"><span><b>Free</b> forever</span><span><b>No</b> credit card</span><span><b>Auto-restart</b> on crash</span><span><b>&lt; 60 s</b> to go online</span></div>
 </section>
 
-<section id="how">
-  <div class="head reveal"><span>How it works</span><h2>From code to online in three steps</h2><p>No Linux, no SSH, no Docker knowledge needed. If you can run your bot on your laptop, you can host it here.</p></div>
-  <div class="grid3">
-    <div class="card reveal"><b class="n">01</b><h3>Upload your bot</h3><p>Connect a GitHub repository or drag in a zip. We detect Node.js, Python or Java and set everything up for you.</p></div>
-    <div class="card reveal" style="--d:.1s"><b class="n">02</b><h3>Add your secrets</h3><p>Paste your bot token and other variables into the encrypted environment panel. They never appear in logs or files.</p></div>
-    <div class="card reveal" style="--d:.2s"><b class="n">03</b><h3>Press Deploy</h3><p>Your bot builds, starts and reconnects to Discord. Push to GitHub later and it redeploys automatically.</p></div>
-  </div>
-</section>
+<section class="s" id="how"><div class="head reveal"><span>How it works</span><h2>Three steps. No Linux.</h2><p>If you can run your bot on your laptop, you can host it here.</p></div>
+<div class="grid3"><div class="card reveal"><b class="n">01</b><h3>Upload your bot</h3><p>Connect a GitHub repository, upload a zip, or start from a template.</p></div><div class="card reveal" style="--d:.1s"><b class="n">02</b><h3>Add your secrets</h3><p>Paste your token into the encrypted environment panel. It never shows up in logs.</p></div><div class="card reveal" style="--d:.2s"><b class="n">03</b><h3>Press Deploy</h3><p>Your bot builds, starts and reconnects to Discord. Push to GitHub and it redeploys.</p></div></div></section>
 
-<section id="features">
-  <div class="head reveal"><span>Features</span><h2>Everything a bot needs to stay up</h2><p>The boring infrastructure parts, handled for you.</p></div>
-  <div class="grid2x3">
-    <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg></div><h3>One-click deploy</h3><p>Build and start with a single button, or on every push to your main branch.</p></div>
-    <div class="card reveal" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5M20 12a8 8 0 01-14 5M18 3v4h-4M6 21v-4h4"/></svg></div><h3>Auto-restart</h3><p>If your bot crashes, it comes back in seconds. You get a Discord DM with the error.</p></div>
-    <div class="card reveal" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></div><h3>Live console</h3><p>Watch logs stream in real time and run restarts from the browser or your phone.</p></div>
-    <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg></div><h3>File manager</h3><p>Edit config files in the browser with a code editor, no FTP client required.</p></div>
-    <div class="card reveal" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div><h3>Encrypted secrets</h3><p>Tokens are encrypted at rest and injected at start. Rotating a token takes one click.</p></div>
-    <div class="card reveal" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5"/></svg></div><h3>Daily backups</h3><p>Your files and database snapshot daily. Restore any of the last 7 days with a click.</p></div>
-    <div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>Alerts and uptime</h3><p>Status page and alerts via Discord webhook when your bot goes offline or hits its limits.</p></div>
-    <div class="card reveal" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5M15 15c3 0 6 1.4 6 4.4"/></svg></div><h3>Team access</h3><p>Invite friends with roles: view logs only, restart, or full control.</p></div>
-    <div class="card reveal" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/></svg></div><h3>Isolated containers</h3><p>Every bot runs in its own sandbox with its own CPU and memory limits. No noisy neighbours.</p></div>
-  </div>
-  <div class="rt reveal" style="margin-top:34px"><span><i style="background:#8cc84b"></i>Node.js</span><span><i style="background:#3b8eea"></i>Python</span><span><i style="background:#f0655f"></i>Java</span><span><i style="background:#00add8"></i>Go</span><span><i style="background:#b48cff"></i>Rust</span><span><i style="background:#f0b132"></i>Docker image</span></div>
-</section>
+<section class="s" id="features"><div class="head reveal"><span>Features</span><h2>Everything a bot needs to stay up</h2></div>
+<div class="grid3">
+<div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg></div><h3>One-click deploy</h3><p>Build and start with a button, or on every push to your main branch.</p></div>
+<div class="card reveal" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5M20 12a8 8 0 01-14 5M18 3v4h-4M6 21v-4h4"/></svg></div><h3>Auto-restart</h3><p>If your bot crashes it comes back in seconds, and you get a Discord DM with the error.</p></div>
+<div class="card reveal" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></div><h3>Live console</h3><p>Stream logs and send commands from the browser or your phone.</p></div>
+<div class="card reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg></div><h3>File manager</h3><p>Edit config files in a browser editor. No FTP client.</p></div>
+<div class="card reveal" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div><h3>Encrypted secrets</h3><p>Tokens are encrypted at rest and injected at start.</p></div>
+<div class="card reveal" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5"/></svg></div><h3>Backups</h3><p>Snapshots of your files. Restore with a click.</p></div>
+</div></section>
 
-<section>
-  <div class="head reveal"><span>Developer experience</span><h2>Configure it, or don't.</h2><p>Most bots need zero config. If you want control, one small file covers it.</p></div>
-  <div class="flow">
-    <div class="code reveal"><span class="c"># emerald.yml (optional)</span><br /><span class="k">runtime</span>: <span class="s">node20</span><br /><span class="k">start</span>: <span class="s">npm start</span><br /><span class="k">plan</span>: <span class="s">pro</span><br /><span class="k">restart</span>: <span class="s">on-failure</span><br /><span class="k">notify</span>:<br />&nbsp;&nbsp;<span class="k">discord_webhook</span>: <span class="s">$ALERT_WEBHOOK</span><br /><span class="k">env</span>:<br />&nbsp;&nbsp;- <span class="s">DISCORD_TOKEN</span><br />&nbsp;&nbsp;- <span class="s">DATABASE_URL</span></div>
-    <div class="pipe reveal" style="--d:.1s"><div><i></i>Source fetched from GitHub<span>2s</span></div><div><i></i>Dependencies installed<span>14s</span></div><div><i></i>Container built and scanned<span>9s</span></div><div><i></i>Bot started, gateway connected<span>3s</span></div><div><i></i>Health check passed<span>Live</span></div></div>
-  </div>
-</section>
+<section class="s" id="free"><div class="head reveal"><span>Free</span><h2>Free means free.</h2><p>No trial, no card, no upsell. Fair-use limits keep it fast for everyone.</p></div>
+<div class="free"><div class="big reveal"><span class="pill"><i></i>Always</span><h3>0 €</h3><p>Every user gets the same platform and the same features. Hosting is paid for by the Emerald community and sponsors, not by you.</p><ul class="ul"><li>Always online, no sleeping</li><li>Live console, files, backups</li><li>Auto-restart and alerts</li><li>GitHub auto-deploy</li></ul></div>
+<div class="lim reveal" style="--d:.1s"><div>Bots per account<b>3</b></div><div>RAM per bot<b>512 MB</b></div><div>CPU per bot<b>0.5 vCPU</b></div><div>Storage per bot<b>1 GB</b></div><div>Backups per bot<b>3</b></div><div>Support<b>Community Discord</b></div></div></div></section>
 
-<section id="pricing">
-  <div class="head reveal"><span>Pricing</span><h2>Simple plans. Cancel anytime.</h2><p>Placeholder prices for the concept. Start free, upgrade when your bot grows.</p></div>
-  <div class="tog reveal"><button class="on" data-m="m">Monthly</button><button data-m="y">Yearly <em>-20%</em></button></div>
-  <div class="price">
-    <div class="plan reveal"><h3>Starter</h3><div class="pr">Free</div><ul><li>1 bot</li><li>256 MB RAM, shared CPU</li><li>Sleeps after 6 h idle</li><li>Community support</li></ul><a href="#" class="btn btn-g">Start free</a></div>
-    <div class="plan reveal" style="--d:.06s"><h3>Basic</h3><div class="pr"><span class="p" data-m="2.99" data-y="2.39">€2.99</span><small> / month</small></div><ul><li>1 bot, always online</li><li>512 MB RAM</li><li>Auto-restart and alerts</li><li>Daily backups (3 days)</li></ul><a href="#" class="btn btn-g">Choose Basic</a></div>
-    <div class="plan pop reveal" style="--d:.12s"><span class="tag">MOST POPULAR</span><h3>Pro</h3><div class="pr"><span class="p" data-m="7.99" data-y="6.39">€7.99</span><small> / month</small></div><ul><li>3 bots, always online</li><li>2 GB RAM, dedicated CPU share</li><li>Live console and file manager</li><li>Backups (7 days), team access</li><li>Priority support</li></ul><a href="#" class="btn btn-p">Choose Pro</a></div>
-    <div class="plan reveal" style="--d:.18s"><h3>Network</h3><div class="pr"><span class="p" data-m="19.99" data-y="15.99">€19.99</span><small> / month</small></div><ul><li>10 bots, always online</li><li>8 GB RAM, 4 vCPU</li><li>Custom domains and API</li><li>Backups (30 days)</li><li>Dedicated support channel</li></ul><a href="#" class="btn btn-g">Choose Network</a></div>
-  </div>
-</section>
+<section class="s" id="faq"><div class="head reveal"><span>FAQ</span><h2>Questions you will have</h2></div>
+<div class="faq reveal">
+<details><summary>Why is it free?</summary><p>The goal is to give small communities a reliable home for their bots. Costs are covered by sponsors and community support. Limits per bot keep abuse and costs under control.</p></details>
+<details><summary>Which bots can I host?</summary><p>Node.js, Python, Java, Go and Rust bots, or any Docker image, as long as they stay within the limits.</p></details>
+<details><summary>What is not allowed?</summary><p>Crypto mining, spam, selfbots, DDoS tools, proxies and anything that breaks the Discord Terms of Service. Such bots are removed.</p></details>
+<details><summary>Is my token safe?</summary><p>Tokens are encrypted, masked in logs and hidden after you save them. Every bot runs in its own isolated container.</p></details>
+<details><summary>Can I move away later?</summary><p>Yes. Download your files and backups any time. Your code stays yours.</p></details>
+</div></section>
 
-<section id="compare">
-  <div class="head reveal"><span>Compare</span><h2>Why not just rent a VPS?</h2><p>A VPS gives you a blank machine and a lot of homework. Hosting gives you a running bot.</p></div>
-  <div class="cmp reveal"><table>
-    <tr><th></th><th class="em">Emerald Hosting</th><th>Own VPS</th><th>Your laptop</th></tr>
-    <tr><td>Setup time</td><td class="em y">Under a minute</td><td>Hours</td><td class="y">Instant</td></tr>
-    <tr><td>Linux knowledge needed</td><td class="em y">None</td><td class="no">Yes</td><td class="y">None</td></tr>
-    <tr><td>Stays online 24/7</td><td class="em y">Yes</td><td class="y">Yes</td><td class="no">No</td></tr>
-    <tr><td>Auto-restart on crash</td><td class="em y">Built in</td><td class="no">You set it up</td><td class="no">No</td></tr>
-    <tr><td>Backups and alerts</td><td class="em y">Built in</td><td class="no">You set it up</td><td class="no">No</td></tr>
-    <tr><td>Security updates</td><td class="em y">We handle it</td><td class="no">Your job</td><td class="no">Your job</td></tr>
-  </table></div>
-</section>
+<div class="final"><img src="logo.png" alt="" /><h2>Ready to put your bot online?</h2><button class="btn btn-p lg" data-go="login">Log in with Discord</button></div>
+<footer class="f">Emerald Hosting · concept · part of the Emerald family<br />Not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</footer>
+</div>
 
-<section>
-  <div class="sec reveal">
-    <div><span style="font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ac)">Security</span><h2>Your token is the keys to your bot. We treat it that way.</h2><p>Secrets are encrypted at rest, hidden from logs and never shown again after you save them. Every bot is sandboxed, so one customer can never see another's files or processes.</p></div>
-    <ul class="checks"><li>Encrypted environment variables</li><li>One isolated container per bot</li><li>Token leak scanning in your repo</li><li>Two-factor login and audit log</li></ul>
-  </div>
-</section>
+<!-- ============== LOGIN ============== -->
+<div id="login" class="hidden"><div class="lbox"><img src="logo.png" alt="" /><h2>Welcome to Emerald Hosting</h2><p>Log in with your Discord account. We only read your name and avatar, never your servers' messages.</p>
+<button class="btn dc" id="dologin"><svg class="ico" viewBox="0 0 24 24" style="fill:#fff;stroke:none"><path d="M20 5a17 17 0 00-4-1.3l-.5 1a15 15 0 00-5 0l-.5-1A17 17 0 004 5C1.5 9 .8 13 1.1 17a17 17 0 005 2.5l1-1.700a11 11 0 01-1.700-.8l.4-.3a12 12 0 0010.400 0l.4.3a11 11 0 01-1.700.8l1 1.700a17 17 0 005-2.500c.4-4.600-.7-8.600-3.900-12zM8.700 14.600c-1 0-1.800-.9-1.800-2s.8-2 1.800-2 1.800.9 1.800 2-.8 2-1.800 2zm6.600 0c-1 0-1.800-.9-1.800-2s.8-2 1.800-2 1.800.9 1.800 2-.8 2-1.800 2z"/></svg>Continue with Discord</button>
+<small>Free forever · no credit card · <a href="#" data-go="landing" style="color:var(--ac2)">Back to home</a></small></div></div>
 
-<section>
-  <div class="head reveal"><span>Roadmap</span><h2>Where this could go</h2></div>
-  <div class="road">
-    <div class="card done reveal"><b>Phase 1 · Idea</b><h3>Concept and design</h3><p>This page: look, feel, plans and feature list.</p></div>
-    <div class="card reveal" style="--d:.06s"><b>Phase 2 · Prototype</b><h3>Deploy engine</h3><p>Upload, build, start and stop a single Node.js bot in a container.</p></div>
-    <div class="card reveal" style="--d:.12s"><b>Phase 3 · Beta</b><h3>Dashboard and console</h3><p>Live logs, env editor, auto-restart and Discord login.</p></div>
-    <div class="card reveal" style="--d:.18s"><b>Phase 4 · Launch</b><h3>Billing and teams</h3><p>Payments, backups, status page, more runtimes.</p></div>
-  </div>
-</section>
-
-<section id="faq">
-  <div class="head reveal"><span>FAQ</span><h2>Questions you will have</h2></div>
-  <div class="faq reveal">
-    <details><summary>Which bots can I host?</summary><p>Any Discord bot written in Node.js, Python, Java, Go or Rust, or anything you can package as a Docker image. Bots that need a web port, such as dashboards, can get a public URL on Pro and above.</p></details>
-    <details><summary>Do I need to know Linux?</summary><p>No. You upload code or connect GitHub and the platform builds and runs it. The browser console and file manager cover everyday tasks.</p></details>
-    <details><summary>What happens if my bot crashes?</summary><p>It restarts automatically within seconds. After repeated failures it stops and sends you a Discord alert with the last log lines, so it never loops forever.</p></details>
-    <details><summary>Is my bot token safe?</summary><p>Tokens are stored encrypted, hidden in the dashboard and masked in logs. You can rotate one at any time. Each bot runs in its own isolated container.</p></details>
-    <details><summary>Can I host music bots?</summary><p>Yes on plans with enough CPU and memory. Music bots use more resources than normal ones, so we recommend Pro or higher.</p></details>
-    <details><summary>Can I move away later?</summary><p>Yes. You can download all files and backups at any time. Your code stays yours.</p></details>
-  </div>
-</section>
-
-<div class="final"><img src="logo.png" alt="" /><h2>Ready to put your bot online?</h2><a href="#pricing" class="btn btn-p lg">Start free</a></div>
-</main>
-
-<footer><div>Emerald Hosting · concept · part of the Emerald family</div><p>Not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</p></footer>
+<!-- ============== APP ============== -->
+<div id="app" class="hidden">
+<aside class="side" id="side">
+<div class="brand" data-go="landing"><img src="logo.png" alt="" />Emerald <small>Hosting</small></div>
+<button class="nv on" data-v="bots"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>My bots<span class="cnt" id="ncnt">0</span></button>
+<button class="nv" data-v="new"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>New bot</button>
+<button class="nv" data-v="activity"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity</button>
+<div class="lbl">Account</div>
+<button class="nv" data-v="account"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>Settings</button>
+<button class="nv" data-v="help"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 114 2c-.8.600-1.500 1-1.500 2M12 17h.01"/></svg>Help</button>
+<div class="usage"><span class="free-tag">FREE PLAN</span>
+<div>Bots <b id="uB">0 / 3</b></div><div class="bar"><i id="uBb" style="width:0"></i></div>
+<div>RAM <b id="uR">0 / 1536 MB</b></div><div class="bar"><i id="uRb" style="width:0"></i></div>
+<button class="nv" style="padding:8px 4px" data-go="landing">← Back to website</button></div>
+</aside>
+<div class="main">
+<div class="tb"><button class="menu" id="menu">☰</button><div class="crumb" id="crumb"><b>My bots</b></div>
+<div class="sr"><svg class="ico" viewBox="0 0 24 24" style="width:16px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search bots…" /></div>
+<div class="me" data-v="account"><span class="av">A</span>anton</div></div>
+<div class="view" id="view"></div>
+</div></div>
+<div class="toast" id="toast"></div>
 
 <script>
 (function(){
-  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.15});
-  document.querySelectorAll('.reveal').forEach(function(n){io.observe(n)});
-  // pricing toggle
-  var tb=document.querySelectorAll('.tog button');
-  tb.forEach(function(b){b.onclick=function(){tb.forEach(function(x){x.classList.toggle('on',x===b)});
-    document.querySelectorAll('.p').forEach(function(p){p.textContent='€'+p.dataset[b.dataset.m]})}});
-  // fake live stats
-  var cpu=[],mem=[];for(var i=0;i<24;i++){cpu.push(10+Math.random()*10);mem.push(180+Math.random()*10)}
-  function line(a,min,max){return a.map(function(v,i){return (i*120/(a.length-1)).toFixed(1)+','+(26-(v-min)/(max-min)*24).toFixed(1)}).join(' ')}
-  function tick(){cpu.push(8+Math.random()*16);cpu.shift();mem.push(178+Math.random()*14);mem.shift();
-    document.getElementById('cpuL').setAttribute('points',line(cpu,0,40));document.getElementById('memL').setAttribute('points',line(mem,150,230));
-    document.getElementById('cpu').textContent=Math.round(cpu[cpu.length-1])+'%';document.getElementById('mem').textContent=Math.round(mem[mem.length-1])+' MB'}
-  tick();setInterval(tick,1400);
-  // fake console
-  var term=document.getElementById('term');
-  var msgs=[['ok','Gateway connected · 14 shards ready'],['b','Slash command /play used in Guild 4821'],['t','Heartbeat acknowledged · 41 ms'],['b','Slash command /queue used in Guild 1093'],['w','Rate limit hit on channel send, retrying in 1.2 s'],['ok','Retry succeeded'],['b','Member joined Guild 7710, welcome message sent'],['t','Heartbeat acknowledged · 39 ms'],['b','Ticket #0142 opened in Guild 2284'],['t','Memory 184 MB · CPU 12%']];
-  var n=0;function stamp(){return new Date().toLocaleTimeString('en-GB')}
-  function log(c,t){var d=document.createElement('div');d.innerHTML='<span class="t">'+stamp()+'</span> <span class="'+c+'">'+t+'</span>';term.appendChild(d);while(term.children.length>9)term.removeChild(term.firstChild)}
-  for(var i=0;i<6;i++){var m=msgs[n++%msgs.length];log(m[0],m[1])}
-  setInterval(function(){var m=msgs[n++%msgs.length];log(m[0],m[1])},1700);
-  // deploy button
-  document.getElementById('dep').onclick=function(){var b=this;if(b.disabled)return;b.disabled=true;b.textContent='Building…';
-    var steps=[['b','Deploy started · fetching source'],['t','Installing dependencies'],['t','Building container'],['ok','Bot started · gateway connected']];
-    steps.forEach(function(s,i){setTimeout(function(){log(s[0],s[1]);if(i===steps.length-1){b.textContent='Deployed ✓';setTimeout(function(){b.textContent='Deploy';b.disabled=false},2000)}},(i+1)*700)})};
+var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){return[].slice.call((r||document).querySelectorAll(s))};
+var COLORS=['#7af0c0','#7ab8ff','#ffd166','#ff8ad1','#b48cff','#ff9f5a'];
+var LANG={node:'Node.js',py:'Python',java:'Java',go:'Go',rust:'Rust'};
+var state={bots:[
+ {id:1,name:'music-bot',lang:'node',status:'on',cpu:14,ram:184,since:Date.now()-1000*3600*24*12,autoRestart:true,autoDeploy:true,repo:'anton/music-bot',branch:'main',start:'npm start',
+  env:[{k:'DISCORD_TOKEN',v:'MTIzNDU2Nzg5MDEyMzQ1Njc4OQ.Gx1y2z.abcdefghijklmnopqrstuvwxyz0123456789'},{k:'PREFIX',v:'!'},{k:'DATABASE_URL',v:'postgres://user:pass@db.example.com/bot'}],
+  backups:[{n:'Auto-backup',t:'Today, 04:00',s:'18 MB'},{n:'Before update',t:'Yesterday, 19:12',s:'18 MB'}]},
+ {id:2,name:'ticket-helper',lang:'py',status:'on',cpu:6,ram:96,since:Date.now()-1000*3600*50,autoRestart:true,autoDeploy:false,repo:'anton/ticket-helper',branch:'main',start:'python main.py',
+  env:[{k:'DISCORD_TOKEN',v:'MTk4NzY1NDMyMTA5ODc2NTQzMg.Xa1b2c.zyxwvutsrqponmlkjihgfedcba9876543210'}],backups:[{n:'Auto-backup',t:'Today, 04:00',s:'4 MB'}]},
+ {id:3,name:'test-bot',lang:'go',status:'off',cpu:0,ram:0,since:0,autoRestart:false,autoDeploy:false,repo:'upload.zip',branch:'-',start:'./bot',env:[{k:'DISCORD_TOKEN',v:''}],backups:[]}
+],view:'bots',bot:null,tab:'console',act:[
+ {c:'#3ecf8e',t:'music-bot deployed from main (a3f9c21)',w:'2 h ago'},{c:'#f0b132',t:'ticket-helper restarted automatically after a crash',w:'9 h ago'},{c:'#7ab8ff',t:'Backup created for music-bot',w:'Today, 04:00'},{c:'#8a958f',t:'test-bot stopped by you',w:'Yesterday'},{c:'#3ecf8e',t:'You logged in from Chrome on Windows',w:'Yesterday'}],
+ files:{'index.js':"const { Client, GatewayIntentBits } = require('discord.js');\nconst client = new Client({ intents: [GatewayIntentBits.Guilds] });\n\nclient.once('ready', () => console.log('Ready!'));\nclient.login(process.env.DISCORD_TOKEN);\n",'package.json':'{\n  "name": "music-bot",\n  "version": "1.0.0",\n  "scripts": { "start": "node index.js" },\n  "dependencies": { "discord.js": "^14.16.0" }\n}\n','config.json':'{\n  "prefix": "!",\n  "language": "en",\n  "volume": 80\n}\n','.env.example':'DISCORD_TOKEN=\nPREFIX=!\n','README.md':'# music-bot\n\nA small music bot.\n'}};
+var wiz={step:1,src:'github',name:'',repo:'',lang:'node',start:'npm start',token:''};
+function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('show')},2200)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function dur(ms){var s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m'}
+function show(id){['landing','login','app'].forEach(function(x){$('#'+x).classList.toggle('hidden',x!==id)});window.scrollTo(0,0);if(id==='landing')reveal()}
+function go(x){if(x==='landing'||x==='login')show(x);else show('app')}
+document.addEventListener('click',function(e){var g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}
+ var v=e.target.closest('[data-v]');if(v){e.preventDefault();nav(v.dataset.v);$('#side').classList.remove('open')}});
+$('#peek').onclick=function(){show('app');nav('bots')};
+$('#dologin').onclick=function(){show('app');nav('bots');toast('Logged in as anton (demo)')};
+$('#menu').onclick=function(){$('#side').classList.toggle('open')};
+$('#q').oninput=function(){if(state.view==='bots')renderBots(this.value)};
+function reveal(){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12});$$('#landing .reveal').forEach(function(n){io.observe(n)})}
+reveal();
+function nav(v,botId){state.view=v;if(botId)state.bot=botId;if(v==='bot')state.tab=state.tab||'console';
+ $$('.nv[data-v]').forEach(function(b){b.classList.toggle('on',b.dataset.v===(v==='bot'?'bots':v))});
+ var names={bots:'My bots',new:'New bot',activity:'Activity',account:'Settings',help:'Help'};
+ var bot=getBot();$('#crumb').innerHTML=v==='bot'&&bot?'<span style="cursor:pointer" data-v="bots">My bots</span> / <b>'+esc(bot.name)+'</b>':'<b>'+names[v]+'</b>';
+ $('#q').value='';render();$('#ncnt').textContent=state.bots.length;usage();window.scrollTo(0,0)}
+function getBot(){return state.bots.filter(function(b){return b.id===state.bot})[0]}
+function usage(){var n=state.bots.length,r=state.bots.reduce(function(a,b){return a+(b.status==='on'?b.ram:0)},0);
+ $('#uB').textContent=n+' / 3';$('#uBb').style.width=n/3*100+'%';$('#uR').textContent=r+' / 1536 MB';$('#uRb').style.width=Math.min(100,r/1536*100)+'%'}
+function render(){clearInterval(render.t);var v=state.view;({bots:renderBots,new:renderWizard,bot:renderBot,activity:renderAct,account:renderAcc,help:renderHelp})[v]()}
+/* ---- bots list ---- */
+function botCard(b){var col=COLORS[b.id%COLORS.length],st={on:'Online',off:'Offline',bld:'Building'}[b.status];
+ return '<div class="bot" data-open="'+b.id+'"><div class="bt"><div class="bav" style="background:'+col+'">'+esc(b.name[0].toUpperCase())+'</div><div><h3>'+esc(b.name)+'</h3><small>'+LANG[b.lang]+' · '+esc(b.repo)+'</small></div><span class="st '+b.status+'"><i></i>'+st+'</span></div>'+
+ '<div class="mt"><div>CPU<b>'+(b.status==='on'?b.cpu+'%':'–')+'</b></div><div>RAM<b>'+(b.status==='on'?b.ram+' MB':'–')+'</b></div><div>Uptime<b>'+(b.status==='on'?dur(Date.now()-b.since):'–')+'</b></div></div>'+
+ '<div class="rowb"><button class="btn btn-g sm" data-pw="'+b.id+'">'+(b.status==='on'?'Stop':'Start')+'</button><button class="btn btn-g sm" data-open="'+b.id+'">Manage</button></div></div>'}
+function renderBots(f){f=(f||'').toLowerCase();var on=state.bots.filter(function(b){return b.status==='on'}).length,ram=state.bots.reduce(function(a,b){return a+(b.status==='on'?b.ram:0)},0);
+ var list=state.bots.filter(function(b){return b.name.toLowerCase().indexOf(f)>-1});
+ var h='<div class="vh"><div><h1>My bots</h1><p>Everything you host, in one place.</p></div><div class="sp"><button class="btn btn-p" data-v="new">+ New bot</button></div></div>'+
+ '<div class="kpis"><div class="kpi"><span>Online</span><b>'+on+' / '+state.bots.length+'</b><em>bots running</em></div><div class="kpi"><span>Memory</span><b>'+ram+' MB</b><em>of 1536 MB</em></div><div class="kpi"><span>Free slots</span><b>'+(3-state.bots.length)+'</b><em>of 3 bots</em></div><div class="kpi"><span>Uptime (30 d)</span><b>99.96%</b><em>across all bots</em></div></div>'+
+ '<div class="bots">'+list.map(botCard).join('')+(state.bots.length<3&&!f?'<div class="bot new" data-v="new"><div class="plus">+</div><b>Host a new bot</b><small>'+(3-state.bots.length)+' free slot'+(3-state.bots.length>1?'s':'')+' left</small></div>':'')+'</div>'+(list.length?'':'<div class="empty">No bot matches your search.</div>');
+ $('#view').innerHTML=h;
+ $$('[data-open]').forEach(function(el){el.onclick=function(e){if(e.target.closest('[data-pw]'))return;state.tab='console';nav('bot',+el.dataset.open)}});
+ $$('[data-pw]').forEach(function(el){el.onclick=function(e){e.stopPropagation();power(+el.dataset.pw);renderBots($('#q').value)}})}
+function power(id,mode){var b=state.bots.filter(function(x){return x.id===id})[0];
+ if(mode==='stop'||(!mode&&b.status==='on')){b.status='off';b.cpu=0;b.ram=0;addAct('#8a958f',b.name+' stopped by you');toast(b.name+' stopped')}
+ else{b.status='on';b.cpu=8+Math.floor(Math.random()*10);b.ram=90+Math.floor(Math.random()*120);b.since=Date.now();addAct('#3ecf8e',b.name+(mode==='restart'?' restarted':' started'));toast(b.name+(mode==='restart'?' restarted':' started'))}usage()}
+function addAct(c,t){state.act.unshift({c:c,t:t,w:'Just now'})}
+/* ---- bot detail ---- */
+var termLines=[['ok','Gateway connected · 14 shards ready'],['b','Slash command /play used in Guild 4821'],['t','Heartbeat acknowledged · 41 ms'],['b','Slash command /queue used in Guild 1093'],['w','Rate limit on channel send, retrying in 1.2 s'],['ok','Retry succeeded'],['b','Member joined Guild 7710, welcome message sent'],['t','Heartbeat acknowledged · 39 ms'],['b','Ticket #0142 opened in Guild 2284']];
+function renderBot(){var b=getBot();if(!b)return nav('bots');
+ var st={on:'Online',off:'Offline',bld:'Building'}[b.status];
+ var h='<div class="vh"><div><h1>'+esc(b.name)+' <span class="st '+b.status+'" id="bst" style="vertical-align:middle;margin-left:8px"><i></i>'+st+'</span></h1><p>'+LANG[b.lang]+' · '+esc(b.repo)+(b.branch!=='-'?' · branch '+esc(b.branch):'')+'</p></div>'+
+ '<div class="sp pwr"><button class="btn btn-g sm" id="pStart">Start</button><button class="btn btn-g sm" id="pRestart">Restart</button><button class="btn btn-d sm" id="pStop">Stop</button><button class="btn btn-p sm" id="pDeploy">Deploy</button></div></div>'+
+ '<div class="tabs">'+['console','files','env','backups','settings'].map(function(t){return'<button data-t="'+t+'" class="'+(state.tab===t?'on':'')+'">'+{console:'Console',files:'Files',env:'Environment',backups:'Backups',settings:'Settings'}[t]+'</button>'}).join('')+'</div><div id="tab"></div>';
+ $('#view').innerHTML=h;
+ $$('.tabs button').forEach(function(x){x.onclick=function(){state.tab=x.dataset.t;renderBot()}});
+ $('#pStart').onclick=function(){if(b.status!=='on'){power(b.id,'start');renderBot()}};$('#pStop').onclick=function(){if(b.status==='on'){power(b.id,'stop');renderBot()}};
+ $('#pRestart').onclick=function(){power(b.id,'restart');renderBot()};
+ $('#pDeploy').onclick=function(){deploy(b)};
+ ({console:tabConsole,files:tabFiles,env:tabEnv,backups:tabBackups,settings:tabSettings})[state.tab](b)}
+function deploy(b){var btn=$('#pDeploy');if(!btn||btn.disabled)return;btn.disabled=true;btn.textContent='Building…';b.status='bld';var s=$('#bst');if(s){s.className='st bld';s.innerHTML='<i></i>Building'}
+ var steps=[['b','Deploy started · fetching source from '+b.repo],['t','Installing dependencies'],['t','Building container'],['ok','Bot started · gateway connected']];
+ steps.forEach(function(x,i){setTimeout(function(){if(state.view!=='bot'||getBot()!==b){if(i===3){b.status='on';b.since=Date.now();b.cpu=12;b.ram=150;usage()}return}logLine(x[0],x[1]);if(i===3){b.status='on';b.since=Date.now();b.cpu=12;b.ram=150;addAct('#3ecf8e',b.name+' deployed');toast('Deploy finished');usage();renderBot()}},(i+1)*800)})}
+var logBuf=[];function stamp(){return new Date().toLocaleTimeString('en-GB')}
+function logLine(c,t){logBuf.push('<div><span class="t">'+stamp()+'</span> <span class="'+c+'">'+t+'</span></div>');if(logBuf.length>12)logBuf.shift();var el=$('#term');if(el)el.innerHTML=logBuf.join('')}
+function tabConsole(b){var on=b.status==='on';
+ $('#tab').innerHTML='<div class="gs"><div class="g"><span>CPU</span><b id="cpu">'+(on?b.cpu+'%':'–')+'</b><svg viewBox="0 0 120 34" preserveAspectRatio="none"><polyline id="cpuL" fill="none" stroke="#3ecf8e" stroke-width="2"/></svg></div><div class="g"><span>Memory</span><b id="mem">'+(on?b.ram+' MB':'–')+'</b><svg viewBox="0 0 120 34" preserveAspectRatio="none"><polyline id="memL" fill="none" stroke="#3be0d2" stroke-width="2"/></svg></div><div class="g"><span>Uptime</span><b id="up">'+(on?dur(Date.now()-b.since):'–')+'</b><svg viewBox="0 0 120 34" preserveAspectRatio="none"><polyline fill="none" stroke="#7ab8ff" stroke-width="2" points="0,24 20,22 40,25 60,19 80,21 100,16 120,18"/></svg></div></div>'+
+ '<div class="term" id="term"></div><div class="cmd"><span>$</span><input id="cmd" placeholder="'+(on?'Type a command, e.g. help':'Start your bot to use the console')+'" '+(on?'':'disabled')+' /></div>';
+ logBuf=[];if(on){for(var i=0;i<7;i++){var m=termLines[i%termLines.length];logBuf.push('<div><span class="t">'+stamp()+'</span> <span class="'+m[0]+'">'+m[1]+'</span></div>')}}else logBuf.push('<div><span class="t">'+stamp()+'</span> <span class="w">Bot is offline. Press Start to run it.</span></div>');
+ $('#term').innerHTML=logBuf.join('');
+ var cpu=[],mem=[];for(var i=0;i<24;i++){cpu.push(on?b.cpu+Math.random()*6-3:0);mem.push(on?b.ram+Math.random()*8-4:0)}
+ function line(a,min,max){return a.map(function(v,i){return(i*120/(a.length-1)).toFixed(1)+','+(32-Math.max(0,Math.min(1,(v-min)/(max-min)))*30).toFixed(1)}).join(' ')}
+ var n=0;function tick(){if(state.view!=='bot'||state.tab!=='console')return clearInterval(render.t);
+  if(b.status==='on'){cpu.push(Math.max(2,b.cpu+Math.random()*8-4));cpu.shift();mem.push(b.ram+Math.random()*10-5);mem.shift();var m=termLines[(n++)%termLines.length];if(n%2===0)logLine(m[0],m[1]);
+   $('#cpu').textContent=Math.round(cpu[23])+'%';$('#mem').textContent=Math.round(mem[23])+' MB';$('#up').textContent=dur(Date.now()-b.since)}
+  $('#cpuL').setAttribute('points',line(cpu,0,60));$('#memL').setAttribute('points',line(mem,0,512))}
+ tick();render.t=setInterval(tick,1300);
+ var ci=$('#cmd');if(ci)ci.onkeydown=function(e){if(e.key!=='Enter'||!this.value.trim())return;var v=this.value.trim();logBuf.push('<div><span class="t">'+stamp()+'</span> <span style="color:#fff">$ '+esc(v)+'</span></div>');
+  var rsp=v==='help'?'Commands: help, status, ping, version':v==='status'?'Bot is online · 14 shards · 184 MB':v==='ping'?'Pong! 41 ms':v==='version'?'Emerald runtime node20 · bot 1.0.0':'Unknown command: '+esc(v);
+  logBuf.push('<div><span class="t">'+stamp()+'</span> <span class="ok">'+rsp+'</span></div>');while(logBuf.length>12)logBuf.shift();$('#term').innerHTML=logBuf.join('');this.value=''}}
+function tabFiles(b){var names=Object.keys(state.files),cur=tabFiles.cur&&state.files[tabFiles.cur]!==undefined?tabFiles.cur:names[0];tabFiles.cur=cur;
+ $('#tab').innerHTML='<div class="files"><div class="panel tree"><div class="d">▾ /bots/'+esc(b.name)+'</div>'+names.map(function(n){return'<button data-f="'+esc(n)+'" class="'+(n===cur?'on':'')+'">'+esc(n)+'</button>'}).join('')+'</div>'+
+ '<div class="ed"><div class="eh"><span>'+esc(cur)+'</span><button class="btn btn-g sm" id="fNew" style="margin-left:auto">New file</button><button class="btn btn-p sm" id="fSave">Save</button></div><textarea id="ft" spellcheck="false"></textarea></div></div>';
+ $('#ft').value=state.files[cur];
+ $$('.tree button').forEach(function(x){x.onclick=function(){state.files[tabFiles.cur]=$('#ft').value;tabFiles.cur=x.dataset.f;tabFiles(b)}});
+ $('#fSave').onclick=function(){state.files[cur]=$('#ft').value;toast(cur+' saved · restart the bot to apply');addAct('#7ab8ff','Edited '+cur+' in '+b.name)};
+ $('#fNew').onclick=function(){var n=prompt('New file name');if(n&&!state.files[n]){state.files[n]='';tabFiles.cur=n;tabFiles(b)}}}
+function tabEnv(b){var rows=b.env.map(function(e,i){return'<div class="kv"><input class="in mono" value="'+esc(e.k)+'" data-k="'+i+'" /><input class="in mono" type="password" value="'+esc(e.v)+'" data-v2="'+i+'" /><button class="ib" data-eye="'+i+'" title="Show">👁</button><button class="ib" data-del="'+i+'" title="Remove">✕</button></div>'}).join('');
+ $('#tab').innerHTML='<div class="panel"><h3>Environment variables</h3><p>Encrypted at rest. Values are hidden by default and never printed in logs.</p>'+rows+'<div class="rowb" style="margin-top:12px"><button class="btn btn-g sm" id="eAdd">+ Add variable</button><button class="btn btn-p sm" id="eSave">Save and restart</button></div></div>';
+ $$('[data-eye]').forEach(function(x){x.onclick=function(){var i=$('[data-v2="'+x.dataset.eye+'"]');i.type=i.type==='password'?'text':'password'}});
+ $$('[data-del]').forEach(function(x){x.onclick=function(){syncEnv(b);b.env.splice(+x.dataset.del,1);tabEnv(b)}});
+ $('#eAdd').onclick=function(){syncEnv(b);b.env.push({k:'NEW_VARIABLE',v:''});tabEnv(b)};
+ $('#eSave').onclick=function(){syncEnv(b);toast('Variables saved');if(b.status==='on'){power(b.id,'restart')}addAct('#7ab8ff','Environment of '+b.name+' updated')}}
+function syncEnv(b){$$('[data-k]').forEach(function(i){b.env[+i.dataset.k].k=i.value});$$('[data-v2]').forEach(function(i){b.env[+i.dataset.v2].v=i.value})}
+function tabBackups(b){var rows=b.backups.map(function(x,i){return'<div class="bk"><div class="ic" style="margin:0"><svg viewBox="0 0 24 24"><path d="M4 7c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 7v10c0 1.700 3.600 3 8 3s8-1.300 8-3V7"/></svg></div><div><b>'+esc(x.n)+'</b><small>'+x.t+' · '+x.s+'</small></div><div class="rowb"><button class="btn btn-g sm" data-rs="'+i+'">Restore</button><button class="btn btn-d sm" data-bd="'+i+'">Delete</button></div></div>'}).join('');
+ $('#tab').innerHTML='<div class="panel"><h3>Backups <span style="color:var(--mut);font-weight:600;font-size:.85rem">'+b.backups.length+' / 3</span></h3><p>Snapshots of your files. Daily automatic backups, plus manual ones.</p>'+(rows||'<div class="empty">No backups yet.</div>')+'<div style="margin-top:14px"><button class="btn btn-p sm" id="bAdd">Create backup</button></div></div>';
+ $('#bAdd').onclick=function(){if(b.backups.length>=3)return toast('Free plan: max 3 backups. Delete one first.');b.backups.unshift({n:'Manual backup',t:'Just now',s:'18 MB'});addAct('#7ab8ff','Backup created for '+b.name);toast('Backup created');tabBackups(b)};
+ $$('[data-rs]').forEach(function(x){x.onclick=function(){toast('Restored "'+b.backups[+x.dataset.rs].n+'" · restarting bot');if(b.status==='on')power(b.id,'restart')}});
+ $$('[data-bd]').forEach(function(x){x.onclick=function(){b.backups.splice(+x.dataset.bd,1);tabBackups(b)}})}
+function tabSettings(b){function sw(k,t,d){return'<div class="sw"><div>'+t+'<small>'+d+'</small></div><button class="tg '+(b[k]?'on':'')+'" data-sw="'+k+'"></button></div>'}
+ $('#tab').innerHTML='<div class="two"><div class="panel"><h3>General</h3><p>Name, runtime and how your bot is started.</p><div class="fg"><div><label class="l">Bot name</label><input class="in" id="sName" value="'+esc(b.name)+'" /></div><div><label class="l">Runtime</label><select class="in" id="sLang">'+Object.keys(LANG).map(function(k){return'<option value="'+k+'"'+(k===b.lang?' selected':'')+'>'+LANG[k]+'</option>'}).join('')+'</select></div><div style="grid-column:1/-1"><label class="l">Start command</label><input class="in mono" id="sStart" value="'+esc(b.start)+'" /></div></div><div style="margin-top:14px"><button class="btn btn-p sm" id="sSave">Save changes</button></div></div>'+
+ '<div class="panel"><h3>Behaviour</h3><p>What happens automatically.</p>'+sw('autoRestart','Auto-restart on crash','Restarts within seconds and alerts you')+sw('autoDeploy','Auto-deploy from GitHub','Redeploy on every push to '+esc(b.branch))+'</div></div>'+
+ '<div class="panel" style="margin-top:14px;border-color:rgba(240,101,95,.3)"><h3 style="color:var(--red)">Danger zone</h3><p>Deleting a bot removes its files, variables and backups. This cannot be undone.</p><button class="btn btn-d sm" id="sDel">Delete this bot</button></div>';
+ $$('[data-sw]').forEach(function(x){x.onclick=function(){b[x.dataset.sw]=!b[x.dataset.sw];x.classList.toggle('on')}});
+ $('#sSave').onclick=function(){b.name=$('#sName').value||b.name;b.lang=$('#sLang').value;b.start=$('#sStart').value;toast('Settings saved');nav('bot',b.id)};
+ $('#sDel').onclick=function(){if(confirm('Delete '+b.name+' permanently? (demo)')){state.bots=state.bots.filter(function(x){return x!==b});addAct('#f0655f',b.name+' deleted');toast('Bot deleted');nav('bots')}}}
+/* ---- wizard ---- */
+function renderWizard(){if(state.bots.length>=3){$('#view').innerHTML='<div class="vh"><div><h1>New bot</h1></div></div><div class="panel"><h3>You reached the free limit</h3><p>Every account can host up to 3 bots for free. Delete a bot to free up a slot.</p><button class="btn btn-p sm" data-v="bots">Back to my bots</button></div>';return}
+ var s=wiz.step;var steps=['Source','Runtime','Secrets'].map(function(t,i){return'<div class="'+(s===i+1?'on':s>i+1?'done':'')+'"><b>'+(s>i+1?'✓':i+1)+'</b><span>'+t+'</span></div>'}).join('');
+ var body='';
+ if(s===1)body='<div class="opts">'+[['github','GitHub repository','Connect a repo and auto-deploy on every push.'],['zip','Upload a zip','Drag in a zip of your project.'],['tpl','Start from template','A ready-made discord.js or discord.py bot.']].map(function(o){return'<button class="opt '+(wiz.src===o[0]?'on':'')+'" data-src="'+o[0]+'"><h4>'+o[1]+'</h4><p>'+o[2]+'</p></button>'}).join('')+'</div><div class="fg" style="margin-top:16px"><div><label class="l">Bot name</label><input class="in" id="wName" placeholder="my-bot" value="'+esc(wiz.name)+'" /></div><div><label class="l">'+(wiz.src==='github'?'Repository (owner/name)':wiz.src==='zip'?'Zip file':'Template')+'</label>'+(wiz.src==='zip'?'<input class="in" type="file" />':wiz.src==='tpl'?'<select class="in" id="wRepo"><option>discord.js starter</option><option>discord.py starter</option><option>Music bot starter</option></select>':'<input class="in mono" id="wRepo" placeholder="anton/my-bot" value="'+esc(wiz.repo)+'" />')+'</div></div>';
+ if(s===2)body='<div class="fg"><div><label class="l">Runtime</label><select class="in" id="wLang">'+Object.keys(LANG).map(function(k){return'<option value="'+k+'"'+(k===wiz.lang?' selected':'')+'>'+LANG[k]+'</option>'}).join('')+'</select></div><div><label class="l">Start command</label><input class="in mono" id="wStart" value="'+esc(wiz.start)+'" /></div></div><div class="panel" style="margin-top:16px"><h3>Detected automatically</h3><p style="margin:0">We look at your files and pick a runtime and install command. You can change both here.</p></div>';
+ if(s===3)body='<div class="panel"><h3>Bot token</h3><p>Find it in the Discord Developer Portal under Bot → Reset Token. It is encrypted and never shown again.</p><label class="l">DISCORD_TOKEN</label><input class="in mono" type="password" id="wTok" placeholder="Paste your token" value="'+esc(wiz.token)+'" /></div>';
+ $('#view').innerHTML='<div class="vh"><div><h1>New bot</h1><p>Three quick steps and your bot is online.</p></div></div><div class="steps">'+steps+'</div><div class="panel">'+body+'<div class="rowb" style="margin-top:20px">'+(s>1?'<button class="btn btn-g" id="wBack">Back</button>':'')+'<button class="btn btn-p" id="wNext">'+(s===3?'Deploy bot':'Continue')+'</button></div></div>';
+ $$('[data-src]').forEach(function(x){x.onclick=function(){wiz.name=($('#wName')||{}).value||wiz.name;wiz.src=x.dataset.src;renderWizard()}});
+ $('#wNext').onclick=function(){if(s===1){wiz.name=$('#wName').value.trim();if(!wiz.name)return toast('Give your bot a name');var r=$('#wRepo');wiz.repo=r?r.value:'upload.zip'}
+  if(s===2){wiz.lang=$('#wLang').value;wiz.start=$('#wStart').value}
+  if(s===3){wiz.token=$('#wTok').value;if(!wiz.token)return toast('Please paste a token (any text works in the demo)');
+   var id=Date.now(),b={id:id,name:wiz.name,lang:wiz.lang,status:'bld',cpu:0,ram:0,since:0,autoRestart:true,autoDeploy:wiz.src==='github',repo:wiz.src==='github'?(wiz.repo||'anton/'+wiz.name):wiz.src==='zip'?'upload.zip':'template',branch:wiz.src==='github'?'main':'-',start:wiz.start,env:[{k:'DISCORD_TOKEN',v:wiz.token}],backups:[]};
+   state.bots.push(b);addAct('#3ecf8e',b.name+' created');wiz.step=1;wiz.name='';wiz.repo='';wiz.token='';state.tab='console';nav('bot',id);setTimeout(function(){deploy(b)},300);return}
+  wiz.step++;renderWizard()};
+ var bk=$('#wBack');if(bk)bk.onclick=function(){wiz.step--;renderWizard()}}
+/* ---- other views ---- */
+function renderAct(){$('#view').innerHTML='<div class="vh"><div><h1>Activity</h1><p>Deploys, restarts and changes across your account.</p></div></div><div class="panel act">'+state.act.map(function(a){return'<div><i style="background:'+a.c+'"></i>'+esc(a.t)+'<span>'+a.w+'</span></div>'}).join('')+'</div>'}
+function renderAcc(){$('#view').innerHTML='<div class="vh"><div><h1>Settings</h1><p>Your account and limits.</p></div></div><div class="two"><div class="panel"><h3>Profile</h3><p>Taken from your Discord account.</p><div class="bt" style="margin-bottom:18px"><span class="av" style="width:54px;height:54px;font-size:1.2rem">A</span><div><h3 style="margin:0">anton</h3><small style="color:var(--mut)">Discord ID 1496498092004868279</small></div></div>'+
+ '<div class="fg"><div><label class="l">Alert webhook (Discord)</label><input class="in mono" placeholder="https://discord.com/api/webhooks/…" /></div><div><label class="l">Email (optional)</label><input class="in" placeholder="you@example.com" /></div></div>'+
+ '<div class="sw" style="margin-top:8px"><div>DM me when a bot crashes<small>Sent by the Emerald bot</small></div><button class="tg on" data-sw2></button></div><div class="sw"><div>Weekly usage summary<small>Every Monday in Discord</small></div><button class="tg" data-sw2></button></div><div style="margin-top:12px"><button class="btn btn-p sm" id="aSave">Save</button></div></div>'+
+ '<div><div class="panel"><h3>Free plan</h3><p>Everything is included. No upgrades, no card.</p><ul class="ul"><li>3 bots</li><li>512 MB RAM · 0.5 vCPU per bot</li><li>1 GB storage per bot</li><li>3 backups per bot</li></ul></div><div class="panel" style="margin-top:14px"><h3>API token</h3><p>Deploy from your own scripts or GitHub Actions.</p><input class="in mono" type="password" value="emr_live_5f9c2b7a1d3e4f60" readonly /><div style="margin-top:10px"><button class="btn btn-g sm" id="aReg">Regenerate</button></div></div></div></div>'+
+ '<div class="panel" style="margin-top:14px;border-color:rgba(240,101,95,.3)"><h3 style="color:var(--red)">Log out</h3><p>You will need to log in with Discord again.</p><button class="btn btn-d sm" data-go="login">Log out</button></div>';
+ $$('[data-sw2]').forEach(function(x){x.onclick=function(){x.classList.toggle('on')}});$('#aSave').onclick=function(){toast('Settings saved')};$('#aReg').onclick=function(){toast('New token generated (demo)')}}
+function renderHelp(){$('#view').innerHTML='<div class="vh"><div><h1>Help</h1><p>Quick answers and where to ask.</p></div></div><div class="grid3">'+[['Getting started','Create your first bot in three steps: source, runtime, token.'],['Deploying from GitHub','Connect a repo and every push to your branch redeploys the bot.'],['Limits and fair use','3 bots, 512 MB RAM each. Bots that abuse the platform are removed.'],['Environment variables','Store tokens and keys safely. They are encrypted and hidden in logs.'],['My bot keeps crashing','Check the console, then the exit code in Activity. Auto-restart stops after 5 failed tries.'],['Contact','Join the Emerald community Discord and ask in #hosting-help.']].map(function(x){return'<div class="card"><h3>'+x[0]+'</h3><p>'+x[1]+'</p></div>'}).join('')+'</div>'}
+setInterval(function(){if(state.view==='bots'&&!$('#app').classList.contains('hidden')&&!$('#q').value){renderBots()}},15000);
 })();
 </script>
 </body>
