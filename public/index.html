@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="stylesheet" href="style.css?v=4" />
 <link rel="stylesheet" href="landing.css?v=1" />
-<link rel="stylesheet" href="dashboard.css?v=1" />
+<link rel="stylesheet" href="dashboard.css?v=4" />
 </head>
 <body>
 
@@ -1497,21 +1497,26 @@
       <!-- ===================== VIP ===================== -->
       <section id="tab-vip" class="tab-panel hidden">
         <div class="page-head">
-          <span class="page-eyebrow">👑 VIP</span>
+          <span class="page-eyebrow">Premium</span>
           <h1>VIP</h1>
           <p class="muted">Exclusive extras unlocked for this server.</p>
         </div>
 
         <div id="vip-locked" class="grid hidden">
-          <section class="card wide">
-            <h2>👑 VIP isn't active for this server</h2>
+          <section class="card wide vip-locked-card">
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3 5-6 5 6 4-3-2 10H5L3 8z"/></svg></span>VIP isn't active for this server</h2>
             <p class="muted small">Ask the Emerald team for a VIP link to unlock custom member badges, renamed commands, and scheduled announcements.</p>
           </section>
         </div>
 
         <div id="vip-unlocked" class="grid hidden">
-          <section class="card wide vip-card">
-            <h2>🏅 Badges</h2>
+          <section class="vip-hero">
+            <div class="vip-hero-crown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3 5-6 5 6 4-3-2 10H5L3 8z"/></svg></div>
+            <div><h2>VIP is active</h2><p>Custom badges, command aliases, scheduled announcements, playlists, 24/7 voice, AI persona, ratings and analytics are unlocked for this server.</p></div>
+            <span class="vip-chip">Active</span>
+          </section>
+          <section class="card wide vip-card vip-span">
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 16.8 6.1 20l1.2-6.5L2.5 8.9 9.1 8z"/></svg></span>Badges</h2>
             <p class="muted small">Create custom badges and hand them out to members — shown next to their name on <code>!rank</code> and the leaderboard.</p>
 
             <div class="row">
@@ -1532,8 +1537,8 @@
             <div id="vip-badge-assignments" class="scroll-list"></div>
           </section>
 
-          <section class="card wide vip-card">
-            <h2>🔤 Command Aliases</h2>
+          <section class="card wide vip-card vip-span">
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-12 5 12M6 14h6M16 9h4a2 2 0 010 4h-4v-4zm0 4h4.5a2 2 0 010 4H16v-4z" /></svg></span>Command Aliases</h2>
             <p class="muted small">Rename any built-in command for this server — e.g. make <code>!rauswurf</code> run the exact same thing as <code>!ban</code>. Purely cosmetic: whoever uses the alias still needs the real command's permission.</p>
 
             <div class="row">
@@ -1545,8 +1550,8 @@
             <div id="vip-alias-list" class="scroll-list"></div>
           </section>
 
-          <section class="card wide vip-card">
-            <h2>📅 Scheduled Announcements</h2>
+          <section class="card wide vip-card vip-span">
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Scheduled Announcements</h2>
             <p class="muted small">Write an announcement once, pick a channel and a time — send it once, or automatically repeat it daily or weekly.</p>
 
             <label class="field-label" for="vip-announce-channel">Channel</label>
@@ -1577,7 +1582,7 @@
           </section>
 
           <section class="card wide vip-card">
-            <h2>🎵 Saved Playlists</h2>
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span>Saved Playlists</h2>
             <p class="muted small">Save a named list of songs/links, then load the whole thing into the queue with <code>!playlist &lt;name&gt;</code>.</p>
 
             <div class="row">
@@ -1589,7 +1594,7 @@
           </section>
 
           <section class="card wide vip-card">
-            <h2>🔊 24/7 Voice Mode</h2>
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4zM17 8.5a5 5 0 010 7M19.5 6a8.5 8.5 0 010 12"/></svg></span>24/7 Voice Mode</h2>
             <p class="muted small">Keep the bot connected to voice indefinitely instead of auto-leaving after being idle — useful for a 24/7 music/radio channel.</p>
             <div class="toggle-row">
               <span class="toggle-label">Stay connected 24/7</span>
@@ -1602,7 +1607,7 @@
           </section>
 
           <section class="card wide vip-card">
-            <h2>🤖 AI Assistant Persona</h2>
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v1.5M15 13v1.5"/><circle cx="12" cy="3.5" r="1"/></svg></span>AI Assistant Persona</h2>
             <p class="muted small">Add custom tone/style instructions for this server's dashboard AI assistant (the one under Overview → AI Chat) — it's appended on top of its normal rules, never replacing them, so what it's allowed to do never changes.</p>
             <textarea id="vip-persona-input" rows="3" maxlength="500" placeholder="e.g. Respond in a playful, informal tone and call the server &quot;the crew&quot;."></textarea>
             <button id="vip-persona-save-btn" class="primary-button">Save Persona</button>
@@ -1610,14 +1615,14 @@
           </section>
 
           <section class="card wide vip-card">
-            <h2>⭐ Ticket Ratings</h2>
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.2 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg></span>Ticket Ratings</h2>
             <p class="muted small">Every VIP ticket close DMs the person who opened it a 1-5 star rating request — results collected here.</p>
             <div class="stat-value" id="vip-rating-average">—</div>
             <div id="vip-rating-list" class="scroll-list"></div>
           </section>
 
-          <section class="card wide vip-card">
-            <h2>📊 Analytics Export</h2>
+          <section class="card wide vip-card vip-span">
+            <h2><span class="vip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Analytics Export</h2>
             <p class="muted small">Download this server's most-active members, today's channel activity, and the XP leaderboard as a CSV file.</p>
             <button id="vip-analytics-export-btn" class="secondary-button">Download CSV</button>
             <p id="vip-analytics-feedback" class="feedback-text"></p>
