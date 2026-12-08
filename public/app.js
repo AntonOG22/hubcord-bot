@@ -3207,7 +3207,7 @@ async function refreshStreamAlerts() {
 
   el.innerHTML = tracked
     .map((s) => {
-      const icon = s.platform === 'twitch' ? '🟣' : '🔴';
+      const icon = `<img class="plat-ico" src="icons/${s.platform === 'twitch' ? 'twitch' : 'youtube'}.png" alt="" width="18" height="18" />`;
       const label = s.platform === 'twitch' ? 'Twitch' : 'YouTube';
       return `
       <div class="list-row">
@@ -3276,7 +3276,7 @@ async function refreshBridges() {
     .map((b) => `
       <div class="list-row">
         <div class="list-main">
-          <div class="list-title">🟣 ${escapeHtml(b.twitch_login)}</div>
+          <div class="list-title"><img class="plat-ico" src="icons/twitch.png" alt="" width="18" height="18" /> ${escapeHtml(b.twitch_login)}</div>
           <div class="list-sub">
             Twitch→Discord ${b.twitch_to_discord ? '✅' : '❌'} ·
             Discord→Twitch ${b.discord_to_twitch ? '✅ approved' : '⏳ not approved'}

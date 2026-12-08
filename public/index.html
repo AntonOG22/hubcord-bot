@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="stylesheet" href="style.css?v=4" />
 <link rel="stylesheet" href="landing.css?v=6" />
-<link rel="stylesheet" href="dashboard.css?v=6" />
+<link rel="stylesheet" href="dashboard.css?v=7" />
 </head>
 <body>
 
@@ -1129,7 +1129,7 @@
           </section>
 
           <section class="card wide">
-            <h2>Stream Alerts</h2>
+            <h2><img class="plat-ico plat-ico-lg" src="icons/twitch.png" alt="" width="22" height="22" /><img class="plat-ico plat-ico-lg" src="icons/youtube.png" alt="" width="26" height="26" /> Stream Alerts</h2>
             <p class="muted small">Posts a message with a colored side stripe and a link whenever a tracked Twitch channel goes live, or a tracked YouTube channel uploads a new video.</p>
             <p id="stream-alerts-twitch-note" class="feedback-text small hidden"></p>
 
@@ -1153,8 +1153,10 @@
             <div id="stream-alert-list" class="scroll-list"></div>
           </section>
 
-          <section class="card wide">
-            <h2>Twitch Chat Bridge</h2>
+          <section class="card wide feature-unavailable">
+            <h2><img class="plat-ico plat-ico-lg" src="icons/twitch.png" alt="" width="22" height="22" /> Twitch Chat Bridge <span class="unavail-chip">Currently unavailable</span></h2>
+            <p class="unavail-note">The Twitch chat bridge isn't working right now. It's switched off until it's back.</p>
+            <div class="unavail-body" inert aria-disabled="true">
             <p class="muted small">Mirror a Twitch channel's chat into a Discord channel, and optionally the other way around. The Twitch→Discord direction turns on the moment Emerald is already connected to that Twitch channel — no extra approval needed. Discord→Twitch (Discord messages showing up in someone's Twitch chat) needs the broadcaster to approve it themselves on the Twitch dashboard, since that's the sensitive direction.</p>
 
             <label class="field-label" for="bridge-twitch-login">Twitch username</label>
@@ -1165,6 +1167,7 @@
             <p id="bridge-feedback" class="feedback-text"></p>
 
             <div id="bridge-list" class="scroll-list"></div>
+            </div>
           </section>
 
           <section class="card wide">
@@ -1861,7 +1864,7 @@
 
   <script src="dots.js?v=1"></script>
   <script src="devcard.js?v=4"></script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
   <script src="collapse.js?v=1"></script>
 <script src="lock.js?v=1"></script>
 </body>
