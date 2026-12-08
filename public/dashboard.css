@@ -527,3 +527,7 @@ textarea:focus {
   .appbar { height: auto; }
   .tab-strip { top: auto; position: static; padding: 8px 12px; }
 }
+
+/* No gold lines under the top bar / tab strip on VIP servers */
+body.vip-theme .appbar,
+body.vip-theme .tab-strip { box-shadow: none; }
