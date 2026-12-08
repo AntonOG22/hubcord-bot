@@ -6,101 +6,102 @@
 <title>Emerald Control Panel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="stylesheet" href="style.css?v=4" />
+<link rel="stylesheet" href="landing.css?v=1" />
 </head>
 <body>
 
   <!-- ===================== LANDING (public, no login) ===================== -->
   <div id="landing-screen" class="screen">
-    <div class="login-bg-grid"></div>
-    <div class="gem-facet gem-facet-1"></div>
-    <div class="gem-facet gem-facet-2"></div>
+    <div class="lp-glow" aria-hidden="true"></div>
+    <img src="logo-512.png" alt="" class="lp-gem lp-gem-a" aria-hidden="true" />
+    <img src="logo-512.png" alt="" class="lp-gem lp-gem-b" aria-hidden="true" />
 
-    <nav class="landing-nav">
-      <div class="landing-brand"><img src="favicon.svg" class="brand-mark" alt="Emerald" />Emerald</div>
-      <div style="display:flex; align-items:center; gap:16px">
-        <a href="https://emerald-twitch-bot.up.railway.app" class="topbar-switch-btn" target="_blank" rel="noopener">Twitch Bot ↗</a>
-        <a href="/auth/login" class="discord-login-btn nav-login-btn">Login with Discord</a>
-      </div>
-    </nav>
+    <div class="lp-wrap">
+      <nav class="lp-nav">
+        <a href="/" class="lp-brand"><img src="logo-512.png" alt="" />Emerald</a>
+        <div class="lp-links">
+          <a href="#features">Features</a>
+          <a href="#security">Security</a>
+          <a href="/terms.html">Terms</a>
+        </div>
+        <div class="lp-nav-cta">
+          <a href="/auth/login" class="lp-btn lp-btn-primary lp-btn-sm nav-login-btn">Login with Discord</a>
+        </div>
+      </nav>
 
-    <div id="auth-error-banner" class="auth-error-banner hidden">
-      <span class="auth-error-icon">⚠️</span>
-      <span id="auth-error-text"></span>
-    </div>
+      <div id="auth-error-banner" class="auth-error-banner hidden">
+        <span class="auth-error-icon">⚠️</span>
+        <span id="auth-error-text"></span>
+      </div>
 
-    <div class="landing-hero">
-      <span class="landing-eyebrow">💎 One bot. Every server. Zero shared secrets.</span>
-      <h1>The control room for servers that actually get moderated.</h1>
-      <p>Emerald is a single Discord bot with a full admin dashboard behind it — moderation,
-        tickets, leveling, automod, giveaways, custom commands, and a live command builder,
-        all one click away. Log in with your own Discord account and you'll only ever see
-        the servers Discord itself confirms you manage. Nobody else's data, nobody else's
-        secrets, ever.</p>
-      <a href="/auth/login" class="discord-login-btn">
-        <span>🔐</span> Login with Discord
-      </a>
-    </div>
+      <header class="lp-hero">
+        <span class="lp-eyebrow"><i></i>One bot. Every server. Zero shared secrets.</span>
+        <h1>The control room for servers that actually get moderated.</h1>
+        <p>Emerald is a single Discord bot with a full admin dashboard behind it — moderation,
+          tickets, leveling, automod, giveaways, custom commands, and a live command builder,
+          all one click away. Log in with your own Discord account and you'll only ever see
+          the servers Discord itself confirms you manage. Nobody else's data, nobody else's
+          secrets, ever.</p>
+        <div class="lp-hero-cta">
+          <a href="/auth/login" class="lp-btn lp-btn-primary">Login with Discord</a>
+          <a href="#features" class="lp-btn lp-btn-ghost">Explore features</a>
+        </div>
+      </header>
 
-    <div class="landing-features">
-      <div class="landing-feature">
-        <div class="icon">🛡️</div>
-        <h3>Real Discord login, live-checked</h3>
-        <p>No shared password to leak, no static token in a config file. Every action re-verifies against Discord itself that you currently have Manage Server on that exact server — not just at login, on every single request.</p>
-      </div>
-      <div class="landing-feature">
-        <div class="icon">🎫</div>
-        <h3>A genuinely full moderation suite</h3>
-        <p>Tickets, automod, anti-raid, warnings, leveling, counting, sticky messages, giveaways, reminders, reaction roles, and a searchable, per-role command permission builder — over 100 commands, all editable without touching Discord.</p>
-      </div>
-      <div class="landing-feature">
-        <div class="icon">🔒</div>
-        <h3>Your data stays yours</h3>
-        <p>Every server's tickets, warnings, XP, and settings are fully isolated from every other server. There's no shared inbox or global log anyone else could ever see — by design, not by promise.</p>
-      </div>
-      <div class="landing-feature">
-        <div class="icon">➕</div>
-        <h3>Add it to any server in one click</h3>
-        <p>Don't have the bot yet? Pick "Add Emerald" on any server you manage and the invite opens in a new tab, permissions pre-filled — no manual setup.</p>
-      </div>
-      <div class="landing-feature">
-        <div class="icon">⚡</div>
-        <h3>Built to feel like a real product</h3>
-        <p>A dashboard designed to be used every day, not just glanced at once — clear sections, custom controls, and it works just as well from your phone as your desktop.</p>
-      </div>
-      <div class="landing-feature">
-        <div class="icon">🆓</div>
-        <h3>Free, no catch</h3>
-        <p>No premium tier, no paywalled commands, no ads. Emerald is free to add and free to run — see exactly what that means in the Terms.</p>
-      </div>
-      <div class="landing-feature">
-        <div class="icon">🟣</div>
-        <h3>Bridges your Twitch chat too</h3>
-        <p>Link a Twitch channel and its chat shows up right here in Discord — and, once the streamer approves it on their own Twitch login, messages can flow the other way too. Powered by <a href="https://emerald-twitch-bot.up.railway.app" target="_blank" rel="noopener" style="color:var(--accent)">Emerald for Twitch</a>.</p>
-      </div>
-    </div>
+      <section class="lp-preview" aria-label="Dashboard preview">
+        <div class="lp-frame">
+          <div class="lp-frame-bar"><span></span><span></span><span></span><em>Emerald · Overview</em></div>
+          <img src="dashboard-preview.png" alt="The Emerald dashboard: server overview with live stats, tab navigation and recent activity" width="2880" height="1800" />
+        </div>
+      </section>
 
-    <div class="landing-permissions">
-      <h2>Why does Emerald ask for Administrator access?</h2>
-      <p>When you invite Emerald, Discord shows an Administrator permission request. That's a broad ask, so here's exactly why:</p>
-      <ul>
-        <li><strong>Tickets need their own channels and categories.</strong> Creating a ticket channel, moving it between categories on close/reopen, and setting who can see it requires channel-management permissions in every category — not just the ones picked ahead of time.</li>
-        <li><strong>Moderation has to work everywhere.</strong> Kicking, banning, timing out, purging messages, and applying slowmode only work reliably if the bot isn't blocked in some channel by a permission it wasn't explicitly given.</li>
-        <li><strong>Roles need to sit above the ones they manage.</strong> Giveaway roles, self-assign role panels, auto-role on join, and reaction roles all require the bot's own role to be positioned correctly and able to assign/remove roles server-wide.</li>
-        <li><strong>It's simpler and less fragile than picking permissions one by one.</strong> A narrower permission set would need updating every time you use a new feature or create a new channel — Administrator avoids random "missing permission" failures down the line.</li>
-      </ul>
-      <p>What Administrator access does <strong>not</strong> mean: it doesn't give Emerald — or anyone using the dashboard — access to any server you haven't explicitly logged into and been confirmed by Discord to manage. Every dashboard action is still re-verified live against your actual Discord permissions on every request (see the <a href="/terms.html">Terms</a> for the full breakdown). You can always review or remove the bot's role and its permissions directly in your own Discord server settings at any time.</p>
-    </div>
+      <section class="lp-section">
+        <div class="lp-head"><span>How it works</span><h2>Every request is checked again</h2></div>
+        <div class="lp-steps">
+          <div class="lp-step"><b>1</b><h3>Log in with Discord</h3><p>No shared password, no token sitting in a config file.</p></div>
+          <div class="lp-step"><b>2</b><h3>Discord confirms it live</h3><p>Do you have Manage Server on exactly this server, right now?</p></div>
+          <div class="lp-step"><b>3</b><h3>You see your servers only</h3><p>Each server's data is fully isolated from every other server.</p></div>
+        </div>
+      </section>
 
-    <div class="landing-footer">
-      <div class="landing-footer-links">
-        <a href="/terms.html">Terms of Service</a>
-        <span aria-hidden="true">·</span>
-        <a href="/terms.html#privacy">Privacy</a>
-      </div>
-      <div>Emerald — not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</div>
+      <section class="lp-section" id="features">
+        <div class="lp-head"><span>Features</span><h2>Built to be used every day</h2></div>
+        <div class="lp-cards">
+          <div class="lp-card"><div class="lp-ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/></svg></div><h3>Real Discord login, live-checked</h3><p>No shared password to leak, no static token in a config file. Every action re-verifies against Discord itself that you currently have Manage Server on that exact server — not just at login, on every single request.</p></div>
+          <div class="lp-card"><div class="lp-ic"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 000-4V8z"/></svg></div><h3>A genuinely full moderation suite</h3><p>Tickets, automod, anti-raid, warnings, leveling, counting, sticky messages, giveaways, reminders, reaction roles, and a searchable, per-role command permission builder — over 100 commands, all editable without touching Discord.</p></div>
+          <div class="lp-card"><div class="lp-ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div><h3>Your data stays yours</h3><p>Every server's tickets, warnings, XP, and settings are fully isolated from every other server. There's no shared inbox or global log anyone else could ever see — by design, not by promise.</p></div>
+          <div class="lp-card"><div class="lp-ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><h3>Add it to any server in one click</h3><p>Don't have the bot yet? Pick "Add Emerald" on any server you manage and the invite opens in a new tab, permissions pre-filled — no manual setup.</p></div>
+          <div class="lp-card"><div class="lp-ic"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg></div><h3>Built to feel like a real product</h3><p>A dashboard designed to be used every day, not just glanced at once — clear sections, custom controls, and it works just as well from your phone as your desktop.</p></div>
+          <div class="lp-card"><div class="lp-ic"><svg viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7S9 7 8 5s1-3 4 2c3-5 5-4 4-2s-4 2-4 2z"/></svg></div><h3>Free, no catch</h3><p>No premium tier, no paywalled commands, no ads. Emerald is free to add and free to run — see exactly what that means in the <a href="/terms.html">Terms</a>.</p></div>
+        </div>
+      </section>
+
+      <section class="lp-section" id="security">
+        <div class="lp-head lp-head-narrow"><span>Security</span><h2>Why does Emerald ask for Administrator access?</h2><p>When you invite Emerald, Discord shows an Administrator permission request. That's a broad ask, so here's exactly why:</p></div>
+        <div class="lp-why">
+          <div><b>Tickets need their own channels and categories.</b>Creating a ticket channel, moving it between categories on close/reopen, and setting who can see it requires channel-management permissions in every category — not just the ones picked ahead of time.</div>
+          <div><b>Moderation has to work everywhere.</b>Kicking, banning, timing out, purging messages, and applying slowmode only work reliably if the bot isn't blocked in some channel by a permission it wasn't explicitly given.</div>
+          <div><b>Roles need to sit above the ones they manage.</b>Giveaway roles, self-assign role panels, auto-role on join, and reaction roles all require the bot's own role to be positioned correctly and able to assign/remove roles server-wide.</div>
+          <div><b>It's simpler and less fragile than picking permissions one by one.</b>A narrower permission set would need updating every time you use a new feature or create a new channel — Administrator avoids random "missing permission" failures down the line.</div>
+        </div>
+        <div class="lp-note">What Administrator access does <strong>not</strong> mean: it doesn't give Emerald — or anyone using the dashboard — access to any server you haven't explicitly logged into and been confirmed by Discord to manage. Every dashboard action is still re-verified live against your actual Discord permissions on every request (see the <a href="/terms.html">Terms</a> for the full breakdown). You can always review or remove the bot's role and its permissions directly in your own Discord server settings at any time.</div>
+      </section>
+
+      <section class="lp-final">
+        <h2>Ready to run a calmer server?</h2>
+        <a href="/auth/login" class="lp-btn lp-btn-primary">Login with Discord</a>
+      </section>
+
+      <footer class="lp-footer">
+        <div class="lp-footer-links"><a href="/terms.html">Terms of Service</a><span aria-hidden="true">·</span><a href="/terms.html#privacy">Privacy</a></div>
+        <div>Emerald — not an official Discord product; not affiliated with, endorsed, or sponsored by Discord Inc.</div>
+      </footer>
     </div>
   </div>
 
@@ -135,7 +136,7 @@
 
     <header class="appbar">
       <div class="appbar-brand">
-        <img src="favicon.svg" class="brand-mark" alt="Emerald" />
+        <img src="logo-512.png" class="brand-mark" alt="Emerald" />
         <div>
           <div class="brand-name">Emerald</div>
           <div class="brand-sub">Control Panel</div>
@@ -1810,6 +1811,7 @@
     </div>
   </div>
 
+  <script src="dots.js?v=1"></script>
   <script src="app.js?v=10"></script>
 </body>
 </html>

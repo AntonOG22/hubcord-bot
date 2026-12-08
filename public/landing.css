@@ -1,0 +1,296 @@
+/* ==========================================================================
+   Fresh landing page + shared dotted background
+   Loaded after style.css; only adds/overrides.
+   ========================================================================== */
+
+/* ---------- Interactive dot background (dots.js) ---------- */
+#dot-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#landing-screen,
+#picker-screen,
+#app-screen {
+  position: relative;
+  z-index: 1;
+}
+
+#landing-screen {
+  background: transparent;
+}
+
+/* Dashboard chrome: slightly see-through so the dots read behind it */
+.appbar {
+  background: rgba(14, 15, 18, 0.82);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.tab-strip {
+  background: rgba(19, 20, 23, 0.82);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* ---------- Landing ---------- */
+.lp-glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 900px;
+  pointer-events: none;
+  background: radial-gradient(760px 420px at 50% -60px, rgba(62, 207, 142, 0.2), transparent 70%);
+}
+
+.lp-gem {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.4;
+  filter: blur(2px);
+}
+.lp-gem-a { width: 280px; left: -90px; top: 320px; transform: rotate(-12deg); }
+.lp-gem-b { width: 210px; right: -50px; top: 560px; transform: rotate(16deg); opacity: 0.32; filter: blur(3px); }
+
+.lp-wrap {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.lp-nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 0;
+}
+.lp-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 0;
+  font-family: "Manrope", var(--font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: var(--text);
+  text-decoration: none;
+}
+.lp-brand img { width: 34px; height: 34px; }
+.lp-links { display: flex; gap: 30px; flex: 2 1 0; justify-content: center; }
+.lp-links a { font-size: 0.9rem; font-weight: 500; color: var(--text-muted); text-decoration: none; }
+.lp-links a:hover { color: var(--text); }
+.lp-nav-cta { flex: 1 1 0; display: flex; justify-content: flex-end; }
+
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  padding: 15px 28px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.lp-btn-sm { padding: 10px 18px; font-size: 0.88rem; border-radius: 10px; }
+.lp-btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 10px 30px -10px rgba(62, 207, 142, 0.7);
+}
+.lp-btn-primary:hover { background: #52dc9d; transform: translateY(-1px); }
+.lp-btn-ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid #2a2d33;
+  color: var(--text);
+  font-weight: 600;
+}
+.lp-btn-ghost:hover { background: rgba(255, 255, 255, 0.09); }
+
+.lp-hero {
+  text-align: center;
+  padding: 76px 0 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+.lp-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(62, 207, 142, 0.1);
+  border: 1px solid rgba(62, 207, 142, 0.28);
+  color: #6fe3ae;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.lp-eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.lp-hero h1 {
+  margin: 0;
+  max-width: 860px;
+  font-family: "Manrope", var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.2rem, 5.2vw, 3.75rem);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  color: #fff;
+}
+.lp-hero p {
+  margin: 0;
+  max-width: 700px;
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: #93a39b;
+}
+.lp-hero-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+
+/* Dashboard preview (real screenshot) */
+.lp-preview { padding: 8px 0 84px; display: flex; justify-content: center; }
+.lp-frame {
+  width: 100%;
+  max-width: 1080px;
+  border-radius: 16px;
+  border: 1px solid #25302b;
+  background: #0b0c0e;
+  box-shadow: 0 40px 90px -40px rgba(62, 207, 142, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+.lp-frame-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  background: #101214;
+  border-bottom: 1px solid #1d2024;
+}
+.lp-frame-bar span { width: 10px; height: 10px; border-radius: 50%; background: #2a2e33; }
+.lp-frame-bar em { margin-left: 14px; font-style: normal; font-size: 0.75rem; color: #6b7570; }
+.lp-frame img { display: block; width: 100%; height: auto; }
+
+.lp-section { padding: 10px 0 84px; }
+.lp-head { text-align: center; margin-bottom: 40px; }
+.lp-head span {
+  display: block;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 600;
+}
+.lp-head h2 {
+  margin: 10px 0 0;
+  font-family: "Manrope", var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  letter-spacing: -0.03em;
+}
+.lp-head p { margin: 14px auto 0; color: var(--text-muted); font-size: 0.95rem; line-height: 1.65; }
+.lp-head-narrow { max-width: 720px; margin-left: auto; margin-right: auto; }
+
+.lp-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
+.lp-step { flex: 1 1 240px; max-width: 330px; text-align: center; padding: 6px 16px; }
+.lp-step b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  border-radius: 14px;
+  background: rgba(62, 207, 142, 0.1);
+  border: 1px solid rgba(62, 207, 142, 0.35);
+  color: var(--accent);
+  font-family: "Manrope", var(--font-display);
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+.lp-step h3 { margin: 0; font-family: "Manrope", var(--font-display); font-size: 1rem; }
+.lp-step p { margin: 8px 0 0; font-size: 0.88rem; line-height: 1.6; color: var(--text-muted); }
+
+.lp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.lp-card {
+  background: rgba(15, 18, 17, 0.92);
+  border: 1px solid #1f2a25;
+  border-radius: 18px;
+  padding: 26px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.lp-card:hover { transform: translateY(-3px); border-color: rgba(62, 207, 142, 0.45); }
+.lp-card h3 { margin: 16px 0 8px; font-family: "Manrope", var(--font-display); font-size: 1.05rem; letter-spacing: -0.01em; }
+.lp-card p { margin: 0; font-size: 0.88rem; line-height: 1.65; color: var(--text-muted); }
+.lp-card a { color: var(--accent); }
+.lp-ic {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(62, 207, 142, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lp-ic svg { width: 21px; height: 21px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.lp-why { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.lp-why > div {
+  background: rgba(15, 18, 17, 0.92);
+  border: 1px solid #1f2a25;
+  border-radius: 16px;
+  padding: 22px;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+.lp-why b { display: block; color: #fff; font-family: "Manrope", var(--font-display); font-size: 0.95rem; margin-bottom: 6px; }
+.lp-note {
+  margin-top: 14px;
+  padding: 22px 24px;
+  border-radius: 16px;
+  background: rgba(62, 207, 142, 0.07);
+  border: 1px solid rgba(62, 207, 142, 0.25);
+  font-size: 0.88rem;
+  line-height: 1.7;
+  color: #a6bdb3;
+}
+.lp-note strong { color: #fff; }
+.lp-note a { color: var(--accent); }
+
+.lp-final { text-align: center; padding: 20px 0 64px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.lp-final h2 { margin: 0; font-family: "Manrope", var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.25rem); letter-spacing: -0.03em; }
+
+.lp-footer {
+  padding: 28px 0 50px;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 0.8rem;
+  line-height: 1.7;
+  border-top: 1px solid #1d2024;
+}
+.lp-footer a { color: var(--text-muted); text-decoration: none; }
+.lp-footer a:hover { color: var(--text); }
+.lp-footer-links { display: flex; gap: 10px; justify-content: center; margin-bottom: 6px; }
+
+@media (max-width: 760px) {
+  .lp-wrap { padding: 0 20px; }
+  .lp-links { display: none; }
+  .lp-hero { padding: 48px 0 36px; }
+  .lp-cards { grid-template-columns: 1fr; }
+  .lp-gem { display: none; }
+}
+
+/* The real Emerald gem logo is shown as-is, without the old tinted badge */
+.brand-mark,
+.landing-nav .brand-mark {
+  background: none;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 0;
+}
