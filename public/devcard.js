@@ -99,11 +99,6 @@
     if (msg && navigator.clipboard) { navigator.clipboard.writeText(msg).then(go, go); $('dev-dm-input').value = ''; $('dev-dm-input').placeholder = 'Copied — paste it in the chat that just opened'; }
     else go();
   });
-  $('dev-copy').addEventListener('click', function () {
-    var b = $('dev-copy'), t = handle || uid;
-    var done = function () { b.textContent = 'Copied!'; setTimeout(function () { b.textContent = 'Copy username'; }, 1600); };
-    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, done); else done();
-  });
   poll();
   setInterval(poll, 20000);
 })();
