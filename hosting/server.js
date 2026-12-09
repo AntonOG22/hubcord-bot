@@ -383,7 +383,7 @@ const limitHook = rateLimit({ windowMs: 10 * 60000, limit: 6, keyGenerator: (r) 
 // Direct message from the Emerald bot (needs EMERALD_BOT_TOKEN on this service). Returns true/false, never throws.
 const EMERALD_BOT_TOKEN = process.env.EMERALD_BOT_TOKEN || '';
 const EMERALD_URL = /^https:\/\/[a-z0-9.-]+(?:\/[^\s]*)?$/i.test(process.env.EMERALD_URL || '') ? process.env.EMERALD_URL.replace(/\/+$/, '') : '';
-const DEV_ID = /^\d{15,25}$/.test(process.env.DEV_DISCORD_ID || '') ? process.env.DEV_DISCORD_ID : '1496498092004868279';
+const DEV_ID = /^\d{15,25}$/.test(process.env.DEV_DISCORD_ID || '') ? process.env.DEV_DISCORD_ID : null; // set DEV_DISCORD_ID in the environment; without it the live Discord status stays offline
 async function dmUser(userId, content) {
   if (!EMERALD_BOT_TOKEN || !/^\d{15,25}$/.test(String(userId))) return false;
   const h = { authorization: 'Bot ' + EMERALD_BOT_TOKEN, 'content-type': 'application/json' };
@@ -409,7 +409,7 @@ let devProfile = { ...DEV_PROFILE };
 let devCache = { t: 0, v: { ...DEV_PROFILE, live: false, status: 'offline', customStatus: null, activities: [], platform: null } };
 app.get('/api/public/dev-presence', wrap(async (req, res) => {
   res.set('Cache-Control', 'public, max-age=10');
-  if (Date.now() - devCache.t > 15000) {
+  if (DEV_ID && Date.now() - devCache.t > 15000) {
     let v = { ...devProfile, live: false, status: 'offline', customStatus: null, activities: [], platform: null };
     try {
       const j = await (await fetch('https://api.lanyard.rest/v1/users/' + DEV_ID, { signal: AbortSignal.timeout(5000) })).json();
