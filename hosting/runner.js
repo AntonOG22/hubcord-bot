@@ -77,7 +77,13 @@ function memBudget() {
   const all = procs();
   const lo = UID_BASE, hi = UID_BASE + MAX_BOTS;
   let base = 0; const used = new Map();
-  for (const p of all) { if (p.uid >= lo && p.uid < hi) used.set(p.uid, (used.get(p.uid) || 0) + p.rss); else base += p.rss; }
+  for (const p of all) {
+    if (p.uid >= lo && p.uid < hi) { used.set(p.uid, (used.get(p.uid) || 0) + p.rss); continue; }
+    // platform processes: PSS splits shared pages fairly, RSS would count the shared Node libraries once per process
+    let mb = p.rss;
+    try { const m = /^Pss:\s+(\d+)/m.exec(fs.readFileSync(`/proc/${p.pid}/smaps_rollup`, 'utf8')); if (m) mb = Number(m[1]) / 1024; } catch {}
+    base += mb;
+  }
   let committed = 0, installing = 0, running = 0;
   for (const b of bots.values()) {
     if (!b.slot || !b.slot.id) continue;
