@@ -465,11 +465,12 @@ app.use(express.json({ limit: '10kb', verify: (req, res, buf) => { req.rawBody =
 app.get('/health', (req, res) => res.json({ ok: true }));
 app.use(verifySigned(SECRET));
 app.post('/nudge', (req, res) => { reconcile(); res.json({ ok: true }); });
-app.get('/info', (req, res) => {
+function infoPayload() {
   const mb = memBudget(), per = Math.max(DEFAULT_BOT_MB, 1);
   const more = Math.max(0, Math.min(MAX_BOTS - mb.running - mb.installing, mb.free >= INSTALL_NEED_MB ? Math.floor((mb.free - 0) / per) : 0));
-  res.json({ node: NODE_ID, isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, node: process.version, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress });
-});
+  return { node: NODE_ID, isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, nodeVersion: process.version, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress };
+}
+app.get('/info', (req, res) => { res.json(infoPayload()); });
 app.get('/bots/:id/logs', (req, res) => {
   const b = bots.get(req.params.id);
   const after = Math.max(0, parseInt(req.query.after, 10) || 0);
@@ -534,7 +535,7 @@ async function main() {
   app.listen(PORT, HOST, () => log(`node ${NODE_ID} listening on ${HOST}:${PORT}` + (HOST === '127.0.0.1' ? ' (internal only)' : ' (signed requests only)')));
   if (NODE_ID !== 'main') {
     // a worker announces itself to the main node (and keeps doing so); the main node then schedules bots onto it
-    const hello = () => panel('POST', '/internal/node/hello', { url: NODE_URL }).catch((e) => log('hello failed: ' + (e.message || e)));
+    const hello = () => panel('POST', '/internal/node/hello', { url: NODE_URL, info: infoPayload() }).catch((e) => log('hello failed: ' + (e.message || e)));
     setTimeout(hello, 1500); setInterval(hello, 20000);
   }
   setInterval(watchdog, TICK);

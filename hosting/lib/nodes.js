@@ -7,6 +7,8 @@ const { db, signedFetch, nodeSecret } = require('./common');
 
 const HELLO_TTL = 70000;        // a worker that has not said hello for this long is considered gone
 const DOWN_REASSIGN_MS = 120000; // bots on a node that has been down this long are moved
+const KEEPALIVE_MS = 240000;    // free workers sleep after 15 minutes without a request; one small request every 4 minutes keeps them awake
+const INFO_FRESH_MS = 45000;    // load figures a worker sent with its hello are used as long as they are this fresh
 const QUEUE_REASSIGN_MS = 45000; // a bot queued this long on a full node moves to a node that has room
 const URL_OK = (u, suffix) => { try { const x = new URL(u); if (process.env.NODE_ALLOW_INSECURE === '1' && x.protocol === 'http:' && x.hostname === '127.0.0.1') return true; return x.protocol === 'https:' && !x.port && !x.username && (x.hostname === suffix.replace(/^\./, '') || x.hostname.endsWith(suffix)) && x.pathname === '/'; } catch { return false; } };
 
@@ -23,11 +25,16 @@ module.exports = function createNodes(o) {
   const secretFor = (id) => (id === 'main' ? RUNNER_SECRET : nodeSecret(RUNNER_SECRET, id));
   const validId = (id) => id === 'main' || /^w[0-9]{1,2}$/.test(String(id));
 
-  function hello(id, url) {
+  // keep only plain numbers/booleans from what a worker reports about itself
+  const cleanInfo = (i) => { if (!i || typeof i !== 'object') return null; const o = {}; for (const k of ['max', 'running', 'memMb', 'totalMb', 'freeMb', 'moreFit']) { const v = Number(i[k]); if (!Number.isFinite(v) || v < 0 || v > 1e6) return null; o[k] = v; } o.egress = !!i.egress; o.isolated = !!i.isolated; return o; };
+
+  function hello(id, url, info) {
     if (id === 'main' || !validId(id) || !URL_OK(url, SUFFIX)) return false;
     let n = nodes.get(id);
     if (!n) { n = { id, url, secret: secretFor(id), up: false, info: null, at: 0, downSince: Date.now(), lastHello: 0, pending: 0 }; nodes.set(id, n); log(`node ${id} registered (${url})`); }
     n.url = url; n.lastHello = Date.now();
+    const ci = cleanInfo(info);
+    if (ci) { n.info = ci; n.at = Date.now(); n.up = true; n.downSince = 0; n.pending = 0; n.pushed = true; }
     return true;
   }
 
@@ -43,8 +50,11 @@ module.exports = function createNodes(o) {
   async function poll() {
     await Promise.all([...nodes.values()].map(async (n) => {
       if (n.id !== 'main' && Date.now() - n.lastHello > HELLO_TTL) { n.up = false; n.info = null; if (!n.downSince) n.downSince = Date.now(); return; }
+      // a worker that reports its own load needs no polling; it only gets a small request now and then to stay awake
+      if (n.id !== 'main' && n.pushed && n.up && Date.now() - n.at < INFO_FRESH_MS && Date.now() - (n.kaAt || 0) < KEEPALIVE_MS) return;
       try {
         const i = await signedFetch(n.url, n.secret, 'GET', '/info', undefined, 5000);
+        n.kaAt = Date.now();
         n.info = i; n.up = true; n.at = Date.now(); n.downSince = 0; n.pending = 0;
       } catch { if (n.up || !n.downSince) n.downSince = n.downSince || Date.now(); n.up = false; }
     }));

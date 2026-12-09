@@ -656,7 +656,7 @@ internal.use((req, res, next) => {
   verifySigned(nodes.secretFor(id))(req, res, () => { req.nodeId = id; next(); });
 });
 internal.post('/node/hello', wrap(async (req, res) => {
-  if (req.nodeId === 'main' || !nodes.hello(req.nodeId, String((req.body || {}).url || ''))) return res.status(400).json({ error: 'bad_request' });
+  if (req.nodeId === 'main' || !nodes.hello(req.nodeId, String((req.body || {}).url || ''), (req.body || {}).info)) return res.status(400).json({ error: 'bad_request' });
   res.json({ ok: true });
 }));
 internal.get('/desired', wrap(async (req, res) => { res.json((await db('h_desired_list', {})).filter((b) => b.node === req.nodeId).map(({ status, node, ...rest }) => rest)); }));
