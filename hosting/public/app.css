@@ -358,3 +358,4 @@ button.nv{font:600 .9rem Inter,system-ui,sans-serif;color:var(--dim)}button.nv:h
 .cm.far .cn-g2{display:none}.cm.far .cn-k{display:none}.cm.far .cn-bar:not(:first-of-type){display:none}
 
 .btn svg.dci{width:1.15em;height:1.15em;margin-right:9px;vertical-align:-.2em;flex:none}
+.tokshow code{user-select:all;-webkit-user-select:all;cursor:pointer;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.35)}
