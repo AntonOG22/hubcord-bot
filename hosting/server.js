@@ -111,7 +111,7 @@ const loadBot = wrap(async (req, res, next) => {
   req.bot = bot;
   next();
 });
-const pub = (b) => ({ dash_enabled: !!b.dash_enabled, dash_access: b.dash_access || 'login', dash_allow: Array.isArray(b.dash_allow) ? b.dash_allow : [], dash_admin_off: !!b.dash_admin_off, auto_restart: b.auto_restart !== false, has_webhook: !!b.webhook_enc, id: b.id, name: b.name, slug: b.slug, runtime: b.runtime, start_cmd: b.start_cmd, source: b.source, repo: b.repo, desired: b.desired, status: b.status, restarts: b.restarts, last_exit: b.last_exit, created_at: b.created_at });
+const pub = (b) => ({ dash_enabled: !!b.dash_enabled, dash_access: b.dash_access || 'login', dash_allow: Array.isArray(b.dash_allow) ? b.dash_allow : [], dash_admin_off: !!b.dash_admin_off, auto_restart: b.auto_restart !== false, notify_dm: !!b.notify_dm, has_webhook: !!b.webhook_enc, id: b.id, name: b.name, slug: b.slug, runtime: b.runtime, start_cmd: b.start_cmd, source: b.source, repo: b.repo, desired: b.desired, status: b.status, restarts: b.restarts, last_exit: b.last_exit, created_at: b.created_at });
 const audit = (actor, bot_id, action, detail) => db('h_audit_add', { actor, bot_id, action, detail }).catch(() => {});
 const runner = (method, p, body, ms) => signedFetch(RUNNER_URL, RUNNER_SECRET, method, p, body, ms);
 const nudge = () => { if (RUNNER_URL) runner('POST', '/nudge', {}, 4000).catch(() => {}); };
@@ -161,7 +161,7 @@ app.get('/api/platform', wrap(async (req, res) => {
     try { const i = await runner('GET', '/info', undefined, 2500); v = { available: true, slots: i.max, running: i.running }; } catch {}
     platCache = { t: Date.now(), v };
   }
-  res.json(platCache.v);
+  res.json({ ...platCache.v, dmAvailable: !!EMERALD_BOT_TOKEN, emeraldUrl: EMERALD_URL });
 }));
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
@@ -237,6 +237,7 @@ app.patch('/api/bots/:id', requireUser, limitWrite, loadBot, wrap(async (req, re
   if (!validStart(runtime, start)) return res.status(400).json({ error: 'That start command is not allowed for this runtime.' });
   patch.runtime = runtime; patch.start_cmd = start;
   if (b.auto_restart !== undefined) patch.auto_restart = !!b.auto_restart;
+  if (b.notify_dm !== undefined) patch.notify_dm = !!b.notify_dm;
   if (b.dash_enabled !== undefined) patch.dash_enabled = !!b.dash_enabled;
   if (b.dash_access !== undefined) {
     if (!['public', 'login', 'allow', 'owner'].includes(b.dash_access)) return res.status(400).json({ error: 'Bad access mode.' });
@@ -332,8 +333,52 @@ app.get('/api/bots/:id/search', requireUser, loadBot, wrap(async (req, res) => {
   res.json(out);
 }));
 
-// send a test message to the saved crash-alert webhook
 const limitHook = rateLimit({ windowMs: 10 * 60000, limit: 6, keyGenerator: (r) => r.user?.id || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'Please wait a few minutes before testing again.' } });
+// Direct message from the Emerald bot (needs EMERALD_BOT_TOKEN on this service). Returns true/false, never throws.
+const EMERALD_BOT_TOKEN = process.env.EMERALD_BOT_TOKEN || '';
+const EMERALD_URL = /^https:\/\/[a-z0-9.-]+(?:\/[^\s]*)?$/i.test(process.env.EMERALD_URL || '') ? process.env.EMERALD_URL.replace(/\/+$/, '') : '';
+const DEV_ID = /^\d{15,25}$/.test(process.env.DEV_DISCORD_ID || '') ? process.env.DEV_DISCORD_ID : '1496498092004868279';
+async function dmUser(userId, content) {
+  if (!EMERALD_BOT_TOKEN || !/^\d{15,25}$/.test(String(userId))) return false;
+  const h = { authorization: 'Bot ' + EMERALD_BOT_TOKEN, 'content-type': 'application/json' };
+  try {
+    const c = await fetch('https://discord.com/api/v10/users/@me/channels', { method: 'POST', headers: h, signal: AbortSignal.timeout(8000), body: JSON.stringify({ recipient_id: String(userId) }) });
+    if (!c.ok) return false;
+    const ch = await c.json();
+    if (!/^\d{15,25}$/.test(String(ch.id))) return false;
+    const m = await fetch('https://discord.com/api/v10/channels/' + ch.id + '/messages', { method: 'POST', headers: h, signal: AbortSignal.timeout(8000), body: JSON.stringify({ content: String(content).slice(0, 1800), allowed_mentions: { parse: [] } }) });
+    return m.ok;
+  } catch { return false; }
+}
+app.post('/api/bots/:id/dm-test', requireUser, requireCookie, loadBot, limitHook, wrap(async (req, res) => {
+  if (!EMERALD_BOT_TOKEN) return res.status(503).json({ error: 'Direct messages are not set up on this platform yet.' });
+  const ok = await dmUser(req.user.id, `✅ Test message for **${String(req.bot.name).slice(0, 40)}**. If you can read this, crash alerts by direct message work.`);
+  if (!ok) return res.status(502).json({ error: 'Discord blocked the message. Turn on "Direct Messages" for servers you share with Emerald (User Settings, Content & Social, Social Permissions), then try again.' });
+  res.json({ ok: true });
+}));
+// live status of the developer (public, cached; data comes from the Lanyard presence API)
+let devCache = { t: 0, v: { tracked: false } };
+app.get('/api/public/dev-presence', wrap(async (req, res) => {
+  res.set('Cache-Control', 'public, max-age=10');
+  if (Date.now() - devCache.t > 15000) {
+    let v = { tracked: false };
+    try {
+      const j = await (await fetch('https://api.lanyard.rest/v1/users/' + DEV_ID, { signal: AbortSignal.timeout(5000) })).json();
+      if (j.success) {
+        const d = j.data, u = d.discord_user || {}, act = (d.activities || []).filter((a) => a.type !== 4), cs = (d.activities || []).find((a) => a.type === 4);
+        const t = (x, n) => (x == null ? null : String(x).slice(0, n));
+        v = { tracked: true, status: ['online', 'idle', 'dnd'].includes(d.discord_status) ? d.discord_status : 'offline', username: t(u.global_name || u.username || 'Developer', 40), handle: t(u.username, 40),
+          avatar: u.avatar && /^[a-f0-9_]+$/i.test(u.avatar) && /^\d+$/.test(String(u.id)) ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : null,
+          customStatus: cs ? { text: t(cs.state, 80) || '', emoji: cs.emoji ? t(cs.emoji.name, 20) : null } : null,
+          activities: act.slice(0, 3).map((a) => ({ name: t(a.name, 60), details: t(a.details, 80), state: t(a.state, 80), type: a.type })),
+          platform: d.active_on_discord_mobile ? 'mobile' : d.active_on_discord_desktop ? 'desktop' : d.active_on_discord_web ? 'web' : null };
+      }
+    } catch {}
+    devCache = { t: Date.now(), v };
+  }
+  res.json(devCache.v);
+}));
+// send a test message to the saved crash-alert webhook
 app.post('/api/bots/:id/webhook-test', requireUser, requireCookie, loadBot, limitHook, wrap(async (req, res) => {
   if (!req.bot.webhook_enc) return res.status(400).json({ error: 'No webhook is saved yet.' });
   let url; try { url = decrypt(req.bot.webhook_enc); } catch { return res.status(400).json({ error: 'The saved webhook could not be read. Save it again.' }); }
@@ -518,7 +563,10 @@ app.post('/api/admin/stop/:id', requireUser, requireAdmin, limitWrite, wrap(asyn
 
 async function notifyWebhook(botId, status, reason) {
   const bot = await db('h_bot_get', { id: botId });
-  if (!bot || !bot.webhook_enc) return;
+  if (!bot) return;
+  const text = `⚠️ Your bot **${String(bot.name).slice(0, 40)}** stopped (${status}).\nReason: ${String(reason || 'unknown').slice(0, 300)}\nOpen the panel to read the logs: ${PUBLIC_URL}/${bot.slug}`;
+  if (bot.notify_dm && bot.owner_id) dmUser(bot.owner_id, text).catch(() => {});
+  if (!bot.webhook_enc) return;
   const url = decrypt(bot.webhook_enc);
   if (!/^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\//.test(url)) return;
   await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000),
