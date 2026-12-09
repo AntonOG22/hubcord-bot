@@ -26,7 +26,7 @@ module.exports = function createNodes(o) {
   const validId = (id) => id === 'main' || /^w[0-9]{1,2}$/.test(String(id));
 
   // keep only plain numbers/booleans from what a worker reports about itself
-  const cleanInfo = (i) => { if (!i || typeof i !== 'object') return null; const o = {}; for (const k of ['max', 'running', 'memMb', 'totalMb', 'freeMb', 'moreFit']) { const v = Number(i[k]); if (!Number.isFinite(v) || v < 0 || v > 1e6) return null; o[k] = v; } o.egress = !!i.egress; o.isolated = !!i.isolated; return o; };
+  const cleanInfo = (i) => { if (!i || typeof i !== 'object') return null; const o = {}; for (const k of ['max', 'running', 'memMb', 'totalMb', 'freeMb', 'moreFit']) { const v = Number(i[k]); if (!Number.isFinite(v) || v < 0 || v > 1e6) return null; o[k] = v; } o.egress = !!i.egress; o.isolated = !!i.isolated; o.nodeVersion = String(i.nodeVersion || '').replace(/[^0-9a-zA-Z.v-]/g, '').slice(0, 12); return o; };
 
   function hello(id, url, info) {
     if (id === 'main' || !validId(id) || !URL_OK(url, SUFFIX)) return false;
@@ -123,7 +123,15 @@ module.exports = function createNodes(o) {
     } catch (e) { log('scheduler: ' + (e.message || e)); } finally { running = false; }
   }
 
-  const snapshot = () => [...nodes.values()].map((n) => ({ id: n.id, up: n.up, running: n.info?.running ?? 0, slots: n.info?.max ?? 0, freeMb: n.info?.freeMb ?? 0, moreFit: n.info?.moreFit ?? 0, egress: !!n.info?.egress, sinceSeen: n.at ? Math.round((Date.now() - n.at) / 1000) : null }));
+  const snapshot = () => [...nodes.values()].map((n) => ({ id: n.id, up: n.up, running: n.info?.running ?? 0, slots: n.info?.max ?? 0, freeMb: n.info?.freeMb ?? 0, totalMb: n.info?.totalMb ?? 0, memMb: n.info?.memMb ?? 0, moreFit: n.info?.moreFit ?? 0, egress: !!n.info?.egress, nodeVersion: n.info?.nodeVersion || null, rtt: n.rtt ?? null, sinceSeen: n.at ? Math.round((Date.now() - n.at) / 1000) : null, downFor: n.up || !n.downSince ? 0 : Math.round((Date.now() - n.downSince) / 1000) }));
+  // round-trip time to each node (signed GET /info), measured in the background at most every 30 s per node
+  function pingAll() {
+    for (const n of nodes.values()) {
+      if (!n.url || !n.up || Date.now() - (n.pingAt || 0) < 30000) continue;
+      n.pingAt = Date.now(); const t0 = Date.now();
+      signedFetch(n.url, n.secret, 'GET', '/info', undefined, 6000).then(() => { n.rtt = Date.now() - t0; n.kaAt = Date.now(); }).catch(() => { n.rtt = null; });
+    }
+  }
   const capacity = () => {
     let slots = 0, running = 0, freeMb = 0, moreFit = 0, up = 0;
     for (const n of nodes.values()) if (n.up && n.info) { up++; slots += n.info.max || 0; running += n.info.running || 0; freeMb += n.info.freeMb || 0; moreFit += n.info.moreFit || 0; }
@@ -132,5 +140,5 @@ module.exports = function createNodes(o) {
   const nudgeAll = () => { for (const n of nodes.values()) if (n.up || n.id === 'main') call(n.id, 'POST', '/nudge', {}, 4000).catch(() => {}); };
   const nudgeBot = (bot) => call(nodeOf(bot), 'POST', '/nudge', {}, 4000).catch(() => {});
 
-  return { scheduleNow, hello, call, callBot, target, nodeOf, place, tick, snapshot, capacity, nudgeAll, nudgeBot, secretFor, validId, start() { tick(); setInterval(tick, 8000); }, assignCache: assign };
+  return { scheduleNow, hello, call, callBot, target, nodeOf, place, tick, snapshot, pingAll, capacity, nudgeAll, nudgeBot, secretFor, validId, start() { tick(); setInterval(tick, 8000); }, assignCache: assign };
 };

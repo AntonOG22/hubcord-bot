@@ -469,7 +469,11 @@
 
   async function pgAdmin() {
     if (!me.admin) return notFound();
-    $('#view').innerHTML = '<div class="vh"><div><h1>Admin</h1><p>All bots on the platform.</p></div></div><div class="panel" id="adm"><div class="empty">Loading…</div></div>';
+    if (!window.mountCluster) { await new Promise(function (ok) { var sc = document.createElement('script'); sc.src = '/cluster.js?v=2'; sc.onload = sc.onerror = ok; document.head.appendChild(sc); }); }
+    var mapOn = sessionStorage.getItem('admMap') === '1';
+    $('#view').innerHTML = '<div class="vh"><div><h1>Admin</h1><p>' + (mapOn ? 'Live map of the hosting cluster.' : 'All bots on the platform.') + '</p></div><div class="seg"><button data-am="0" class="' + (mapOn ? '' : 'on') + '">Overview</button><button data-am="1" class="' + (mapOn ? 'on' : '') + '">Cluster map</button></div></div>' + (mapOn ? '<div id="cmHost"></div>' : '<div class="panel" id="adm"><div class="empty">Loading…</div></div>');
+    $$('[data-am]').forEach(function (b) { b.onclick = function () { sessionStorage.setItem('admMap', b.dataset.am); pgAdmin(); }; });
+    if (mapOn) { if (window.mountCluster) window.mountCluster($('#cmHost'), api); return; }
     try {
       var l = await api('GET', '/api/admin/bots');
       $('#adm').innerHTML = l.length ? l.map(function (b) { return '<div class="bk"><div><b>' + esc(b.name) + '</b> <small>/' + esc(b.slug) + ' · ' + esc(b.username) + (b.banned ? ' · BANNED' : '') + '</small><small>' + esc(b.status) + ' (wants ' + esc(b.desired) + ')</small></div><div class="rowb"><button class="btn btn-g sm" data-stop="' + esc(b.id) + '">Stop</button><button class="btn btn-g sm" data-doff="' + esc(b.id) + '">Dashboard off</button><button class="btn btn-d sm" data-ban="' + esc(b.owner) + '">Ban owner</button></div></div>'; }).join('') : '<div class="empty">No bots.</div>';

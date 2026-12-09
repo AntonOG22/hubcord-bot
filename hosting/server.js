@@ -598,6 +598,16 @@ app.post('/api/admin/ip-allow', requireUser, requireAdmin, limitWrite, wrap(asyn
   res.json({ ok: true });
 }));
 app.get('/api/admin/nodes', requireUser, requireAdmin, wrap(async (req, res) => { res.json(nodes.snapshot()); }));
+let clusterDb = { at: 0, v: null };
+app.get('/api/admin/cluster', requireUser, requireAdmin, wrap(async (req, res) => {
+  nodes.pingAll();
+  if (Date.now() - clusterDb.at > 15000) {
+    clusterDb.at = Date.now(); const t0 = Date.now();
+    try { const s = await db('h_stats', {}); clusterDb.v = { ok: true, ms: Date.now() - t0, sizeMb: Math.round(Number(s.size || 0) / 1048576 * 10) / 10, users: s.users, bots: s.bots, running: s.running, images: s.images, audit: s.audit }; }
+    catch { clusterDb.v = { ok: false, ms: null }; }
+  }
+  res.json({ at: Date.now(), nodes: nodes.snapshot(), db: clusterDb.v, panel: { rssMb: Math.round(process.memoryUsage().rss / 1048576), uptime: Math.round(process.uptime()) } });
+}));
 app.get('/api/admin/flags', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_mod_flags', {})); }));
 app.get('/api/admin/bots', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_admin_list', {})); }));
 app.post('/api/admin/ban', requireUser, requireAdmin, limitWrite, wrap(async (req, res) => {
