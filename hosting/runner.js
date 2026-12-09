@@ -103,8 +103,8 @@ function memBudget() {
   const free = total - RESERVE_MB - base - committed;
   return { total, base: Math.round(base), committed: Math.round(committed), free: Math.round(free), installing, running };
 }
-function killUid(uid) {
-  for (const p of procs()) if (p.uid === uid) { try { process.kill(p.pid, 'SIGKILL'); } catch {} }
+function killUid(uid, errs) {
+  for (const p of procs()) if (p.uid === uid) { try { process.kill(p.pid, 'SIGKILL'); } catch (e) { if (errs && e.code !== 'ESRCH') errs.push('uid:' + e.code); } }
 }
 function dirSizeMb(dir) {
   let total = 0;
@@ -164,8 +164,11 @@ function run(b, cmd, args, install) {
 }
 function killBot(b, reason) {
   if (reason && !b.killReason) b.killReason = reason;
-  try { if (b.child && b.child.pid) process.kill(-b.child.pid, 'SIGKILL'); } catch {}
-  killUid(b.slot.uid);
+  const errs = [];
+  try { if (b.child && b.child.pid) process.kill(-b.child.pid, 'SIGKILL'); } catch (e) { errs.push('group:' + e.code); }
+  try { if (b.child && b.child.pid) process.kill(b.child.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') errs.push('pid:' + e.code); }
+  killUid(b.slot.uid, errs);
+  if (errs.length && !b.killErrLogged) { b.killErrLogged = true; pushLog(b, 'sys', 'kill problem: ' + errs.join(',')); }
 }
 async function waitGone(b) { for (let i = 0; i < 20; i++) { if (!procs().some((p) => p.uid === b.slot.uid)) return; killUid(b.slot.uid); await new Promise((r) => setTimeout(r, 100)); } }
 
