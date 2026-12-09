@@ -50,10 +50,11 @@ module.exports = function createNodes(o) {
     }));
   }
 
-  function pick(exclude) {
+  function pick(exclude, needMb) {
     let best = null, bestScore = -Infinity;
     for (const n of nodes.values()) {
       if (!n.up || !n.info || n.id === exclude) continue;
+      if (needMb && (n.info.freeMb || 0) < needMb) continue; // a bot with a bigger memory quota needs a node with that much room
       const room = (n.info.moreFit || 0) - n.pending;
       // spread evenly: the node with the most remaining room wins, ties go to the one with more free memory
       const score = room * 1e6 + (n.info.freeMb || 0) - (n.info.running || 0);
@@ -62,8 +63,8 @@ module.exports = function createNodes(o) {
     return best;
   }
 
-  async function place(botId) {
-    const n = pick();
+  async function place(botId, needMb) {
+    const n = pick(undefined, needMb);
     if (!n) return null;
     n.pending++;
     assign.set(botId, n.id);
@@ -71,6 +72,9 @@ module.exports = function createNodes(o) {
     call(n.id, 'POST', '/nudge', {}, 4000).catch(() => {});
     return n.id;
   }
+
+  // memory a bot needs beyond the default share (only bots with an admin-granted quota)
+  const extraMb = (b) => { const m = Number(b.quota && b.quota.mem); return m > 128 ? m + 20 : 0; };
 
   // bots that want to run and have no node yet get one; bots stuck on a dead or full node are moved
   async function schedule(list) {
@@ -81,7 +85,7 @@ module.exports = function createNodes(o) {
     for (const b of list) {
       if (b.node) assign.set(b.id, b.node); else assign.delete(b.id);
       const cur = b.node || null;
-      if (!cur) { await place(b.id); continue; }
+      if (!cur) { await place(b.id, extraMb(b)); continue; }
       const n = nodes.get(cur);
       if (!n) { await db('h_bot_node', { id: b.id, node: '' }).catch(() => {}); assign.delete(b.id); continue; }
       if (!n.up && n.downSince && now - n.downSince > DOWN_REASSIGN_MS && [...nodes.values()].some((x) => x.up && x.id !== cur)) {
@@ -91,7 +95,7 @@ module.exports = function createNodes(o) {
       if (b.status === 'queued') {
         if (!queuedSince.has(b.id)) queuedSince.set(b.id, now);
         else if (now - queuedSince.get(b.id) > QUEUE_REASSIGN_MS) {
-          const other = pick(cur);
+          const other = pick(cur, extraMb(b));
           if (other && (other.info.moreFit || 0) - other.pending > 0) { queuedSince.delete(b.id); await db('h_bot_node', { id: b.id, node: '' }).catch(() => {}); assign.delete(b.id); log(`bot ${b.id} moves from full ${cur} to ${other.id}`); }
         }
       } else queuedSince.delete(b.id);

@@ -73,6 +73,10 @@ async function loadUser(id) {
   userCache.set(id, { u, at: Date.now() });
   return u;
 }
+// per-account limits: the defaults, raised only by what the admin stored for that account (never taken from the request)
+const QUOTA_DEFAULT = { bots: 3, mem: 128, disk: 150, img: 8 };
+const quotaOf = (u) => { const q = (u && u.quota) || {}; const o = { ...QUOTA_DEFAULT }; for (const k of Object.keys(o)) if (Number.isInteger(q[k]) && q[k] >= o[k]) o[k] = q[k]; return o; };
+const QUOTA_MAX = { bots: 20, mem: 400, disk: 2000, img: 200 };
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const IP_KEY = crypto.createHmac('sha256', process.env.ENC_KEY || 'dev').update('ip-hash').digest();
 function clientIp(req) {
@@ -121,7 +125,7 @@ const runner = (method, p, body, ms) => signedFetch(RUNNER_URL, RUNNER_SECRET, m
 const nodes = require('./lib/nodes')({ RUNNER_URL, RUNNER_SECRET, audit, log: (m) => console.log('[nodes] ' + m) });
 const nudge = () => { if (RUNNER_URL) nodes.nudgeAll(); };
 
-const DB_ERRORS = { img_count: [409, 'You can store at most 15 images.'], img_quota: [409, 'Your image storage is full (8 MB). Delete some images first.'], bot_limit: [409, 'Free limit reached: every account can host 3 bots.'], too_many_tokens: [400, 'You can have at most 5 API tokens.'], platform_full: [503, 'The platform is full right now. Please try again later.'], slug_taken: [409, 'That address is already taken.'], slug_reserved: [400, 'That address is reserved.'], too_many_files: [413, 'Too many files (max 300).'], too_large: [413, 'Project is too large (max 4 MB of text).'], banned: [403, 'This account is suspended.'], mem_locked: [423, 'This bot was locked because it used far too much memory. Change its code (for example fix a memory leak), then you can start it again.'], too_many_vars: [400, 'Too many variables (max 30).'] };
+const DB_ERRORS = { img_count: [409, 'You have reached the maximum number of images.'], img_quota: [409, 'Your image storage is full. Delete some images first.'], bot_limit: [409, 'Bot limit reached for this account.'], too_many_tokens: [400, 'You can have at most 5 API tokens.'], platform_full: [503, 'The platform is full right now. Please try again later.'], slug_taken: [409, 'That address is already taken.'], slug_reserved: [400, 'That address is reserved.'], too_many_files: [413, 'Too many files (max 300).'], too_large: [413, 'Project is too large (max 4 MB of text).'], banned: [403, 'This account is suspended.'], mem_locked: [423, 'This bot was locked because it used far too much memory. Change its code (for example fix a memory leak), then you can start it again.'], too_many_vars: [400, 'Too many variables (max 30).'] };
 
 // ---------- auth (Discord OAuth2, identify scope only) ----------
 function redirectUri() { return `${PUBLIC_URL || ''}/auth/callback`; }
@@ -157,7 +161,7 @@ app.get('/api/me', wrap(async (req, res) => {
   if (!req.session?.uid) return res.status(401).json({ error: 'login_required' });
   const u = await loadUser(req.session.uid);
   if (!u || u.banned) { req.session = null; return res.status(401).json({ error: 'login_required' }); }
-  res.json({ id: u.id, username: u.username, avatar: u.avatar, admin: ADMINS.has(u.id), terms_ok: (u.terms_v || 0) >= legal.TERMS_V, terms_v: legal.TERMS_V, limits: { bots: 3, memoryMb: Number(process.env.BOT_MEM_MB) || 128 } });
+  res.json({ id: u.id, username: u.username, avatar: u.avatar, admin: ADMINS.has(u.id), terms_ok: (u.terms_v || 0) >= legal.TERMS_V, terms_v: legal.TERMS_V, limits: (() => { const q = quotaOf(u); return { bots: q.bots, memoryMb: Math.max(q.mem, Number(process.env.BOT_MEM_MB) || 128), diskMb: q.disk, imgMb: q.img }; })() });
 }));
 let platCache = { t: 0, v: null };
 app.get('/api/platform', wrap(async (req, res) => {
@@ -216,8 +220,9 @@ app.post('/api/bots', requireUser, needTerms, limitCreate, wrap(async (req, res)
   const template = ['discordjs', 'discordpy', 'dashjs', 'dashpy', 'modjs', 'funjs'].includes(b.template) ? b.template : null;
   const start = String(b.start_cmd || (runtime === 'node' ? (source === 'empty' && !template ? 'node index.js' : 'npm start') : 'python main.py')).trim();
   if (!validStart(runtime, start)) return res.status(400).json({ error: runtime === 'node' ? 'Start command must be "npm start", "npm run <script>" or "node <file>".' : 'Start command must be "python <file>".' });
-  if ((await db('h_bots_list', { owner: req.user.id })).length >= 3) return res.status(409).json({ error: DB_ERRORS.bot_limit[1] });
-  if (!ADMINS.has(req.user.id)) {
+  const myQ = quotaOf(await loadUser(req.user.id));
+  if ((await db('h_bots_list', { owner: req.user.id })).length >= myQ.bots) return res.status(409).json({ error: myQ.bots > 3 ? `Bot limit reached: your account can host ${myQ.bots} bots.` : DB_ERRORS.bot_limit[1] });
+  if (!ADMINS.has(req.user.id) && myQ.bots <= 3) {
     if (MIN_AGE_DAYS > 0 && discordAgeDays(req.user.id) < MIN_AGE_DAYS) return res.status(403).json({ error: `Your Discord account must be at least ${MIN_AGE_DAYS} days old to host a bot. This protects the free service from abuse.` });
     const ih = ipHash(clientIp(req));
     await db('h_ip_touch', { id: req.user.id, ip_hash: ih });
@@ -311,7 +316,7 @@ app.post('/api/bots/:id/stdin', requireUser, loadBot, limitStdin, wrap(async (re
 
 // copy a bot (files only, never variables) into a new bot; counts toward the 3-bot limit
 app.post('/api/bots/:id/clone', requireUser, requireCookie, loadBot, limitCreate, wrap(async (req, res) => {
-  if ((await db('h_bots_list', { owner: req.user.id })).length >= 3) return res.status(409).json({ error: DB_ERRORS.bot_limit[1] });
+  if ((await db('h_bots_list', { owner: req.user.id })).length >= quotaOf(await loadUser(req.user.id)).bots) return res.status(409).json({ error: DB_ERRORS.bot_limit[1] });
   const files = await db('h_files_get', { bot_id: req.bot.id });
   const base = req.bot.slug.replace(/-copy(-\d+)?$/, '').slice(0, 22);
   let bot = null;
@@ -602,6 +607,25 @@ app.post('/api/admin/ban', requireUser, requireAdmin, limitWrite, wrap(async (re
   userCache.delete(String(id)); audit(req.user.id, null, 'admin_ban', String(id)); nudge();
   res.json({ ok: true });
 }));
+app.get('/api/admin/users', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_admin_users', {})); }));
+// Per-account limits. Only an admin session can change them (not an API token, not a bot), values are whole numbers inside fixed
+// ranges, and the database clamps them again. Running bots pick the change up within seconds.
+app.post('/api/admin/quota', requireUser, requireAdmin, requireCookie, limitWrite, wrap(async (req, res) => {
+  const b = req.body || {}, id = String(b.id);
+  if (!/^[0-9]{5,30}$/.test(id)) return res.status(400).json({ error: 'Bad user.' });
+  if (b.reset === true) { await db('h_user_quota', { id, reset: 'true' }); userCache.delete(id); audit(req.user.id, null, 'admin_quota', `${id} reset to default`); nudge(); return res.json({ ok: true, quota: {} }); }
+  const p = { id };
+  for (const k of Object.keys(QUOTA_MAX)) {
+    if (b[k] === undefined || b[k] === null || b[k] === '') continue;
+    const v = Number(b[k]);
+    if (!Number.isInteger(v) || v < QUOTA_DEFAULT[k] || v > QUOTA_MAX[k]) return res.status(400).json({ error: `${k} must be a whole number from ${QUOTA_DEFAULT[k]} to ${QUOTA_MAX[k]}.` });
+    p[k] = String(v);
+  }
+  if (Object.keys(p).length < 2) return res.status(400).json({ error: 'Nothing to change.' });
+  const r = await db('h_user_quota', p);
+  userCache.delete(id); audit(req.user.id, null, 'admin_quota', `${id} ${JSON.stringify(r.quota)}`); nudge();
+  res.json({ ok: true, quota: r.quota });
+}));
 app.post('/api/admin/stop/:id', requireUser, requireAdmin, limitWrite, wrap(async (req, res) => {
   if (!UUID.test(req.params.id)) return res.status(400).json({ error: 'Bad id.' });
   const bot = await db('h_bot_get', { id: req.params.id });
@@ -693,7 +717,7 @@ app.post('/api/report', limitReport, wrap(async (req, res) => {
 
 // ---------- image hosting (PNG/JPG/GIF/WebP only, checked, public links /i/<id>.<ext>) ----------
 const limitUpload = rateLimit({ windowMs: 3600000, limit: 30, keyGenerator: (r) => r.session?.uid || r.user?.id || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'Too many uploads. Please try again later.' } });
-app.get('/api/images', requireUser, wrap(async (req, res) => { res.json({ images: await db('h_img_list', { owner: req.user.id }), base: PUBLIC_URL || '', limits: { count: 15, bytes: 8000000, each: images.MAX_BYTES } }); }));
+app.get('/api/images', requireUser, wrap(async (req, res) => { res.json({ images: await db('h_img_list', { owner: req.user.id }), base: PUBLIC_URL || '', limits: (() => { const q = quotaOf(req.user); return { count: q.img > 8 ? 60 : 15, bytes: q.img * 1000000, each: images.MAX_BYTES }; })() }); }));
 app.post('/api/images', requireUser, needTerms, limitUpload, express.raw({ type: ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/octet-stream'], limit: '1100kb' }), wrap(async (req, res) => {
   const buf = req.body;
   const v = images.validate(buf);

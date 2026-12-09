@@ -27,6 +27,14 @@ const INSTALL_NEED_MB = Number(process.env.INSTALL_NEED_MB) || 170; // free memo
 const DEFAULT_BOT_MB = Number(process.env.DEFAULT_BOT_MB) || 80;    // guess for a bot that has not run yet; replaced by what it really used
 const TOTAL_MB_ENV = Number(process.env.TOTAL_MEM_MB) || 0;
 const DISK_MB = Number(process.env.BOT_DISK_MB) || 150;
+// Per-account quotas set by the admin arrive with the signed desired list; they are re-validated here, so a bad value can never
+// raise a limit beyond what this machine allows.
+const MAX_Q_MEM = Math.max(MEM_MB, Number(process.env.QUOTA_MAX_MEM_MB) || 400), MAX_Q_DISK = Math.max(DISK_MB, Number(process.env.QUOTA_MAX_DISK_MB) || 2000);
+const clampInt = (v, lo, hi, dflt) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt; };
+const memOf = (b) => (b && b.mem) || MEM_MB;
+const hardOf = (b) => memOf(b) + (HARD_MEM_MB - MEM_MB);
+const diskOf = (b) => (b && b.disk) || DISK_MB;
+function applyQuota(b, q) { q = q && typeof q === 'object' ? q : {}; b.mem = clampInt(q.mem, MEM_MB, MAX_Q_MEM, MEM_MB); b.disk = clampInt(q.disk, DISK_MB, MAX_Q_DISK, DISK_MB); }
 const CPU_LIMIT = Number(process.env.BOT_CPU) || 0.8;   // average share of one core, sustained
 const UID_BASE = Number(process.env.UID_BASE) || 20000;
 const INSTALL_TIMEOUT_MS = 180000;
@@ -97,7 +105,7 @@ function memBudget() {
     if (!b.slot || !b.slot.id) continue;
     const now = used.get(b.slot.uid) || 0;
     if (b.phase === 'install' || (b.phase === 'idle' && !b.child)) { installing++; committed += Math.max(now, INSTALL_NEED_MB); }
-    else { running++; committed += Math.max(now, Math.min(MEM_MB, seenMb.get(b.id) || DEFAULT_BOT_MB)); }
+    else { running++; committed += Math.max(now, Math.min(memOf(b), seenMb.get(b.id) || DEFAULT_BOT_MB)); }
   }
   const total = totalMb();
   const free = total - RESERVE_MB - base - committed;
@@ -147,7 +155,7 @@ async function resendReports() {
 function baseEnv(b, install) {
   const home = path.join(b.slot.dir, 'home');
   const env = { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: home, TMPDIR: path.join(b.slot.dir, 'tmp'), LANG: 'C.UTF-8', NODE_ENV: 'production', npm_config_cache: path.join(b.slot.dir, '.npm'), npm_config_update_notifier: 'false', npm_config_fund: 'false', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1', PYTHONPATH: path.join(b.slot.dir, 'app', '.libs') };
-  if (b.runtime === 'node') env.NODE_OPTIONS = `--max-old-space-size=${Math.max(48, Math.floor((install ? INSTALL_MEM_MB : MEM_MB) * 0.7))} --max-semi-space-size=2`;
+  if (b.runtime === 'node') env.NODE_OPTIONS = `--max-old-space-size=${Math.max(48, Math.floor((install ? INSTALL_MEM_MB : memOf(b)) * 0.7))} --max-semi-space-size=2`;
   for (const [k, v] of Object.entries(b.env || {})) if (validEnvKey(k) && typeof v === 'string') env[k] = v;
   if (!install) { env.NODE_OPTIONS = (env.NODE_OPTIONS ? env.NODE_OPTIONS + ' ' : '') + `--require=${GUARD_NODE}`; env.PYTHONPATH = GUARD_PY + ':' + env.PYTHONPATH; }
   if (!install) for (const k of ['EMERALD_SECRET', 'EMERALD_BASE']) if (b.platform && typeof b.platform[k] === 'string') env[k] = b.platform[k];
@@ -307,21 +315,24 @@ async function reconcile() {
     for (const id of [...bots.keys()]) if (!want.has(id)) await stopBot(id);
     for (const d of desired) {
       let b = bots.get(d.id);
+      if (b) applyQuota(b, d.quota);
       if (b && b.rev !== undefined && b.rev !== d.rev && b.slot.id === d.id && b.state !== 'queued') { log(`rev changed for ${d.id}: ${b.rev} -> ${d.rev}, restarting`); await stopBot(d.id); await new Promise((r) => setTimeout(r, 300)); b = null; }
       if (b && b.state !== 'queued') continue;
       const slot = allocSlot();
       const mb = memBudget();
-      const need = Math.max(Math.min(MEM_MB, seenMb.get(d.id) || DEFAULT_BOT_MB), INSTALL_NEED_MB);
+      const dq = { mem: clampInt((d.quota || {}).mem, MEM_MB, MAX_Q_MEM, MEM_MB) };
+      const need = Math.max(Math.min(dq.mem, seenMb.get(d.id) || DEFAULT_BOT_MB), INSTALL_NEED_MB);
       const fits = mb.free >= need && mb.installing === 0;
       if (!slot || !fits) {
         if (!b) {
-          b = newBot(d.id, null); b.state = 'queued'; bots.set(d.id, b);
+          b = newBot(d.id, null); b.state = 'queued'; applyQuota(b, d.quota); bots.set(d.id, b);
           pushLog(b, 'sys', !slot ? 'Waiting for a free slot on the platform…' : 'Waiting for free memory on the platform. Your bot starts by itself as soon as another bot stops or needs less memory.');
           await report(b, 'queued');
         }
         continue;
       }
       if (!b) { b = newBot(d.id, slot); bots.set(d.id, b); } else b.slot = slot;
+      applyQuota(b, d.quota);
       slot.id = d.id;
       launch(b).catch((e) => { log('launch error', e.message); release(b); });
     }
@@ -384,17 +395,17 @@ function watchdog() {
     if (b.phase === 'run' && Date.now() - b.startedAt > 45000 && u.rss > (seenMb.get(b.id) || 0)) { seenMb.set(b.id, Math.round(u.rss * 1.1)); if (seenMb.size > 300) seenMb.delete(seenMb.keys().next().value); }
     if (b.phase === 'install') { if (u.rss > INSTALL_MEM_MB) { killBot(b, `Memory limit exceeded while installing (${Math.round(u.rss)} MB of ${INSTALL_MEM_MB} MB)`); continue; } }
     else {
-      if (u.rss > HARD_MEM_MB) { b.lockIt = true; killBot(b, `Memory far over the limit (${Math.round(u.rss)} MB, hard limit ${HARD_MEM_MB} MB). The bot is locked until you change its files`); continue; }
-      if (u.rss > MEM_MB) {
-        if (!b.overSince) { b.overSince = now; pushLog(b, 'sys', `Warning: using ${Math.round(u.rss)} MB, the limit is ${MEM_MB} MB. The bot is stopped if this lasts 10 seconds.`); }
-        else if (now - b.overSince >= OVER_GRACE_MS) { killBot(b, `Memory limit exceeded for 10 s (${Math.round(u.rss)} MB of ${MEM_MB} MB)`); continue; }
+      if (u.rss > hardOf(b)) { b.lockIt = true; killBot(b, `Memory far over the limit (${Math.round(u.rss)} MB, hard limit ${hardOf(b)} MB). The bot is locked until you change its files`); continue; }
+      if (u.rss > memOf(b)) {
+        if (!b.overSince) { b.overSince = now; pushLog(b, 'sys', `Warning: using ${Math.round(u.rss)} MB, the limit is ${memOf(b)} MB. The bot is stopped if this lasts 10 seconds.`); }
+        else if (now - b.overSince >= OVER_GRACE_MS) { killBot(b, `Memory limit exceeded for 10 s (${Math.round(u.rss)} MB of ${memOf(b)} MB)`); continue; }
       } else b.overSince = 0;
     }
     b.cpuHist.push(cpu); if (b.cpuHist.length > 12) b.cpuHist.shift();
     const avg = b.cpuHist.reduce((a, c) => a + c, 0) / b.cpuHist.length;
     b.cpuHigh = b.cpuHist.length >= 12 && avg > CPU_LIMIT ? b.cpuHigh + 1 : 0;
     if (b.cpuHigh >= 24) { killBot(b, 'CPU limit exceeded for 2+ minutes'); continue; }
-    if (diskTick % 6 === 0 && dirSizeMb(b.slot.dir) > DISK_MB) killBot(b, `Disk limit exceeded (${DISK_MB} MB)`);
+    if (diskTick % 6 === 0 && dirSizeMb(b.slot.dir) > diskOf(b)) killBot(b, `Disk limit exceeded (${diskOf(b)} MB)`);
   }
   try {
     const nets = scanNet(UID_BASE, UID_BASE + MAX_BOTS - 1, (uid) => WEB_PORT_BASE + (uid - UID_BASE));
@@ -449,7 +460,7 @@ app.get('/bots/:id/logs', (req, res) => {
   const after = Math.max(0, parseInt(req.query.after, 10) || 0);
   if (!b) return res.json({ lines: [], next: after, state: 'stopped', stats: null });
   const lines = b.logs.filter((l) => l.n > after).slice(-300);
-  res.json({ lines, next: b.seq, state: b.state, stats: { rss: b.stats.rss, cpu: b.stats.cpu, uptime: b.child && b.phase === 'run' ? Math.round((Date.now() - b.startedAt) / 1000) : 0, memLimit: MEM_MB } });
+  res.json({ lines, next: b.seq, state: b.state, stats: { rss: b.stats.rss, cpu: b.stats.cpu, uptime: b.child && b.phase === 'run' ? Math.round((Date.now() - b.startedAt) / 1000) : 0, memLimit: memOf(b), diskLimit: diskOf(b) } });
 });
 app.get('/bots/:id/port', (req, res) => {
   const b = bots.get(req.params.id);
