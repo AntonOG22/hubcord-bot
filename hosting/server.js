@@ -603,7 +603,7 @@ app.get('/api/admin/cluster', requireUser, requireAdmin, wrap(async (req, res) =
   nodes.pingAll();
   if (Date.now() - clusterDb.at > 15000) {
     clusterDb.at = Date.now(); const t0 = Date.now();
-    try { const s = await db('h_stats', {}); clusterDb.v = { ok: true, ms: Date.now() - t0, sizeMb: Math.round(Number(s.size || 0) / 1048576 * 10) / 10, users: s.users, bots: s.bots, running: s.running, images: s.images, audit: s.audit }; }
+    try { const s = await db('h_stats', {}); clusterDb.v = { ok: true, ms: Date.now() - t0, sizeMb: Math.round(Number(s.size || 0) / 1048576 * 10) / 10, users: s.users, bots: s.bots, running: s.running, images: s.images, audit: s.audit, conns: s.conns, maxConns: s.maxConns, tables: s.tables, uptime: s.uptime, cache: s.cache }; }
     catch { clusterDb.v = { ok: false, ms: null }; }
   }
   res.json({ at: Date.now(), nodes: nodes.snapshot(), db: clusterDb.v, panel: { rssMb: Math.round(process.memoryUsage().rss / 1048576), uptime: Math.round(process.uptime()) } });

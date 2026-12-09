@@ -350,3 +350,9 @@ button.nv{font:600 .9rem Inter,system-ui,sans-serif;color:var(--dim)}button.nv:h
 @media(max-width:700px){.cm{height:calc(100vh - 150px)}.cm-hint{display:none}.cm-side{width:calc(100% - 28px);top:auto;height:46%;transform:translateY(calc(100% + 24px))}.cm-stats>div{min-width:0;padding:6px 9px}}
 .cm.far .cn-h b{font-size:30px}.cm.far .cn.core .cn-h b,.cm.far .cn.db .cn-h b{font-size:40px}.cm.far .cn-id{font-size:16px}.cm.far .cn .cdot{width:14px;height:14px}.cm.far .cn-bar{height:9px;margin:8px 0 0}.cm.far .cn{padding:16px 18px}
 .cm.far .lk-base,.cm.far .lk-flow{stroke-width:3.5}
+.cn-g2{display:flex;justify-content:space-between;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid #16221c}
+.cn-g2 span{display:flex;flex-direction:column;font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;gap:3px;flex:1}
+.cn-g2 b{font-size:13px;color:var(--tx);text-transform:none;letter-spacing:0;font-weight:600}
+.cn-k{margin-top:2px}
+.cn.db .cn-h b,.cn.core .cn-h b{font-size:20px}.cn.w .cn-h b{font-size:16px}
+.cm.far .cn-g2{display:none}.cm.far .cn-k{display:none}.cm.far .cn-bar:not(:first-of-type){display:none}

@@ -1,8 +1,9 @@
 /* Emerald Hosting – admin cluster map: pannable / zoomable infrastructure canvas */
 (function () {
   'use strict';
-  var NAMES = ['Atlas', 'Boreas', 'Cirrus', 'Delta', 'Equinox', 'Fjord', 'Gemini', 'Helios', 'Ion', 'Juno', 'Kepler', 'Lumen', 'Meridian', 'Nova', 'Orion', 'Polaris', 'Quasar', 'Rigel', 'Solstice', 'Tundra', 'Umbra', 'Vega', 'Zenith', 'Aurora', 'Borealis'];
-  var nameOf = function (id) { var n = Number(String(id).slice(1)); return NAMES[n - 1] || ('Node ' + String(id).toUpperCase()); };
+  var pad2 = function (id) { var n = Number(String(id).slice(1)); return (n < 10 ? '0' : '') + n; };
+  var nameOf = function (id) { return 'Runner ' + pad2(id); };
+  var codeOf = function (id) { return 'RN-' + pad2(id); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var NS = 'http://www.w3.org/2000/svg';
   var MIN_Z = 0.15, MAX_Z = 2.6;
@@ -24,7 +25,7 @@
       world.classList.toggle('anim', !!anim); bg.classList.toggle('anim', !!anim);
       world.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.z + ')';
       var s = 28 * view.z; bg.style.backgroundSize = s + 'px ' + s + 'px'; bg.style.backgroundPosition = view.x + 'px ' + view.y + 'px';
-      cm.classList.toggle('far', view.z < 0.55);
+      cm.classList.toggle('far', view.z < 0.36);
     }
     function zoomAt(cx, cy, f, anim) {
       var z = Math.min(MAX_Z, Math.max(MIN_Z, view.z * f)); f = z / view.z;
@@ -46,11 +47,20 @@
 
     /* ---- layout ---- */
     function buildLayout(ids) {
-      layout = { db: { x: -600, y: 0, w: 310, h: 196 }, main: { x: 0, y: 0, w: 310, h: 196 } };
-      var n = ids.length, RX = Math.max(1150, n * 58), RY = Math.max(720, n * 36);
-      ids.forEach(function (id, i) {
-        var a = (-152 + (n > 1 ? i * (304 / (n - 1)) : 152)) * Math.PI / 180;
-        layout[id] = { x: Math.round(Math.cos(a) * RX), y: Math.round(Math.sin(a) * RY), w: 226, h: 112 };
+      layout = { db: { x: -760, y: -40, w: 400, h: 290 }, main: { x: 0, y: 0, w: 360, h: 250 } };
+      var seed = 11; function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+      var placed = [layout.db, layout.main], W = 290, H = 196;
+      ids.forEach(function (id) {
+        var best = null;
+        for (var t = 0; t < 4000 && !best; t++) {
+          var a = rnd() * Math.PI * 2, r = 480 + t * 0.35 + rnd() * 260, x = Math.round(Math.cos(a) * r * 1.55), y = Math.round(Math.sin(a) * r);
+          if (x < -250 && Math.abs(y) < 330) continue; // keep the corridor between control plane and database free
+          var ok = true;
+          for (var i = 0; i < placed.length; i++) { var q = placed[i]; if (Math.abs(x - q.x) < (W + q.w) / 2 + 60 && Math.abs(y - q.y) < (H + q.h) / 2 + 50) { ok = false; break; } }
+          if (ok) best = { x: x, y: y };
+        }
+        if (!best) best = { x: 0, y: 900 + placed.length * 40 };
+        layout[id] = { x: best.x, y: best.y, w: W, h: H }; placed.push(layout[id]);
       });
     }
 
@@ -73,15 +83,19 @@
         var l = document.createElement('div'); l.className = 'lk-l'; l.dataset.id = id; l.style.left = (A.x + B.x) / 2 + 'px'; l.style.top = (A.y + B.y) / 2 + 'px'; lbl.appendChild(l);
         linkEls[id + ':l'] = l;
       }
-      card('db', 'db', '<div class="cn-h"><i class="cdot"></i><b>Vault</b><span class="cn-id">Primary Database</span></div><div class="cn-s">Ireland (eu-west-1) · Postgres 17</div>' +
-        '<div class="cn-k"><span>Size</span><b data-f="dbsize">–</b></div><div class="cn-bar"><u data-f="dbbar"></u></div>' +
-        '<div class="cn-g"><span>Users <b data-f="dbu">–</b></span><span>Bots <b data-f="dbb">–</b></span><span>Latency <b data-f="dbms">–</b></span></div>');
-      card('main', 'core', '<div class="cn-h"><i class="cdot"></i><b>Nexus</b><span class="cn-id">Control plane</span></div><div class="cn-s">Panel · API · scheduler · local runner</div>' +
-        '<div class="cn-k"><span>Bot RAM</span><b data-f="ram">–</b></div><div class="cn-bar"><u data-f="bar"></u></div>' +
-        '<div class="cn-g"><span>Bots <b data-f="bots">–</b></span><span>Panel <b data-f="rss">–</b></span><span>Fleet <b data-f="fleet">–</b></span></div>');
+      var bar = function (f) { return '<div class="cn-bar"><u data-f="' + f + '"></u></div>'; };
+      var k = function (l, f) { return '<div class="cn-k"><span>' + l + '</span><b data-f="' + f + '">–</b></div>'; };
+      var g = function (l, f) { return '<span>' + l + '<b data-f="' + f + '">–</b></span>'; };
+      card('db', 'db', '<div class="cn-h"><i class="cdot"></i><b>Primary Database</b></div><div class="cn-s">Vault · Ireland (eu-west-1) · PostgreSQL 17 · Supabase</div>' +
+        k('Disk', 'dbsize') + bar('dbbar') + k('Connections', 'dbconn') + bar('dbbar2') + k('Cache hit rate', 'dbcache') + bar('dbbar3') +
+        '<div class="cn-g2">' + g('Accounts', 'dbu') + g('Bots', 'dbb') + g('Latency', 'dbms') + '</div><div class="cn-g2">' + g('Tables', 'dbt') + g('Images', 'dbi') + g('Uptime', 'dbup') + '</div>');
+      card('main', 'core', '<div class="cn-h"><i class="cdot"></i><b>Control Plane</b><span class="cn-id">CP-01</span></div><div class="cn-s">Nexus · panel, API, scheduler, local runner</div>' +
+        k('Bot RAM', 'ram') + bar('bar') + k('Slots', 'bots') + bar('bar2') + k('Panel memory', 'rss') + bar('bar3') +
+        '<div class="cn-g2">' + g('Fleet', 'fleet') + g('Uptime', 'pup') + g('Egress', 'eg') + '</div>');
       ids.forEach(function (id) {
-        card(id, 'w', '<div class="cn-h"><i class="cdot"></i><b>' + esc(nameOf(id)) + '</b><span class="cn-id">' + esc(id) + '</span></div><div class="cn-s" data-f="sub">Runner · Render Free</div>' +
-          '<div class="cn-bar"><u data-f="bar"></u></div><div class="cn-g"><span>Bots <b data-f="bots">–</b></span><span>RAM <b data-f="ram">–</b></span><span>RTT <b data-f="rtt">–</b></span></div>');
+        card(id, 'w', '<div class="cn-h"><i class="cdot"></i><b>' + esc(nameOf(id)) + '</b><span class="cn-id">' + esc(codeOf(id)) + '</span></div><div class="cn-s" data-f="sub">Runner · Render Free</div>' +
+          k('Bot RAM', 'ram') + bar('bar') + k('Slots', 'bots') + bar('bar2') +
+          '<div class="cn-g2">' + g('RTT', 'rtt') + g('Seen', 'seen') + g('Egress', 'eg') + '</div>');
         link('main', id, id);
       });
       link('db', 'main', 'db');
@@ -89,7 +103,7 @@
 
     /* ---- live values ---- */
     function setF(el, f, v) { var x = el.querySelector('[data-f="' + f + '"]'); if (x) x.textContent = v; }
-    function setBar(el, pct, cls) { var u = el.querySelector('[data-f="bar"],[data-f="dbbar"]'); if (u) { u.style.width = Math.max(0, Math.min(100, pct)) + '%'; u.className = cls || ''; } }
+    function setBar(el, f, pct, cls) { var u = el.querySelector('[data-f="' + f + '"]'); if (u) { u.style.width = Math.max(0, Math.min(100, pct)) + '%'; u.className = cls || ''; } }
     function state(n) { if (!n || !n.up) return 'bad'; if (n.slots && n.running >= n.slots) return 'warn'; if (n.totalMb && n.freeMb < 40 && n.moreFit === 0) return 'warn'; return 'ok'; }
     function ramText(n) { return n && n.totalMb ? Math.max(0, n.totalMb - n.freeMb) + '/' + n.totalMb + ' MB' : '–'; }
     function update() {
@@ -100,12 +114,13 @@
         var n = by[id], st = state(n), c = els[id];
         c.classList.remove('ok', 'warn', 'bad'); c.classList.add(st);
         var pct = n && n.totalMb ? (n.totalMb - n.freeMb) / n.totalMb * 100 : 0;
-        setBar(c, pct, pct > 85 ? 'hot' : '');
+        setBar(c, 'bar', pct, pct > 85 ? 'hot' : ''); setBar(c, 'bar2', n && n.up && n.slots ? n.running / n.slots * 100 : 0, n && n.slots && n.running >= n.slots ? 'hot' : '');
+        setF(c, 'eg', n && n.up ? (n.egress ? 'OK' : 'Blocked') : '–');
         setF(c, 'bots', n && n.up ? n.running + '/' + n.slots : '–'); setF(c, 'ram', n && n.up ? ramText(n) : 'offline');
-        if (id === 'main') { setF(c, 'rss', data.panel.rssMb + ' MB'); }
+        if (id === 'main') { setF(c, 'rss', data.panel.rssMb + ' / 512 MB'); setBar(c, 'bar3', data.panel.rssMb / 5.12, data.panel.rssMb > 400 ? 'hot' : ''); setF(c, 'pup', dur(data.panel.uptime)); }
         else {
-          setF(c, 'rtt', n && n.up && n.rtt != null ? n.rtt + ' ms' : '–');
-          setF(c, 'sub', n ? (n.up ? 'Runner · Node ' + (n.nodeVersion || '').replace(/^v/, '').split('.')[0] : (n.downFor ? 'Down for ' + dur(n.downFor) : 'Waiting for first contact')) : 'Not registered yet');
+          setF(c, 'seen', n && n.sinceSeen != null ? dur(n.sinceSeen) : '–'); setF(c, 'rtt', n && n.up && n.rtt != null ? n.rtt + ' ms' : '–');
+          setF(c, 'sub', n ? (n.up ? 'Render Free · 512 MB · Node ' + (n.nodeVersion || '').replace(/^v/, '').split('.')[0] : (n.downFor ? 'Down for ' + dur(n.downFor) : 'Waiting for first contact')) : 'Not registered yet');
         }
         var lk = linkEls[id], ll = linkEls[id + ':l'];
         if (lk) { lk.classList.remove('ok', 'warn', 'bad'); lk.classList.add(st === 'bad' ? 'bad' : 'ok'); }
@@ -115,7 +130,11 @@
       });
       var m = by.main; setF(els.main, 'fleet', tot.up + '/' + tot.n + ' up');
       var d = data.db, dc = els.db; dc.classList.remove('ok', 'bad'); dc.classList.add(d && d.ok ? 'ok' : 'bad');
-      if (d && d.ok) { setF(dc, 'dbsize', d.sizeMb + ' / 500 MB'); setF(dc, 'dbu', d.users); setF(dc, 'dbb', d.bots); setF(dc, 'dbms', d.ms + ' ms'); var u = dc.querySelector('[data-f="dbbar"]'); u.style.width = Math.min(100, d.sizeMb / 5) + '%'; }
+      if (d && d.ok) {
+        setF(dc, 'dbsize', d.sizeMb + ' / 500 MB'); setF(dc, 'dbu', d.users); setF(dc, 'dbb', d.bots); setF(dc, 'dbms', d.ms + ' ms'); setF(dc, 'dbt', d.tables); setF(dc, 'dbi', d.images); setF(dc, 'dbup', d.uptime != null ? dur(d.uptime) : '–');
+        setF(dc, 'dbconn', d.conns != null ? d.conns + ' / ' + d.maxConns : '–'); setF(dc, 'dbcache', d.cache != null ? d.cache + ' %' : '–');
+        setBar(dc, 'dbbar', d.sizeMb / 5, d.sizeMb > 400 ? 'hot' : ''); setBar(dc, 'dbbar2', d.maxConns ? d.conns / d.maxConns * 100 : 0, ''); setBar(dc, 'dbbar3', d.cache || 0, '');
+      }
       var dl = linkEls.db, dll = linkEls['db:l']; if (dl) { dl.classList.remove('ok', 'bad'); dl.classList.add(d && d.ok ? 'ok' : 'bad'); } if (dll) dll.textContent = d && d.ok ? d.ms + ' ms' : 'unreachable';
       stats.innerHTML = '<div><span>Nodes</span><b>' + tot.up + '<small>/' + tot.n + '</small></b></div><div><span>Bots running</span><b>' + tot.run + '<small>/' + tot.slots + '</small></b></div><div><span>Bot RAM</span><b>' + tot.used + '<small>/' + tot.ram + ' MB</small></b></div><div><span>Database</span><b>' + (d && d.ok ? d.ms + '<small> ms</small>' : '–') + '</b></div>';
       if (sel) renderSide(by);
@@ -128,11 +147,11 @@
       var h = '';
       if (sel === 'db') {
         var d = data.db || {};
-        h = '<h3>Vault</h3><p class="cs-sub">Primary Database · Supabase Postgres</p>' + row('Status', d.ok ? 'Healthy' : 'Unreachable') + row('Region', 'Ireland (eu-west-1)') + row('Version', 'PostgreSQL 17') +
-          row('Size', d.ok ? d.sizeMb + ' MB of 500 MB' : '–') + row('Round trip', d.ok ? d.ms + ' ms' : '–') + row('Accounts', d.users != null ? d.users : '–') + row('Bots', d.bots != null ? d.bots : '–') + row('Desired running', d.running != null ? d.running : '–') + row('Stored images', d.images != null ? d.images : '–') + row('Audit rows', d.audit != null ? d.audit : '–');
+        h = '<h3>Primary Database</h3><p class="cs-sub">Vault · Supabase Postgres</p>' + row('Status', d.ok ? 'Healthy' : 'Unreachable') + row('Region', 'Ireland (eu-west-1)') + row('Version', 'PostgreSQL 17') +
+          row('Size', d.ok ? d.sizeMb + ' MB of 500 MB' : '–') + row('Round trip', d.ok ? d.ms + ' ms' : '–') + row('Accounts', d.users != null ? d.users : '–') + row('Bots', d.bots != null ? d.bots : '–') + row('Desired running', d.running != null ? d.running : '–') + row('Stored images', d.images != null ? d.images : '–') + row('Audit rows', d.audit != null ? d.audit : '–') + row('Connections', d.conns != null ? d.conns + ' of ' + d.maxConns : '–') + row('Cache hit rate', d.cache != null ? d.cache + ' %' : '–') + row('Uptime', d.uptime != null ? dur(d.uptime) : '–');
       } else {
         var n = by[sel], isMain = sel === 'main';
-        h = '<h3>' + (isMain ? 'Nexus' : esc(nameOf(sel))) + '</h3><p class="cs-sub">' + (isMain ? 'Control plane + local runner' : 'Runner node · ' + esc(sel)) + '</p>';
+        h = '<h3>' + (isMain ? 'Control Plane' : esc(nameOf(sel))) + '</h3><p class="cs-sub">' + (isMain ? 'Nexus · panel, scheduler and local runner' : esc(codeOf(sel)) + ' · Render Free runner') + '</p>';
         if (!n) h += row('Status', 'Not registered yet');
         else h += row('Status', n.up ? (state(n) === 'warn' ? 'Online · nearly full' : 'Online') : 'Offline' + (n.downFor ? ' for ' + dur(n.downFor) : '')) +
           row('Bots', n.up ? n.running + ' of ' + n.slots + ' slots' : '–') + row('Bot RAM', n.up ? ramText(n) : '–') + row('Room for more', n.up ? n.moreFit + ' bot' + (n.moreFit === 1 ? '' : 's') : '–') +

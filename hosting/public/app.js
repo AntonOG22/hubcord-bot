@@ -469,7 +469,7 @@
 
   async function pgAdmin() {
     if (!me.admin) return notFound();
-    if (!window.mountCluster) { await new Promise(function (ok) { var sc = document.createElement('script'); sc.src = '/cluster.js?v=2'; sc.onload = sc.onerror = ok; document.head.appendChild(sc); }); }
+    if (!window.mountCluster) { await new Promise(function (ok) { var sc = document.createElement('script'); sc.src = '/cluster.js?v=4'; sc.onload = sc.onerror = ok; document.head.appendChild(sc); }); }
     var mapOn = sessionStorage.getItem('admMap') === '1';
     $('#view').innerHTML = '<div class="vh"><div><h1>Admin</h1><p>' + (mapOn ? 'Live map of the hosting cluster.' : 'All bots on the platform.') + '</p></div><div class="seg"><button data-am="0" class="' + (mapOn ? '' : 'on') + '">Overview</button><button data-am="1" class="' + (mapOn ? 'on' : '') + '">Cluster map</button></div></div>' + (mapOn ? '<div id="cmHost"></div>' : '<div class="panel" id="adm"><div class="empty">Loading…</div></div>');
     $$('[data-am]').forEach(function (b) { b.onclick = function () { sessionStorage.setItem('admMap', b.dataset.am); pgAdmin(); }; });
