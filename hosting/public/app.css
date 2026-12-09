@@ -210,3 +210,13 @@ details{transition:border-color .25s,background .25s}details[open]{border-color:
 .dots{display:flex;gap:7px;margin:0 0 20px}.dots i{width:8px;height:8px;border-radius:99px;background:rgba(255,255,255,.15);transition:.3s var(--ease)}.dots i.on{width:24px;background:var(--ac)}
 .keys{list-style:none;margin:16px 0 20px;padding:0;display:grid;gap:12px}.keys li{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:.9rem}.keys span{margin-left:auto}.keys kbd{font:500 .72rem 'JetBrains Mono',monospace;padding:3px 8px;border-radius:7px;background:rgba(255,255,255,.08);color:#fff}
 body.lite #dot-bg{display:none}body.lite *,body.lite *::before,body.lite *::after{animation:none!important;transition:none!important}body.lite .rv{opacity:1!important;transform:none!important}
+
+/* v8 smooth-scroll fixes: nothing may repaint every frame while the page scrolls */
+html{scroll-behavior:auto}
+.tb{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(5,9,8,.96)}
+.grad{animation:none}
+.free .big{animation:none!important}
+.pill i,.st.on i{animation:none!important}
+html.scrolling *,html.scrolling *::before,html.scrolling *::after{animation-play-state:paused!important}
+body::before{will-change:transform;transform:translateZ(0)}
+#dot-bg{will-change:transform;transform:translateZ(0)}

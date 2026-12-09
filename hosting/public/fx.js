@@ -16,6 +16,9 @@
     });
   }, { passive: true });
 
+  // mark scrolling so CSS can pause decorative work
+  var st=0;window.addEventListener('scroll',function(){if(!st)document.documentElement.classList.add('scrolling');clearTimeout(st);st=setTimeout(function(){st=0;document.documentElement.classList.remove('scrolling')},140)},{passive:true,capture:true});
+
   // reveal landing sections when they scroll into view
   if (!reduce && 'IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (entries) {
