@@ -120,18 +120,19 @@ function page(key) {
   const p = PAGES[key];
   if (!p) return null;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.title)} · Emerald Hosting</title><meta name="robots" content="index,follow">
-<link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/fonts.css?v=1"><link rel="stylesheet" href="/legal.css?v=1"></head>
+<link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/fonts.css?v=1"><link rel="stylesheet" href="/legal.css?v=2"></head>
 <body><header><a class="brand" href="/"><img src="/logo-s.png" width="28" height="28" alt="">Emerald Hosting</a><nav><a href="/terms"${key === 'terms' ? ' class="on"' : ''}>Terms</a><a href="/privacy"${key === 'privacy' ? ' class="on"' : ''}>Privacy</a><a href="/rules"${key === 'rules' ? ' class="on"' : ''}>Rules</a><a href="/report">Report</a><a class="go" href="/dashboard">Open panel</a></nav></header>
 <main><h1>${esc(p.title)}</h1><p class="muted">Version ${TERMS_V} · last updated ${UPDATED}</p>${p.body}</main>
 <footer><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/rules">Rules</a> · <a href="/report">Report abuse</a></footer></body></html>`;
 }
 
-function reportPage() {
+function reportPage(loggedIn, nextPath) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Report abuse · Emerald Hosting</title><meta name="robots" content="noindex">
-<link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/fonts.css?v=1"><link rel="stylesheet" href="/legal.css?v=1"></head>
+<link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/fonts.css?v=1"><link rel="stylesheet" href="/legal.css?v=2"></head>
 <body><header><a class="brand" href="/"><img src="/logo-s.png" width="28" height="28" alt="">Emerald Hosting</a><nav><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/rules">Rules</a><a class="on" href="/report">Report</a><a class="go" href="/dashboard">Open panel</a></nav></header>
-<main><h1>Report abuse or contact us</h1><p class="lead">Use this form to report an image, a bot or a dashboard that breaks the <a href="/rules">rules</a>, to report a security problem, or to ask a privacy question. No login needed.</p>
-<form id="rf" autocomplete="off">
+<main><h1>Report abuse or contact us</h1><p class="lead">Use this form to report an image, a bot or a dashboard that breaks the <a href="/rules">rules</a>, to report a security problem, or to ask a privacy question. You need to be logged in with Discord, so reports can not be used for spam.</p>
+${loggedIn ? '' : `<div id="gate"><p>Please log in with Discord to send a report.</p><a class="dcbtn" href="/auth/login?next=${encodeURIComponent(nextPath || '/report')}"><svg class=\"dc\" xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" fill=\"currentColor\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M13.545 2.907a13.2 13.2 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.2 12.2 0 0 0-3.658 0 8 8 0 0 0-.412-.833.05.05 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.04.04 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032q.003.022.021.037a13.3 13.3 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019q.463-.63.818-1.329a.05.05 0 0 0-.01-.059l-.018-.011a9 9 0 0 1-1.248-.595.05.05 0 0 1-.02-.066l.015-.019q.127-.095.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.05.05 0 0 1 .053.007q.121.1.248.195a.05.05 0 0 1-.004.085 8 8 0 0 1-1.249.594.05.05 0 0 0-.03.03.05.05 0 0 0 .003.041c.24.465.515.909.817 1.329a.05.05 0 0 0 .056.019 13.2 13.2 0 0 0 4.001-2.02.05.05 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.03.03 0 0 0-.02-.019m-8.198 7.307c-.789 0-1.438-.724-1.438-1.612s.637-1.613 1.438-1.613c.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612m5.316 0c-.788 0-1.438-.724-1.438-1.612s.637-1.613 1.438-1.613c.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612\"/></svg>Log in with Discord</a></div>`}
+<form id="rf" autocomplete="off"${loggedIn ? '' : ' hidden'}>
 <label>What do you want to report?<select id="rt"><option value="image">An image</option><option value="bot">A bot or dashboard</option><option value="security">A security problem</option><option value="privacy">A privacy or deletion request</option><option value="other">Something else</option></select></label>
 <label>Link or address <span class="muted">(for an image: the full image link, for a bot: its address)</span><input id="rg" maxlength="200" placeholder="https://…/i/abc123.png"></label>
 <label>What is wrong?<textarea id="rr" maxlength="500" rows="5" placeholder="Short description"></textarea></label>
@@ -139,7 +140,7 @@ function reportPage() {
 <input id="hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0">
 <button type="submit" id="rb">Send report</button><p id="rm" class="note" role="status"></p></form>
 <p class="muted">Reports are read by the operator. We only use them to handle the case (see the <a href="/privacy">Privacy Policy</a>). Sending false reports on purpose is abuse too.</p></main>
-<footer><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/rules">Rules</a></footer><script src="/legal.js?v=1"></script></body></html>`;
+<footer><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/rules">Rules</a></footer><script src="/legal.js?v=2"></script></body></html>`;
 }
 
 module.exports = { TERMS_V, page, reportPage };

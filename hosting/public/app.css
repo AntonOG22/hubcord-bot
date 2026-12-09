@@ -356,3 +356,5 @@ button.nv{font:600 .9rem Inter,system-ui,sans-serif;color:var(--dim)}button.nv:h
 .cn-k{margin-top:2px}
 .cn.db .cn-h b,.cn.core .cn-h b{font-size:20px}.cn.w .cn-h b{font-size:16px}
 .cm.far .cn-g2{display:none}.cm.far .cn-k{display:none}.cm.far .cn-bar:not(:first-of-type){display:none}
+
+.btn svg.dci{width:1.15em;height:1.15em;margin-right:9px;vertical-align:-.2em;flex:none}

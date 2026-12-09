@@ -134,6 +134,9 @@ app.get('/auth/login', (req, res) => {
   if (!CLIENT_ID || !PUBLIC_URL) return res.status(503).send('Login is not configured yet.');
   const state = crypto.randomBytes(16).toString('hex');
   req.session.state = state;
+  // where to go after the login: only our own report page or the panel
+  const nx = String(req.query.next || '');
+  req.session.next = /^\/report(\?image=[a-f0-9]{16}(\.[a-z]{3,4})?)?$/.test(nx) || nx === '/dashboard' ? nx : null;
   res.redirect('https://discord.com/oauth2/authorize?' + new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: redirectUri(), response_type: 'code', scope: 'identify', state, prompt: 'none' }));
 });
 app.get('/auth/callback', wrap(async (req, res) => {
@@ -152,8 +155,8 @@ app.get('/auth/callback', wrap(async (req, res) => {
     const u = await db('h_user_upsert', { id: du.id, username: du.global_name || du.username, avatar: du.avatar ? `https://cdn.discordapp.com/avatars/${du.id}/${du.avatar}.png?size=64` : null });
     if (u.banned) return res.redirect('/?auth=banned');
     db('h_ip_touch', { id: du.id, ip_hash: ipHash(clientIp(req)) }).catch(() => {});
-    req.session = { uid: du.id };
-    res.redirect('/dashboard');
+    const back = req.session.next; req.session = { uid: du.id };
+    res.redirect(typeof back === 'string' && back ? back : '/dashboard');
   } catch { res.redirect('/?auth=failed'); }
 }));
 app.post('/auth/logout', (req, res) => { req.session = null; res.json({ ok: true }); });
@@ -726,15 +729,15 @@ app.post('/api/terms/accept', requireUser, limitWrite, wrap(async (req, res) => 
   res.json({ ok: true });
 }));
 for (const k of ['terms', 'privacy', 'rules']) app.get('/' + k, (req, res) => { res.set('Cache-Control', 'public, max-age=300').type('html').send(legal.page(k)); });
-app.get('/report', (req, res) => { res.set('Cache-Control', 'no-cache').type('html').send(legal.reportPage()); });
-const limitReport = rateLimit({ windowMs: 3600000, limit: 6, keyGenerator: (r) => clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'You sent several reports already. Please try again later.' } });
-app.post('/api/report', limitReport, wrap(async (req, res) => {
+app.get('/report', (req, res) => { const img = /^[a-f0-9]{16}(\.[a-z]{3,4})?$/.test(String(req.query.image || '')) ? '?image=' + req.query.image : ''; res.set('Cache-Control', 'no-store').type('html').send(legal.reportPage(!!req.session?.uid, '/report' + img)); });
+const limitReport = rateLimit({ windowMs: 3600000, limit: 6, keyGenerator: (r) => r.user?.id || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'You sent several reports already. Please try again later.' } });
+app.post('/api/report', requireUser, requireCookie, limitReport, wrap(async (req, res) => {
   const b = req.body || {};
   if (b.hp) return res.json({ ok: true }); // honeypot field: bots fill it, people do not see it
   const type = ['image', 'bot', 'security', 'privacy', 'other'].includes(b.type) ? b.type : 'other';
   const reason = String(b.reason || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 500), target = String(b.target || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200), contact = String(b.contact || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80);
   if (reason.length < 5) return res.status(400).json({ error: 'Please describe the problem in a few words.' });
-  const rep = 'rep:' + crypto.createHmac('sha256', IP_KEY).update(clientIp(req)).digest('hex').slice(0, 12);
+  const rep = 'rep:' + crypto.createHmac('sha256', IP_KEY).update('u' + req.user.id).digest('hex').slice(0, 12); // one stable id per logged-in reporter
   const im = /\/i\/([a-f0-9]{16})/.exec(target);
   if (type === 'image' && im) { const rr = await db('h_img_report', { id: im[1], reporter: rep, reason }).catch(() => null); if (rr && rr.reports >= 3) imgCache.delete(im[1]); }
   await audit(rep, null, 'mod_report', `${type} ${target.slice(0, 80)} | ${reason.slice(0, 120)}${contact ? ' | ' + contact.slice(0, 30) : ''}`.slice(0, 295));
