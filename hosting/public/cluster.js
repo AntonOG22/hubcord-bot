@@ -120,7 +120,7 @@
         if (id === 'main') { setF(c, 'rss', data.panel.rssMb + ' / 512 MB'); setBar(c, 'bar3', data.panel.rssMb / 5.12, data.panel.rssMb > 400 ? 'hot' : ''); setF(c, 'pup', dur(data.panel.uptime)); }
         else {
           setF(c, 'seen', n && n.sinceSeen != null ? dur(n.sinceSeen) : '–'); setF(c, 'rtt', n && n.up && n.rtt != null ? n.rtt + ' ms' : '–');
-          setF(c, 'sub', n ? (n.up ? 'Render Free · 512 MB · Node ' + (n.nodeVersion || '').replace(/^v/, '').split('.')[0] : (n.downFor ? 'Down for ' + dur(n.downFor) : 'Waiting for first contact')) : 'Not registered yet');
+          setF(c, 'sub', n ? (n.up ? 'Render Free · 512 MB · Node ' + (n.nodeVersion || '').replace(/^v/, '').split('.')[0] + (n.build ? ' · ' + n.build : ' · old build') : (n.downFor ? 'Down for ' + dur(n.downFor) : 'Waiting for first contact')) : 'Not registered yet');
         }
         var lk = linkEls[id], ll = linkEls[id + ':l'];
         if (lk) { lk.classList.remove('ok', 'warn', 'bad'); lk.classList.add(st === 'bad' ? 'bad' : 'ok'); }
@@ -156,7 +156,7 @@
         else h += row('Status', n.up ? (state(n) === 'warn' ? 'Online · nearly full' : 'Online') : 'Offline' + (n.downFor ? ' for ' + dur(n.downFor) : '')) +
           row('Bots', n.up ? n.running + ' of ' + n.slots + ' slots' : '–') + row('Bot RAM', n.up ? ramText(n) : '–') + row('Room for more', n.up ? n.moreFit + ' bot' + (n.moreFit === 1 ? '' : 's') : '–') +
           (isMain ? row('Panel memory', data.panel.rssMb + ' MB') + row('Panel uptime', dur(data.panel.uptime)) : row('Round trip', n.rtt != null ? n.rtt + ' ms' : '–') + row('Last report', n.sinceSeen != null ? dur(n.sinceSeen) + ' ago' : '–')) +
-          row('Outbound network', n.up ? (n.egress ? 'Reachable' : 'Blocked') : '–') + row('Runtime', n.nodeVersion || '–');
+          row('Outbound network', n.up ? (n.egress ? 'Reachable' : 'Blocked') : '–') + row('Runtime', n.nodeVersion || '–') + row('Build', n.build || 'old version');
       }
       side.innerHTML = '<button class="cs-x" id="cmX" aria-label="Close">×</button>' + h;
       side.classList.add('on'); var x = side.querySelector('#cmX'); if (x) x.onclick = function () { select(null); };

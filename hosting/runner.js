@@ -469,7 +469,7 @@ app.post('/nudge', (req, res) => { reconcile(); res.json({ ok: true }); });
 function infoPayload() {
   const mb = memBudget(), per = Math.max(DEFAULT_BOT_MB, 1);
   const more = Math.max(0, Math.min(MAX_BOTS - mb.running - mb.installing, mb.free >= INSTALL_NEED_MB ? Math.floor((mb.free - 0) / per) : 0));
-  return { node: NODE_ID, isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, nodeVersion: process.version, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress };
+  return { node: NODE_ID, isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, nodeVersion: process.version, build: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7), totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress };
 }
 app.get('/info', (req, res) => { res.json(infoPayload()); });
 app.get('/bots/:id/logs', (req, res) => {
