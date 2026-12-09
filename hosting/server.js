@@ -596,7 +596,35 @@ app.use('/internal', internal);
 
 // ---------- static site + client-side routes (/dashboard, /<bot-slug>) ----------
 const PUB = path.join(__dirname, 'public');
-app.use(express.static(PUB, { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
+// Text files are compressed once (brotli/gzip) and kept in memory; versioned URLs (?v=) are cached for a year.
+const zlib = require('zlib');
+const TEXT_TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
+const zCache = new Map();
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const p = req.path === '/' ? '/index.html' : req.path;
+  const ext = path.extname(p).toLowerCase();
+  if (!TEXT_TYPES[ext] || p.includes('..')) return next();
+  const file = path.join(PUB, p);
+  if (!file.startsWith(PUB + path.sep)) return next();
+  let st; try { st = fs.statSync(file); } catch { return next(); }
+  if (!st.isFile()) return next();
+  const enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '';
+  const key = file + '|' + enc + '|' + st.mtimeMs;
+  let body = zCache.get(key);
+  if (!body) {
+    const raw = fs.readFileSync(file);
+    body = enc === 'br' ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : enc === 'gzip' ? zlib.gzipSync(raw, { level: 9 }) : raw;
+    if (zCache.size > 60) zCache.clear();
+    zCache.set(key, body);
+  }
+  res.set({ 'Content-Type': TEXT_TYPES[ext], Vary: 'Accept-Encoding', 'Cache-Control': req.query.v && ext !== '.html' ? 'public, max-age=31536000, immutable' : 'no-cache', ETag: 'W/"' + st.size + '-' + Math.round(st.mtimeMs) + '-' + enc + '"' });
+  if (enc) res.set('Content-Encoding', enc);
+  if (req.fresh) return res.status(304).end();
+  res.set('Content-Length', body.length);
+  res.end(req.method === 'HEAD' ? undefined : body);
+});
+app.use(express.static(PUB, { setHeaders: (res, f) => res.setHeader('Cache-Control', /\.(png|jpe?g|webp|ico)$/i.test(f) ? 'public, max-age=86400' : 'no-cache') }));
 app.get(/^\/(?!api\/|auth\/|internal\/)(?!.*\.\w+$).*/, (req, res) => res.sendFile(path.join(PUB, 'index.html')));
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 

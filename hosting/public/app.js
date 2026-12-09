@@ -44,7 +44,7 @@
     watchCrashes();
     try { if (!localStorage.getItem('tour') && !window.__toured) { window.__toured = true; setTimeout(tour, 600); } } catch (e) {}
     $('#me').innerHTML = '<span class="av">' + (me.avatar ? '<img src="' + esc(me.avatar) + '" alt="" width="30" height="30" style="border-radius:50%;display:block">' : esc((me.username || '?')[0].toUpperCase())) + '</span>' + esc(me.username);
-    $('#me').onclick = function () { go('/account'); };
+    profileMenu();
     if (me.admin) $('#navAdmin').classList.remove('hidden');
     try { bots = await api('GET', '/api/bots'); } catch (e) { bots = []; }
     sidebar();
@@ -393,6 +393,64 @@
     } catch (e) { $('#adm').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
   }
 
+
+  // ---------- profile menu (top right) ----------
+  var emUrl = null;
+  function profileMenu() {
+    var tb = $('.tb'), btn = $('#me'), old = $('#pm'); if (old) old.remove();
+    btn.setAttribute('role', 'button'); btn.setAttribute('tabindex', '0'); btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
+    var pm = document.createElement('div'); pm.id = 'pm'; pm.className = 'pm'; pm.setAttribute('role', 'menu'); tb.appendChild(pm);
+    function ico(d) { return '<svg class="ico" viewBox="0 0 24 24">' + d + '</svg>'; }
+    function item(act, d, label, extra) { return '<button type="button" role="menuitem" class="pmi" data-act="' + act + '">' + ico(d) + '<span>' + label + '</span>' + (extra || '') + '</button>'; }
+    function build() {
+      var lite = document.body.classList.contains('lite');
+      pm.innerHTML = '<div class="pmh"><span class="av" style="width:44px;height:44px">' + (me.avatar ? '<img src="' + esc(me.avatar) + '" alt="" width="44" height="44" style="border-radius:50%;display:block">' : esc((me.username || '?')[0].toUpperCase())) + '</span><div><b>' + esc(me.username) + '</b><small>Discord ID ' + esc(me.id) + '</small></div></div>' +
+        '<div class="pms">' +
+        item('/dashboard', '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/>', 'My bots', '<em>' + bots.length + ' / 3</em>') +
+        item('/new', '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', 'New bot') +
+        item('/activity', '<path d="M3 12h4l3-8 4 16 3-8h4"/>', 'Activity') +
+        item('/account', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>', 'Account and API tokens') +
+        (me.admin ? item('/admin', '<path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/>', 'Admin') : '') + '</div>' +
+        '<div class="pms">' +
+        item('lite', '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>', 'Reduce effects', '<i class="sw' + (lite ? ' on' : '') + '"></i>') +
+        item('keys', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>', 'Keyboard shortcuts', '<kbd>?</kbd>') +
+        item('tour', '<path d="M5 4v16M5 5h11l-2 4 2 4H5"/>', 'Welcome tour') +
+        item('/help', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.8.6-1.5 1-1.5 2M12 17h.01"/>', 'Help and rules') + '</div>' +
+        '<div class="pms">' +
+        (emUrl ? item('ext:' + emUrl, '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>', 'Emerald Bot') : '') +
+        item('ext:https://discord.com/users/1496498092004868279', '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>', 'Contact the developer') + '</div>' +
+        '<div class="pms">' + item('logout', '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>', 'Log out') + '</div>';
+    }
+    function open() { build(); pm.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); var f = pm.querySelector('.pmi'); if (f) f.focus({ preventScroll: true }); }
+    function close(focus) { pm.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); if (focus) btn.focus(); }
+    btn.onclick = function (e) { e.stopPropagation(); if (pm.classList.contains('open')) close(); else open(); };
+    btn.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); if (!pm.classList.contains('open')) open(); } };
+    pm.onclick = async function (e) {
+      e.stopPropagation();
+      var b = e.target.closest('.pmi'); if (!b) return; var a = b.dataset.act;
+      if (a === 'lite') { setLite(!document.body.classList.contains('lite')); build(); var again = pm.querySelector('[data-act=lite]'); if (again) again.focus({ preventScroll: true }); return; }
+      close();
+      if (a.indexOf('ext:') === 0) { window.open(a.slice(4), '_blank', 'noopener'); return; }
+      if (a === 'keys') return shortcuts();
+      if (a === 'tour') return tour();
+      if (a === 'logout') { await api('POST', '/auth/logout', {}).catch(function () {}); me = null; location.href = '/'; return; }
+      go(a);
+    };
+    pm.onkeydown = function (e) {
+      var items = [].slice.call(pm.querySelectorAll('.pmi')), i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+      else if (e.key === 'Tab') close();
+    };
+    if (!window.__pmBound) {
+      window.__pmBound = true;
+      document.addEventListener('click', function (e) { var m = $('#pm'); if (m && m.classList.contains('open') && !m.contains(e.target)) { m.classList.remove('open'); var b = $('#me'); if (b) b.setAttribute('aria-expanded', 'false'); } });
+      document.addEventListener('keydown', function (e) { var m = $('#pm'); if (e.key === 'Escape' && m && m.classList.contains('open')) { m.classList.remove('open'); var b = $('#me'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); } } });
+    }
+    if (emUrl === null) api('GET', '/api/platform').then(function (p) { emUrl = /^https:\/\//.test(p.emeraldUrl || '') ? p.emeraldUrl : ''; }).catch(function () { emUrl = ''; });
+  }
   // ---------- display preference, welcome tour, shortcuts, crash toasts ----------
   function setLite(on) { document.body.classList.toggle('lite', !!on); try { localStorage.setItem('lite', on ? '1' : '0'); } catch (e) {} }
   try { if (localStorage.getItem('lite') === '1') document.body.classList.add('lite'); } catch (e) {}
