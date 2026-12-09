@@ -363,7 +363,7 @@ app.post('/nudge', (req, res) => { reconcile(); res.json({ ok: true }); });
 app.get('/info', (req, res) => {
   const mb = memBudget(), per = Math.max(DEFAULT_BOT_MB, 1);
   const more = Math.max(0, Math.min(MAX_BOTS - mb.running - mb.installing, mb.free >= INSTALL_NEED_MB ? Math.floor((mb.free - 0) / per) : 0));
-  res.json({ isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, node: process.version, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more });
+  res.json({ isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, node: process.version, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress });
 });
 app.get('/bots/:id/logs', (req, res) => {
   const b = bots.get(req.params.id);
@@ -389,12 +389,43 @@ app.post('/bots/:id/stdin', (req, res) => {
 app.post('/bots/:id/stop', async (req, res) => { await stopBot(req.params.id); res.json({ ok: true }); });
 app.use((err, req, res, next) => { res.status(400).json({ error: 'bad_request' }); });
 
+// ---------- outbound firewall for bot users (best effort: needs NET_ADMIN and the iptables tool) ----------
+let egress = false;
+function applyEgress() {
+  const { spawnSync } = require('child_process');
+  const ipt = (bin, args) => spawnSync(bin, args, { encoding: 'utf8', timeout: 8000 });
+  const lo = UID_BASE, hi = UID_BASE + MAX_BOTS - 1;
+  let okAny = false;
+  for (const bin of ['iptables', 'ip6tables']) {
+    const v6 = bin === 'ip6tables';
+    if (ipt(bin, ['-w', '-L', 'OUTPUT', '-n']).status !== 0) continue;
+    ipt(bin, ['-w', '-D', 'OUTPUT', '-m', 'owner', '--uid-owner', `${lo}-${hi}`, '-j', 'EMERALD_BOTS']);
+    ipt(bin, ['-w', '-F', 'EMERALD_BOTS']); ipt(bin, ['-w', '-X', 'EMERALD_BOTS']);
+    if (ipt(bin, ['-w', '-N', 'EMERALD_BOTS']).status !== 0) continue;
+    const R = (...a) => ipt(bin, ['-w', '-A', 'EMERALD_BOTS', ...a]).status === 0;
+    // replies of connections that came IN (the panel proxy talking to the bot's own web port) are always fine
+    if (!R('-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'RETURN')) R('-m', 'state', '--state', 'ESTABLISHED,RELATED', '-j', 'RETURN');
+    // never reach the platform itself, other services in the private network or cloud metadata
+    for (const net of v6 ? ['::1/128', 'fc00::/7', 'fe80::/10'] : ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10']) R('-d', net, '-j', 'REJECT');
+    // no mail (spam), telnet/ssh (brute force), IRC and common mining pool ports
+    R('-p', 'tcp', '-m', 'multiport', '--dports', '22,23,25,465,587,2525,6666,6667,6697,3333,4444,5555,7777,14433,14444,45700', '-j', 'REJECT');
+    // flood protection: new connections and UDP packets per second, per bot user
+    for (let u = lo; u <= hi; u++) {
+      ipt(bin, ['-w', '-A', 'EMERALD_BOTS', '-m', 'owner', '--uid-owner', String(u), '-p', 'tcp', '--syn', '-m', 'hashlimit', '--hashlimit-name', `emb${v6 ? 6 : 4}${u}`, '--hashlimit-above', '25/second', '--hashlimit-burst', '60', '--hashlimit-mode', 'srcip', '-j', 'DROP']);
+      ipt(bin, ['-w', '-A', 'EMERALD_BOTS', '-m', 'owner', '--uid-owner', String(u), '-p', 'udp', '!', '--dport', '53', '-m', 'hashlimit', '--hashlimit-name', `emu${v6 ? 6 : 4}${u}`, '--hashlimit-above', '1500/second', '--hashlimit-burst', '3000', '--hashlimit-mode', 'srcip', '-j', 'DROP']);
+    }
+    if (ipt(bin, ['-w', '-I', 'OUTPUT', '1', '-m', 'owner', '--uid-owner', `${lo}-${hi}`, '-j', 'EMERALD_BOTS']).status === 0) okAny = true;
+  }
+  egress = okAny;
+  log(okAny ? 'egress firewall active for bot users' : 'egress firewall NOT available here (no NET_ADMIN / iptables); the other limits still apply');
+}
+
 async function main() {
   if (!SECRET || SECRET.length < 32 || !PANEL_URL) { console.error('[runner] RUNNER_SECRET (>=32 chars) and PANEL_URL are required'); process.exit(1); }
   isolated = selfTest();
   log(`uid=${process.getuid ? process.getuid() : '?'} isolation=${isolated} maxBots=${MAX_BOTS} mem=${MEM_MB}MB`);
   if (!isolated) log('REFUSING to run bots: cannot drop privileges. Bots stay stopped.');
-  else prepareDirs();
+  else { prepareDirs(); try { applyEgress(); } catch (e) { log('egress setup failed: ' + e.message); } }
   app.listen(PORT, '127.0.0.1', () => log('listening on 127.0.0.1:' + PORT + ' (internal only)'));
   setInterval(watchdog, TICK);
   setInterval(reconcile, 15000);

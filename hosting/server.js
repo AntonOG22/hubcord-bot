@@ -7,6 +7,7 @@ const helmet = require('helmet');
 const cookieSession = require('cookie-session');
 const rateLimit = require('express-rate-limit');
 const { autofix } = require('./lib/autofix');
+const { scan: modScan, summary: modSummary } = require('./lib/moderation');
 const { db, encrypt, decrypt, signedFetch, verifySigned, validEnvKey, validPath, validStart } = require('./lib/common');
 const { zipToFiles } = require('./lib/zip');
 const { makeZip } = require('./lib/zipwrite');
@@ -267,8 +268,20 @@ app.delete('/api/bots/:id', requireUser, limitWrite, loadBot, wrap(async (req, r
   res.json({ ok: true });
 }));
 
+// moderation: scan before every start; high-confidence abuse cannot run, repeat offenders are suspended
+async function moderate(user, botRow) {
+  const r = modScan(await db('h_files_get', { bot_id: botRow.id }));
+  if (r.warns.length) audit(user.id, botRow.id, 'mod_warn', modSummary(r.warns).slice(0, 280));
+  if (!r.blocks.length) return;
+  await audit(user.id, botRow.id, 'mod_block', modSummary(r.blocks).slice(0, 280));
+  await db('h_bot_lock', { id: botRow.id }).catch(() => {});
+  let strikes = 0; try { strikes = (await db('h_mod_strikes', { actor: user.id })).n; } catch {}
+  if (strikes >= 3 && !ADMINS.has(String(user.id))) { await db('h_user_ban', { id: String(user.id), banned: true }).catch(() => {}); userCache.delete(String(user.id)); audit(user.id, null, 'mod_autoban', `${strikes} blocked starts in 7 days`); nudge(); throw Object.assign(new Error('Your account was suspended after repeated attempts to run forbidden software. Contact the developer if you think this is a mistake.'), { status: 403 }); }
+  throw Object.assign(new Error(`Moderation blocked this bot: ${modSummary(r.blocks)}. This kind of software is not allowed on Emerald Hosting. Remove it from your files to start the bot (strike ${strikes} of 3).`), { status: 403 });
+}
 async function doPower(user, botRow, action) {
   if (action !== 'stop' && !(await db('h_files_list', { bot_id: botRow.id })).length) throw Object.assign(new Error('Add some files first.'), { status: 400 });
+  if (action !== 'stop' && !ADMINS.has(String(user.id))) await moderate(user, botRow);
   const bot = await db('h_bot_desired', { id: botRow.id, owner: user.id, desired: action === 'stop' ? 'stopped' : 'running', bump: action === 'restart' });
   audit(user.id, bot.id, 'bot_' + action, bot.name);
   if (action === 'stop') { await db('h_bot_status', { id: bot.id, status: 'stopped', last_exit: null, restarts: 0 }).catch(() => {}); bot.status = 'stopped'; }
@@ -571,6 +584,7 @@ app.post('/api/admin/ip-allow', requireUser, requireAdmin, limitWrite, wrap(asyn
   audit(req.user.id, null, 'admin_ip_allow', allow !== false ? 'allow' : 'remove');
   res.json({ ok: true });
 }));
+app.get('/api/admin/flags', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_mod_flags', {})); }));
 app.get('/api/admin/bots', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_admin_list', {})); }));
 app.post('/api/admin/ban', requireUser, requireAdmin, limitWrite, wrap(async (req, res) => {
   const { id, banned } = req.body || {};
@@ -608,6 +622,7 @@ internal.get('/bundle/:id', wrap(async (req, res) => {
   if (!UUID.test(req.params.id)) return res.status(400).json({ error: 'bad_id' });
   const bot = await db('h_bot_get', { id: req.params.id });
   if (!bot || bot.desired !== 'running') return res.status(404).json({ error: 'not_found' });
+  { const mr = modScan(await db('h_files_get', { bot_id: bot.id })); if (mr.blocks.length) { await audit(bot.owner_id, bot.id, 'mod_runner_block', modSummary(mr.blocks).slice(0, 280)); await db('h_bot_status', { id: bot.id, status: 'error', last_exit: ('Blocked by moderation: ' + modSummary(mr.blocks)).slice(0, 290), restarts: 0 }).catch(() => {}); return res.status(404).json({ error: 'not_found' }); } }
   const env = {};
   for (const e of await db('h_env_get', { bot_id: bot.id })) { try { env[e.key] = decrypt(e.value_enc); } catch {} }
   res.json({ platform: { EMERALD_SECRET: dash.secretFor(bot.id), EMERALD_BASE: `${PUBLIC_URL}/d/${bot.slug}` }, id: bot.id, rev: bot.rev, auto_restart: bot.auto_restart !== false, slug: bot.slug, runtime: bot.runtime, start_cmd: bot.start_cmd, files: await db('h_files_get', { bot_id: bot.id }), env });
