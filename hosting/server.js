@@ -624,7 +624,7 @@ app.use((req, res, next) => {
   res.set('Content-Length', body.length);
   res.end(req.method === 'HEAD' ? undefined : body);
 });
-app.use(express.static(PUB, { setHeaders: (res, f) => res.setHeader('Cache-Control', /\.(png|jpe?g|webp|ico)$/i.test(f) ? 'public, max-age=86400' : 'no-cache') }));
+app.use(express.static(PUB, { setHeaders: (res, f) => res.setHeader('Cache-Control', /\.(png|jpe?g|webp|ico|woff2)$/i.test(f) ? 'public, max-age=86400' : 'no-cache') }));
 app.get(/^\/(?!api\/|auth\/|internal\/)(?!.*\.\w+$).*/, (req, res) => res.sendFile(path.join(PUB, 'index.html')));
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 

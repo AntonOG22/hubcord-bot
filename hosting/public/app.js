@@ -29,7 +29,16 @@
     var a = e.target.closest('a[data-nav]');
     if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); $('#side').classList.remove('open'); go(a.getAttribute('href')); }
   });
-  window.addEventListener('popstate', route);
+  // in-page links on the landing page (How it works, Features, ...): scroll there, do not re-render the page
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]');
+    if (!a || a.getAttribute('href').length < 2 || a.hasAttribute('data-em') || $('#landing').classList.contains('hidden')) return;
+    var t; try { t = document.querySelector(a.getAttribute('href')); } catch (x) { t = null; }
+    if (!t) return;
+    e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    history.replaceState(null, '', a.getAttribute('href'));
+  });
+  window.addEventListener('popstate', function () { if (!location.pathname.replace(/\/+$/, '') && !$('#landing').classList.contains('hidden')) return; route(); });
   $('#menu').onclick = function () { $('#side').classList.toggle('open'); };
 
   function show(id) { ['landing', 'app'].forEach(function (x) { $('#' + x).classList.toggle('hidden', x !== id); }); $('#boot').classList.add('hidden'); window.scrollTo(0, 0); }
