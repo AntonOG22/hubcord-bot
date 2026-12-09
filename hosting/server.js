@@ -82,7 +82,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const IP_KEY = crypto.createHmac('sha256', process.env.ENC_KEY || 'dev').update('ip-hash').digest();
 function clientIp(req) {
   const h = req.headers;
-  const ip = (PROD && (h['cf-connecting-ip'] || h['true-client-ip'])) || req.ip || '';
+  const ip = (PROD && h['cf-connecting-ip']) || req.ip || ''; // only the header Cloudflare always sets; true-client-ip can be sent by anyone
   return String(ip).split(',')[0].trim();
 }
 function ipHash(ip) {
@@ -698,7 +698,7 @@ internal.get('/bundle/:id', wrap(async (req, res) => {
 internal.post('/lock', wrap(async (req, res) => {
   if (!UUID.test(String((req.body || {}).id))) return res.status(400).json({ error: 'bad_request' });
   const bot = await db('h_bot_get', { id: req.body.id });
-  if (!bot || (nodes.assignCache.has(bot.id) && nodes.nodeOf(bot) !== req.nodeId)) return res.status(404).json({ error: 'not_found' });
+  if (!bot || bot.node !== req.nodeId) return res.status(404).json({ error: 'not_found' }); // a node may only act on bots that are assigned to it
   await db('h_bot_lock', { id: bot.id });
   const reason = String(req.body.reason || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200);
   if (req.body.strike === true) {
@@ -711,7 +711,7 @@ internal.post('/lock', wrap(async (req, res) => {
 internal.post('/status', wrap(async (req, res) => {
   const b = req.body || {};
   if (!UUID.test(String(b.id)) || !['stopped', 'queued', 'installing', 'starting', 'running', 'crashed', 'error'].includes(b.status)) return res.status(400).json({ error: 'bad_request' });
-  { const cur = nodes.nodeOf({ id: b.id }); const known = nodes.assignCache.has(b.id); if (known && cur !== req.nodeId) return res.status(409).json({ error: 'not_your_bot' }); }
+  { const cached = nodes.assignCache.get(b.id); const owner = cached || ((await db('h_bot_get', { id: b.id }))?.node); if (owner !== req.nodeId) return res.status(409).json({ error: 'not_your_bot' }); }
   await db('h_bot_status', { id: b.id, status: b.status, last_exit: b.last_exit ? String(b.last_exit).slice(0, 300) : null, restarts: Number.isInteger(b.restarts) ? b.restarts : null });
   if (b.status === 'crashed' || b.status === 'error') notifyWebhook(b.id, b.status, b.last_exit).catch(() => {});
   res.json({ ok: true });

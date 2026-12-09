@@ -17,7 +17,7 @@ const PANEL_URL = process.env.PANEL_URL || '';
 const SECRET = process.env.RUNNER_SECRET || '';
 const BASE = process.env.BOTS_DIR || '/var/hosting';
 // Marker of the runner code; raise it with every change to the runner so the admin map shows which servers run the newest one.
-const BUILD = 'r14';
+const BUILD = 'r15';
 const MAX_BOTS = Number(process.env.MAX_BOTS) || 2;
 const MEM_MB = Number(process.env.BOT_MEM_MB) || 128;
 const HARD_MEM_MB = Number(process.env.BOT_HARD_MEM_MB) || 200; // above this a bot is stopped at once and locked until its files change
@@ -64,7 +64,7 @@ function prepareDirs() {
 }
 function chownTree(p, uid) {
   if (!(process.getuid && process.getuid() === 0)) return;
-  try { fs.lchownSync(p, uid, uid); const st = fs.lstatSync(p); if (st.isDirectory()) for (const f of fs.readdirSync(p)) chownTree(path.join(p, f), uid); } catch {}
+  try { const st = fs.lstatSync(p); if (st.isFile() && st.nlink > 1) { fs.rmSync(p, { force: true }); return; } /* a hard link could point at a platform file: drop it, never re-own it */ fs.lchownSync(p, uid, uid); if (st.isDirectory()) for (const f of fs.readdirSync(p)) chownTree(path.join(p, f), uid); } catch {}
 }
 function rmContents(dir) { for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { recursive: true, force: true }); }
 
@@ -190,6 +190,10 @@ async function waitGone(b) { for (let i = 0; i < 20; i++) { if (!procs().some((p
 async function writeFiles(b, files) {
   const dir = b.slot.dir, app = path.join(dir, 'app');
   killUid(b.slot.uid);
+  await waitGone(b);
+  // this runs as root inside a folder the bot's user can write to: nothing of the bot may still be alive, or it could plant a
+  // symlink between the cleanup and the writes below and make root write outside of the folder
+  if (procs().some((p) => p.uid === b.slot.uid)) throw new Error('The previous process of this bot could not be stopped.');
   rmContents(dir);
   for (const sub of ['app', 'home', 'tmp']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
   for (const f of files) {
@@ -197,7 +201,8 @@ async function writeFiles(b, files) {
     const p = path.join(app, f.path);
     if (!p.startsWith(app + path.sep)) continue;
     fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, f.content, { mode: 0o644 });
+    const fd = fs.openSync(p, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o644);
+    try { fs.writeSync(fd, f.content); } finally { fs.closeSync(fd); }
   }
   chownTree(dir, b.slot.uid);
   try { fs.chmodSync(dir, 0o700); } catch {}
@@ -515,7 +520,7 @@ function applyEgress() {
     // replies of connections that came IN (the panel proxy talking to the bot's own web port) are always fine
     if (!R('-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'RETURN')) R('-m', 'state', '--state', 'ESTABLISHED,RELATED', '-j', 'RETURN');
     // never reach the platform itself, other services in the private network or cloud metadata
-    for (const net of v6 ? ['::1/128', 'fc00::/7', 'fe80::/10'] : ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10']) R('-d', net, '-j', 'REJECT');
+    for (const net of v6 ? ['::1/128', '::/128', 'fc00::/7', 'fe80::/10', 'ff00::/8'] : ['0.0.0.0/8', '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', '192.0.0.0/24', '198.18.0.0/15', '224.0.0.0/3']) R('-d', net, '-j', 'REJECT');
     // no mail (spam), telnet/ssh (brute force), IRC and common mining pool ports
     R('-p', 'tcp', '-m', 'multiport', '--dports', '22,23,25,465,587,2525,6666,6667,6697,3333,4444,5555,7777,14433,14444,45700', '-j', 'REJECT');
     // flood protection: new connections and UDP packets per second, per bot user
