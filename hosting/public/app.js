@@ -343,10 +343,9 @@
     try { var a = await api('GET', '/api/activity'); $('#actl').innerHTML = a.length ? a.map(function (x) { return '<div><i style="background:#3ecf8e"></i>' + esc(x.action.replace(/_/g, ' ')) + (x.bot ? ' · ' + esc(x.bot) : '') + (x.detail ? ' <small style="color:var(--mut)">' + esc(x.detail) + '</small>' : '') + '<span>' + new Date(x.at).toLocaleString('en-GB') + '</span></div>'; }).join('') : '<div class="empty">Nothing yet.</div>'; } catch (e) { $('#actl').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
   }
   function pgAccount() {
-    $('#view').innerHTML = '<div class="vh"><div><h1>Account</h1></div></div><div class="two"><div class="panel"><h3>Profile</h3><p>From your Discord account.</p><div class="bt"><span class="av" style="width:54px;height:54px">' + (me.avatar ? '<img src="' + esc(me.avatar) + '" alt="" width="54" height="54" style="border-radius:50%">' : esc((me.username || '?')[0].toUpperCase())) + '</span><div><h3 style="margin:0">' + esc(me.username) + '</h3><small style="color:var(--mut)">Discord ID ' + esc(me.id) + '</small></div></div></div><div class="panel"><h3>Free plan</h3><p>The same limits apply to everyone.</p><ul class="ul"><li>3 bots</li><li>' + esc(me.limits.memoryMb) + ' MB memory per bot</li><li>150 MB disk per bot</li></ul></div></div><div class="panel" style="margin-top:14px"><h3>API tokens</h3><p>Let your own scripts or an outside AI tool manage your bots. A token can do everything you can do with your bots, so treat it like a password. Max 5.</p><div id="tk"></div><div class="rowb" style="margin-top:10px"><input class="in" id="tkN" maxlength="40" placeholder="Token name, e.g. my AI" style="max-width:260px" /><button class="btn btn-g sm" id="tkA">Create token</button></div><p class="note">API documentation: <a href="/ai-guide.md" target="_blank" rel="noopener" style="color:var(--ac2)">/ai-guide.md</a></p></div><div class="panel" style="margin-top:14px"><h3>Display</h3><label class="chk"><input type="checkbox" id="aLite"' + (document.body.classList.contains('lite') ? ' checked' : '') + ' /> Reduce effects (no animated background, fewer animations)</label><p class="note">Helps on slow computers and phones. Saved in this browser only.</p><div class="rowb" style="margin-top:8px"><button class="btn btn-g sm" id="aTour">Show the welcome tour again</button><button class="btn btn-g sm" id="aKeys">Keyboard shortcuts</button></div></div><div class="panel" style="margin-top:14px"><h3>Log out</h3><p>You will need to log in with Discord again.</p><button class="btn btn-d sm" id="lo">Log out</button></div>';
+    $('#view').innerHTML = '<div class="vh"><div><h1>Account</h1></div></div><div class="two"><div class="panel"><h3>Profile</h3><p>From your Discord account.</p><div class="bt"><span class="av" style="width:54px;height:54px">' + (me.avatar ? '<img src="' + esc(me.avatar) + '" alt="" width="54" height="54" style="border-radius:50%">' : esc((me.username || '?')[0].toUpperCase())) + '</span><div><h3 style="margin:0">' + esc(me.username) + '</h3><small style="color:var(--mut)">Discord ID ' + esc(me.id) + '</small></div></div></div><div class="panel"><h3>Free plan</h3><p>The same limits apply to everyone.</p><ul class="ul"><li>3 bots</li><li>' + esc(me.limits.memoryMb) + ' MB memory per bot</li><li>150 MB disk per bot</li></ul></div></div><div class="panel" style="margin-top:14px"><h3>API tokens</h3><p>Let your own scripts or an outside AI tool manage your bots. A token can do everything you can do with your bots, so treat it like a password. Max 5.</p><div id="tk"></div><div class="rowb" style="margin-top:10px"><input class="in" id="tkN" maxlength="40" placeholder="Token name, e.g. my AI" style="max-width:260px" /><button class="btn btn-g sm" id="tkA">Create token</button></div><p class="note">API documentation: <a href="/ai-guide.md" target="_blank" rel="noopener" style="color:var(--ac2)">/ai-guide.md</a></p></div><div class="panel" style="margin-top:14px"><h3>Help</h3><div class="rowb"><button class="btn btn-g sm" id="aTour">Show the welcome tour again</button><button class="btn btn-g sm" id="aKeys">Keyboard shortcuts</button></div></div><div class="panel" style="margin-top:14px"><h3>Log out</h3><p>You will need to log in with Discord again.</p><button class="btn btn-d sm" id="lo">Log out</button></div>';
     async function loadTk() { try { var l = await api('GET', '/api/tokens'); $('#tk').innerHTML = l.length ? l.map(function (t) { return '<div class="bk"><div><b>' + esc(t.name) + '</b><small>created ' + esc(new Date(t.created_at).toLocaleDateString()) + '</small></div><button class="btn btn-d sm" data-td="' + esc(t.id) + '">Delete</button></div>'; }).join('') : '<small style="color:var(--mut)">No tokens yet.</small>'; $$('[data-td]').forEach(function (b) { b.onclick = async function () { await api('DELETE', '/api/tokens/' + b.dataset.td); loadTk(); }; }); } catch (e) { $('#tk').textContent = e.message; } }
     loadTk();
-    $('#aLite').onchange = function () { setLite(this.checked); };
     $('#aTour').onclick = function () { tour(); };
     $('#aKeys').onclick = shortcuts;
     $('#tkA').onclick = async function () { try { var r = await api('POST', '/api/tokens', { name: $('#tkN').value }); $('#tkN').value = ''; $('#tk').insertAdjacentHTML('afterbegin', '<div class="tokshow"><b>Copy your token now. It is shown only once.</b><code>' + esc(r.token) + '</code><button class="btn btn-g sm" id="tkC">Copy</button></div>'); $('#tkC').onclick = function () { copyText(r.token); }; setTimeout(loadTk, 100); } catch (e) { toast(e.message); } };
@@ -403,7 +402,6 @@
     function ico(d) { return '<svg class="ico" viewBox="0 0 24 24">' + d + '</svg>'; }
     function item(act, d, label, extra) { return '<button type="button" role="menuitem" class="pmi" data-act="' + act + '">' + ico(d) + '<span>' + label + '</span>' + (extra || '') + '</button>'; }
     function build() {
-      var lite = document.body.classList.contains('lite');
       pm.innerHTML = '<div class="pmh"><span class="av" style="width:44px;height:44px">' + (me.avatar ? '<img src="' + esc(me.avatar) + '" alt="" width="44" height="44" style="border-radius:50%;display:block">' : esc((me.username || '?')[0].toUpperCase())) + '</span><div><b>' + esc(me.username) + '</b><small>Discord ID ' + esc(me.id) + '</small></div></div>' +
         '<div class="pms">' +
         item('/dashboard', '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/>', 'My bots', '<em>' + bots.length + ' / 3</em>') +
@@ -412,7 +410,6 @@
         item('/account', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>', 'Account and API tokens') +
         (me.admin ? item('/admin', '<path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/>', 'Admin') : '') + '</div>' +
         '<div class="pms">' +
-        item('lite', '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>', 'Reduce effects', '<i class="sw' + (lite ? ' on' : '') + '"></i>') +
         item('keys', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>', 'Keyboard shortcuts', '<kbd>?</kbd>') +
         item('tour', '<path d="M5 4v16M5 5h11l-2 4 2 4H5"/>', 'Welcome tour') +
         item('/help', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.8.6-1.5 1-1.5 2M12 17h.01"/>', 'Help and rules') + '</div>' +
@@ -428,7 +425,6 @@
     pm.onclick = async function (e) {
       e.stopPropagation();
       var b = e.target.closest('.pmi'); if (!b) return; var a = b.dataset.act;
-      if (a === 'lite') { setLite(!document.body.classList.contains('lite')); build(); var again = pm.querySelector('[data-act=lite]'); if (again) again.focus({ preventScroll: true }); return; }
       close();
       if (a.indexOf('ext:') === 0) { window.open(a.slice(4), '_blank', 'noopener'); return; }
       if (a === 'keys') return shortcuts();
@@ -452,8 +448,7 @@
     if (emUrl === null) api('GET', '/api/platform').then(function (p) { emUrl = /^https:\/\//.test(p.emeraldUrl || '') ? p.emeraldUrl : ''; }).catch(function () { emUrl = ''; });
   }
   // ---------- display preference, welcome tour, shortcuts, crash toasts ----------
-  function setLite(on) { document.body.classList.toggle('lite', !!on); try { localStorage.setItem('lite', on ? '1' : '0'); } catch (e) {} }
-  try { if (localStorage.getItem('lite') === '1') document.body.classList.add('lite'); } catch (e) {}
+  try { localStorage.removeItem('lite'); } catch (e) {}
   function modal(html) {
     var el = document.createElement('div'); el.className = 'pal'; el.innerHTML = '<div class="palbox mod" role="dialog">' + html + '</div>';
     document.body.appendChild(el); function close() { el.remove(); document.removeEventListener('keydown', esc2); }
