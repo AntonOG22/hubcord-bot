@@ -38,6 +38,15 @@
     e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     history.replaceState(null, '', a.getAttribute('href'));
   });
+  $('#side').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var act = b.dataset.act; $('#side').classList.remove('open');
+    if (act === 'search') return palette();
+    if (act === 'keys') return shortcuts();
+    if (act === 'tour') return tour();
+    if (act === 'tokens') return go('/account');
+    if (act === 'ai') return go(bots.length ? '/' + bots[0].slug + '#ai' : '/new');
+  });
   window.addEventListener('popstate', function () { if (!location.pathname.replace(/\/+$/, '') && !$('#landing').classList.contains('hidden')) return; route(); });
   $('#menu').onclick = function () { $('#side').classList.toggle('open'); };
 
@@ -58,14 +67,21 @@
     try { bots = await api('GET', '/api/bots'); } catch (e) { bots = []; }
     sidebar();
     var page = { dashboard: pgDash, new: pgNew, activity: pgActivity, admin: pgAdmin, account: pgAccount, help: pgHelp }[seg];
-    $$('.nv[data-r]').forEach(function (n) { n.classList.toggle('on', n.dataset.r === seg || (!page && n.dataset.r === 'dashboard')); });
     if (page) { $('#crumb').innerHTML = '<b>' + esc({ dashboard: 'My bots', new: 'New bot', activity: 'Activity', admin: 'Admin', account: 'Account', help: 'Help and rules' }[seg]) + '</b>'; return page(); }
     var bot = bots.filter(function (b) { return b.slug === seg; })[0];
     if (!bot) return notFound();
     $('#crumb').innerHTML = '<a href="/dashboard" data-nav style="color:var(--dim)">My bots</a> / <b>' + esc(bot.name) + '</b>';
     pgBot(bot, location.hash.slice(1));
   }
-  function sidebar() { $('#ncnt').textContent = bots.length; $('#uB').textContent = bots.length + ' / 3'; $('#uBb').style.width = (bots.length / 3 * 100) + '%'; }
+  var DOT = { running: '#3ecf8e', starting: '#ffd166', installing: '#ffd166', queued: '#ffd166', crashed: '#ff6b6b', error: '#ff6b6b' };
+  function sidebar() {
+    var box = $('#sbBots');
+    if (box) {
+      box.innerHTML = bots.length ? bots.map(function (b) { return '<a class="nv sub" href="/' + esc(b.slug) + '" data-nav data-r="' + esc(b.slug) + '"><i class="sd" style="background:' + (DOT[b.status] || '#566159') + '"></i><span>' + esc(b.name) + '</span></a>'; }).join('') : '<p class="sbn">No bots yet.</p>';
+      var seg = location.pathname.split('/')[1] || '';
+      $$('.nv[data-r]').forEach(function (n) { n.classList.toggle('on', n.dataset.r === seg || (!seg && n.dataset.r === 'dashboard')); });
+    }
+    $('#ncnt').textContent = bots.length; $('#uB').textContent = bots.length + ' / 3'; $('#uBb').style.width = (bots.length / 3 * 100) + '%'; }
   function notFound() { $('#view').innerHTML = '<div class="empty">This page does not exist, or it is not your bot.<br /><br /><a class="btn btn-g sm" href="/dashboard" data-nav>Back to my bots</a></div>'; $('#crumb').innerHTML = '<b>Not found</b>'; }
 
   // ---------- landing ----------

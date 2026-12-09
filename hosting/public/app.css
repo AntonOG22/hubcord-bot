@@ -48,7 +48,7 @@ footer.f{text-align:center;padding:28px 22px 46px;color:var(--mut);font-size:.84
 #app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
 .side{position:sticky;top:0;height:100vh;padding:18px 14px;background:rgba(8,12,10,.92);border-right:1px solid var(--bd);display:flex;flex-direction:column;gap:4px}
 .side .brand{padding:4px 8px 16px}
-.nv{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;color:var(--dim);font-weight:600;font-size:.9rem;cursor:pointer;border:0;background:none;width:100%;text-align:left}.nv:hover{background:rgba(255,255,255,.05);color:#fff}.nv.on{background:rgba(62,207,142,.12);color:var(--ac2)}
+.nv{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;color:var(--dim);font-weight:600;font-size:.9rem;cursor:pointer;border:0;background:none;width:100%;text-align:left}.nv:hover{background:rgba(255,255,255,.05);color:#fff}.nv.on{background:rgba(255,255,255,.09);color:#fff}
 .nv .cnt{margin-left:auto;font-size:.72rem;padding:1px 8px;border-radius:99px;background:rgba(255,255,255,.07)}
 .side .lbl{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#566159;margin:14px 12px 4px}
 .usage{margin-top:auto;padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--bd);font-size:.8rem}.usage b{font-family:Manrope}.bar{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0 10px}.bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#2fc486,#7af0c0);transition:width .5s}
@@ -108,7 +108,7 @@ select.in{appearance:none}label.l{display:block;font-size:.7rem;letter-spacing:.
 .url{font:500 .82rem 'JetBrains Mono',monospace;color:var(--ac2);word-break:break-all}
 .banner{padding:12px 16px;border-radius:14px;background:rgba(240,177,50,.08);border:1px solid rgba(240,177,50,.3);color:#f3d58a;font-size:.88rem;margin-bottom:16px}
 #boot{position:fixed;inset:0;display:grid;place-items:center;z-index:100;background:var(--bg)}#boot img{width:56px;animation:pulse2 1.4s ease-in-out infinite}@keyframes pulse2{50%{transform:scale(1.12);opacity:.7}}
-a.nv,a.bot,a.brand{text-decoration:none;color:inherit}a.nv{color:var(--dim)}a.nv:hover{color:#fff}a.nv.on{color:var(--ac2)}
+a.nv,a.bot,a.brand{text-decoration:none;color:inherit}a.nv{color:var(--dim)}a.nv:hover{color:#fff}a.nv.on{color:#fff}
 .hero,.s .head{position:relative}
 
 #dot-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
@@ -164,7 +164,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
 .btn-p{position:relative;overflow:hidden}.btn-p::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-130%);transition:transform .7s var(--ease);pointer-events:none}.btn-p:hover::after{transform:translateX(130%)}
 .btn:disabled{opacity:.55;pointer-events:none}
 a.nv,.nv{transition:transform .2s var(--ease),color .2s,background .25s}a.nv:hover{transform:translateX(3px)}
-a.nv.on{box-shadow:inset 3px 0 0 var(--ac)}
+
 .tabs button{transition:color .2s,background .25s,transform .2s}.tabs button:active{transform:scale(.96)}
 .toast{transition:opacity .3s,transform .45s cubic-bezier(.34,1.56,.64,1)!important}
 .free .big{border:1px solid transparent!important;background:linear-gradient(145deg,#0f1b15,#0b110e) padding-box,conic-gradient(from var(--a),rgba(62,207,142,.12),#7af0c0 18%,rgba(62,207,142,.12) 45%,rgba(62,207,142,.12) 70%,#3be0d2 88%,rgba(62,207,142,.12)) border-box!important;animation:spin 9s linear infinite}
@@ -263,3 +263,13 @@ body.lite .pm{transition:none}
 /* reveal: starts 700px before an element reaches the screen and is quick, so nothing pops in while scrolling */
 .rv{transform:translateY(14px);transition:opacity .35s ease,transform .45s var(--ease);transition-delay:var(--d,0ms)}
 .s{scroll-margin-top:96px}
+
+/* sidebar v2: neutral selected state, more sections */
+.side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.nv .ico{opacity:.8}.nv.on .ico{opacity:1}
+.nv.sub{padding:7px 12px 7px 14px;font-size:.84rem}.nv.sub span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv .sd{width:8px;height:8px;border-radius:50%;flex:none;margin:0 3px}
+.nk{margin-left:auto;font:500 .66rem 'JetBrains Mono',monospace;padding:1px 6px;border-radius:5px;border:1px solid var(--bd);color:var(--mut)}
+.sbn{margin:2px 12px 0;color:var(--mut);font-size:.8rem}
+.side .usage{flex:none;margin-top:auto}
+button.nv{font:600 .9rem Inter,system-ui,sans-serif;color:var(--dim)}button.nv:hover{color:#fff}

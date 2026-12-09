@@ -9,7 +9,7 @@
 <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/fonts.css?v=1" />
 <link rel="icon" href="/favicon.png" />
-<link rel="stylesheet" href="/app.css?v=17" />
+<link rel="stylesheet" href="/app.css?v=18" />
 </head>
 <body>
 <div id="boot"><img src="/logo-s.png" alt="" /></div>
@@ -84,14 +84,27 @@
 <div id="app" class="hidden">
 <aside class="side" id="side">
 <a class="brand" href="/" data-nav><img src="/logo-s.png" alt="" />Emerald <small>Hosting</small></a>
+<div class="lbl">Main</div>
 <a class="nv" href="/dashboard" data-nav data-r="dashboard"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>My bots<span class="cnt" id="ncnt">0</span></a>
 <a class="nv" href="/new" data-nav data-r="new"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>New bot</a>
 <a class="nv" href="/activity" data-nav data-r="activity"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity</a>
 <a class="nv hidden" href="/admin" data-nav data-r="admin" id="navAdmin"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3z"/></svg>Admin</a>
-<div class="lbl">Account</div>
+<div class="lbl">Your bots</div>
+<div id="sbBots"></div>
+<div class="lbl">Tools</div>
+<button type="button" class="nv" data-act="search"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search <kbd class="nk">Ctrl K</kbd></button>
+<button type="button" class="nv" data-act="ai"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15z"/></svg>AI helper</button>
+<a class="nv" href="/new" data-nav><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg>Starter templates</a>
+<button type="button" class="nv" data-act="tokens"><svg class="ico" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>API tokens</button>
+<div class="lbl">Learn</div>
+<a class="nv" href="/help" data-nav data-r="help"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.8.6-1.5 1-1.5 2M12 17h.01"/></svg>Help and rules</a>
+<a class="nv" href="/ai-guide.md" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>Guide for other AIs</a>
+<button type="button" class="nv" data-act="keys"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg>Keyboard shortcuts</button>
+<button type="button" class="nv" data-act="tour"><svg class="ico" viewBox="0 0 24 24"><path d="M5 4v16M5 5h11l-2 4 2 4H5"/></svg>Welcome tour</button>
+<div class="lbl">Account and community</div>
 <a class="nv" href="/account" data-nav data-r="account"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>Account</a>
 <a class="nv hidden" href="#" data-em target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/></svg>Emerald Bot</a>
-<a class="nv" href="/help" data-nav data-r="help"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.8.6-1.5 1-1.5 2M12 17h.01"/></svg>Help and rules</a>
+<a class="nv" href="https://discord.com/users/1496498092004868279" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>Contact the developer</a>
 <div class="usage"><span class="free-tag">FREE</span><div>Bots <b id="uB">0 / 3</b></div><div class="bar"><i id="uBb" style="width:0"></i></div></div>
 </aside>
 <div class="main">
@@ -100,7 +113,7 @@
 </div></div>
 <div class="toast" id="toast"></div>
 <script src="/dots.js?v=3"></script>
-<script src="/app.js?v=10"></script>
+<script src="/app.js?v=11"></script>
 <script src="/fx.js?v=5"></script>
 <script src="/devcard.js?v=2"></script>
 </body>
