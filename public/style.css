@@ -2551,3 +2551,4 @@ body.vip-theme .tab-strip {
 .vip-button:hover {
   background: rgba(223, 174, 77, 0.3);
 }
+.discord-login-btn svg.dci { width:1.2em; height:1.2em; fill:currentColor; flex:none; }
