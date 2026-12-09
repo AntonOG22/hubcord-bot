@@ -74,8 +74,9 @@ async function loadUser(id) {
   return u;
 }
 // per-account limits: the defaults, raised only by what the admin stored for that account (never taken from the request)
-const QUOTA_DEFAULT = { bots: 3, mem: 128, disk: 150, img: 8 };
+const QUOTA_DEFAULT = { bots: 3, mem: 350, disk: 150, img: 8 };
 const quotaOf = (u) => { const q = (u && u.quota) || {}; const o = { ...QUOTA_DEFAULT }; for (const k of Object.keys(o)) if (Number.isInteger(q[k]) && q[k] >= o[k]) o[k] = q[k]; return o; };
+const BOT_MEM_DEFAULT = 300, BOT_MEM_MIN = 64;
 const QUOTA_MAX = { bots: 20, mem: 400, disk: 2000, img: 200 };
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const IP_KEY = crypto.createHmac('sha256', process.env.ENC_KEY || 'dev').update('ip-hash').digest();
@@ -119,7 +120,7 @@ const loadBot = wrap(async (req, res, next) => {
   req.bot = bot;
   next();
 });
-const pub = (b) => ({ dash_enabled: !!b.dash_enabled, dash_access: b.dash_access || 'login', dash_allow: Array.isArray(b.dash_allow) ? b.dash_allow : [], dash_admin_off: !!b.dash_admin_off, auto_restart: b.auto_restart !== false, notify_dm: !!b.notify_dm, has_webhook: !!b.webhook_enc, id: b.id, name: b.name, slug: b.slug, runtime: b.runtime, start_cmd: b.start_cmd, source: b.source, repo: b.repo, desired: b.desired, status: b.status, restarts: b.restarts, last_exit: b.last_exit, created_at: b.created_at });
+const pub = (b) => ({ mem_mb: b.mem_mb || 300, dash_enabled: !!b.dash_enabled, dash_access: b.dash_access || 'login', dash_allow: Array.isArray(b.dash_allow) ? b.dash_allow : [], dash_admin_off: !!b.dash_admin_off, auto_restart: b.auto_restart !== false, notify_dm: !!b.notify_dm, has_webhook: !!b.webhook_enc, id: b.id, name: b.name, slug: b.slug, runtime: b.runtime, start_cmd: b.start_cmd, source: b.source, repo: b.repo, desired: b.desired, status: b.status, restarts: b.restarts, last_exit: b.last_exit, created_at: b.created_at });
 const audit = (actor, bot_id, action, detail) => db('h_audit_add', { actor, bot_id, action, detail }).catch(() => {});
 const runner = (method, p, body, ms) => signedFetch(RUNNER_URL, RUNNER_SECRET, method, p, body, ms);
 const nodes = require('./lib/nodes')({ RUNNER_URL, RUNNER_SECRET, audit, log: (m) => console.log('[nodes] ' + m) });
@@ -161,13 +162,13 @@ app.get('/api/me', wrap(async (req, res) => {
   if (!req.session?.uid) return res.status(401).json({ error: 'login_required' });
   const u = await loadUser(req.session.uid);
   if (!u || u.banned) { req.session = null; return res.status(401).json({ error: 'login_required' }); }
-  res.json({ id: u.id, username: u.username, avatar: u.avatar, admin: ADMINS.has(u.id), terms_ok: (u.terms_v || 0) >= legal.TERMS_V, terms_v: legal.TERMS_V, limits: (() => { const q = quotaOf(u); return { bots: q.bots, memoryMb: Math.max(q.mem, Number(process.env.BOT_MEM_MB) || 128), diskMb: q.disk, imgMb: q.img }; })() });
+  res.json({ id: u.id, username: u.username, avatar: u.avatar, admin: ADMINS.has(u.id), terms_ok: (u.terms_v || 0) >= legal.TERMS_V, terms_v: legal.TERMS_V, limits: (() => { const q = quotaOf(u); return { bots: q.bots, memoryMb: q.mem, botDefaultMb: BOT_MEM_DEFAULT, diskMb: q.disk, imgMb: q.img }; })() });
 }));
 let platCache = { t: 0, v: null };
 app.get('/api/platform', wrap(async (req, res) => {
   if (Date.now() - platCache.t > 5000) {
     let v = { available: false };
-    const cap = nodes.capacity(); v = { available: cap.available, slots: cap.slots, running: cap.running, freeMb: cap.freeMb, moreFit: cap.moreFit };
+    const cap = nodes.capacity(); v = { available: cap.available, slots: cap.slots, running: cap.running, freeMb: cap.freeMb, moreFit: cap.moreFit, servers: cap.servers, freeServers: cap.freeServers };
     platCache = { t: Date.now(), v };
   }
   res.json({ ...platCache.v, dmAvailable: !!EMERALD_BOT_TOKEN, emeraldUrl: EMERALD_URL });
@@ -249,6 +250,15 @@ app.patch('/api/bots/:id', requireUser, limitWrite, loadBot, wrap(async (req, re
   if (b.runtime !== undefined && !['node', 'python'].includes(b.runtime)) return res.status(400).json({ error: 'Bad runtime.' });
   if (!validStart(runtime, start)) return res.status(400).json({ error: 'That start command is not allowed for this runtime.' });
   patch.runtime = runtime; patch.start_cmd = start;
+  if (b.mem_mb !== undefined) {
+    const m = Number(b.mem_mb), q = quotaOf(await loadUser(req.user.id));
+    if (!Number.isInteger(m) || m < BOT_MEM_MIN || m > q.mem) return res.status(400).json({ error: `Memory must be between ${BOT_MEM_MIN} and ${q.mem} MB (your account total).` });
+    if (cur.desired === 'running') {
+      const others = (await db('h_bots_list', { owner: req.user.id })).filter((x) => x.id !== cur.id && x.desired === 'running').reduce((a, x) => a + (x.mem_mb || BOT_MEM_DEFAULT), 0);
+      if (others + m > q.mem) return res.status(409).json({ error: `Your other running bots already use ${others} MB of your ${q.mem} MB. This bot can have at most ${Math.max(0, q.mem - others)} MB while they run.` });
+    }
+    patch.mem_mb = m;
+  }
   if (b.auto_restart !== undefined) patch.auto_restart = !!b.auto_restart;
   if (b.notify_dm !== undefined) patch.notify_dm = !!b.notify_dm;
   if (b.dash_enabled !== undefined) patch.dash_enabled = !!b.dash_enabled;
@@ -293,6 +303,12 @@ async function moderate(user, botRow) {
 async function doPower(user, botRow, action) {
   if (action !== 'stop' && !(await db('h_files_list', { bot_id: botRow.id })).length) throw Object.assign(new Error('Add some files first.'), { status: 400 });
   if (action !== 'stop' && !ADMINS.has(String(user.id))) await moderate(user, botRow);
+  if (action !== 'stop') {
+    const mine = await db('h_bots_list', { owner: user.id }), q = quotaOf(await loadUser(user.id));
+    const others = mine.filter((x) => x.id !== botRow.id && x.desired === 'running').reduce((a, x) => a + (x.mem_mb || BOT_MEM_DEFAULT), 0), my = (mine.find((x) => x.id === botRow.id) || botRow).mem_mb || BOT_MEM_DEFAULT;
+    if (others + my > q.mem) throw Object.assign(new Error(`Not enough memory in your account: you have ${q.mem} MB in total, your other running bots use ${others} MB and this bot needs ${my} MB. Lower its memory in Settings or stop another bot first.`), { status: 409 });
+    if (!(await nodes.userNode(user.id, false))) throw Object.assign(new Error('All servers are in use right now. Every account gets its own server, so please try again a bit later.'), { status: 503 });
+  }
   const bot = await db('h_bot_desired', { id: botRow.id, owner: user.id, desired: action === 'stop' ? 'stopped' : 'running', bump: action === 'restart' });
   audit(user.id, bot.id, 'bot_' + action, bot.name);
   if (action !== 'stop') await nodes.scheduleNow();

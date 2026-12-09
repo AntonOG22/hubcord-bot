@@ -9,7 +9,6 @@ const HELLO_TTL = 70000;        // a worker that has not said hello for this lon
 const DOWN_REASSIGN_MS = 120000; // bots on a node that has been down this long are moved
 const KEEPALIVE_MS = 240000;    // free workers sleep after 15 minutes without a request; one small request every 4 minutes keeps them awake
 const INFO_FRESH_MS = 45000;    // load figures a worker sent with its hello are used as long as they are this fresh
-const QUEUE_REASSIGN_MS = 45000; // a bot queued this long on a full node moves to a node that has room
 const URL_OK = (u, suffix) => { try { const x = new URL(u); if (process.env.NODE_ALLOW_INSECURE === '1' && x.protocol === 'http:' && x.hostname === '127.0.0.1') return true; return x.protocol === 'https:' && !x.port && !x.username && (x.hostname === suffix.replace(/^\./, '') || x.hostname.endsWith(suffix)) && x.pathname === '/'; } catch { return false; } };
 
 module.exports = function createNodes(o) {
@@ -60,55 +59,38 @@ module.exports = function createNodes(o) {
     }));
   }
 
-  function pick(exclude, needMb) {
-    let best = null, bestScore = -Infinity;
-    for (const n of nodes.values()) {
-      if (!n.up || !n.info || n.id === exclude) continue;
-      if (needMb && (n.info.freeMb || 0) < needMb) continue; // a bot with a bigger memory quota needs a node with that much room
-      const room = (n.info.moreFit || 0) - n.pending;
-      // spread evenly: the node with the most remaining room wins, ties go to the one with more free memory
-      const score = room * 1e6 + (n.info.freeMb || 0) - (n.info.running || 0);
-      if (score > bestScore) { best = n; bestScore = score; }
-    }
-    return best;
+  // One account per server: the server of an account is kept in the database (h_users.node) and handed out atomically.
+  async function userNode(owner, reassign) {
+    const cand = [...nodes.values()].filter((n) => n.id !== 'main' && n.up && n.info).map((n) => n.id);
+    try { const id = await db('h_assign_node', { owner: String(owner), candidates: cand, reassign: !!reassign }); return id && nodes.has(id) ? id : null; } catch (e) { log('assign: ' + (e.message || e)); return null; }
   }
 
-  async function place(botId, needMb) {
-    const n = pick(undefined, needMb);
-    if (!n) return null;
-    n.pending++;
-    assign.set(botId, n.id);
-    await db('h_bot_node', { id: botId, node: n.id }).catch(() => {});
-    call(n.id, 'POST', '/nudge', {}, 4000).catch(() => {});
-    return n.id;
+  async function place(botId, owner) {
+    const id = await userNode(owner, false);
+    if (!id) return null;
+    const n = nodes.get(id); if (n) n.pending++;
+    assign.set(botId, id);
+    await db('h_bot_node', { id: botId, node: id }).catch(() => {});
+    call(id, 'POST', '/nudge', {}, 4000).catch(() => {});
+    return id;
   }
-
-  // memory a bot needs beyond the default share (only bots with an admin-granted quota)
-  const extraMb = (b) => { const m = Number(b.quota && b.quota.mem); return m > 128 ? m + 20 : 0; };
 
   // bots that want to run and have no node yet get one; bots stuck on a dead or full node are moved
   async function schedule(list) {
     lastList = list;
-    const now = Date.now(), ids = new Set(list.map((b) => b.id));
+    const now = Date.now(), ids = new Set(list.map((b) => b.id)), moved = new Set();
     for (const id of assign.keys()) if (!ids.has(id)) assign.delete(id);
-    for (const [id] of queuedSince) if (!ids.has(id)) queuedSince.delete(id);
     for (const b of list) {
-      if (b.node) assign.set(b.id, b.node); else assign.delete(b.id);
-      const cur = b.node || null;
-      if (!cur) { await place(b.id, extraMb(b)); continue; }
+      let cur = b.node || null;
+      if (cur === 'main') { await db('h_bot_node', { id: b.id, node: '' }).catch(() => {}); cur = null; } // the main service only runs the panel, never bots
+      if (cur) assign.set(b.id, cur); else assign.delete(b.id);
+      if (!cur) { await place(b.id, b.owner); continue; }
       const n = nodes.get(cur);
       if (!n) { await db('h_bot_node', { id: b.id, node: '' }).catch(() => {}); assign.delete(b.id); continue; }
-      if (!n.up && n.downSince && now - n.downSince > DOWN_REASSIGN_MS && [...nodes.values()].some((x) => x.up && x.id !== cur)) {
-        await db('h_bot_node', { id: b.id, node: '' }).catch(() => {}); assign.delete(b.id); audit && audit('system', b.id, 'node_moved', `${cur} down`);
-        continue;
+      if (!n.up && n.downSince && now - n.downSince > DOWN_REASSIGN_MS) {
+        if (!moved.has(b.owner)) { const nn = await userNode(b.owner, true); if (nn) moved.add(b.owner); }
+        if (moved.has(b.owner)) { await db('h_bot_node', { id: b.id, node: '' }).catch(() => {}); assign.delete(b.id); audit && audit('system', b.id, 'node_moved', `${cur} down`); }
       }
-      if (b.status === 'queued') {
-        if (!queuedSince.has(b.id)) queuedSince.set(b.id, now);
-        else if (now - queuedSince.get(b.id) > QUEUE_REASSIGN_MS) {
-          const other = pick(cur, extraMb(b));
-          if (other && (other.info.moreFit || 0) - other.pending > 0) { queuedSince.delete(b.id); await db('h_bot_node', { id: b.id, node: '' }).catch(() => {}); assign.delete(b.id); log(`bot ${b.id} moves from full ${cur} to ${other.id}`); }
-        }
-      } else queuedSince.delete(b.id);
     }
   }
 
@@ -133,12 +115,12 @@ module.exports = function createNodes(o) {
     }
   }
   const capacity = () => {
-    let slots = 0, running = 0, freeMb = 0, moreFit = 0, up = 0;
-    for (const n of nodes.values()) if (n.up && n.info) { up++; slots += n.info.max || 0; running += n.info.running || 0; freeMb += n.info.freeMb || 0; moreFit += n.info.moreFit || 0; }
-    return { available: up > 0, slots, running, freeMb, moreFit, nodes: up };
+    let slots = 0, running = 0, freeMb = 0, moreFit = 0, up = 0, freeServers = 0;
+    for (const n of nodes.values()) if (n.id !== 'main' && n.up && n.info) { up++; if (!n.info.running && !n.pending) freeServers++; slots += n.info.max || 0; running += n.info.running || 0; freeMb += n.info.freeMb || 0; moreFit += n.info.moreFit || 0; }
+    return { available: up > 0, slots, running, freeMb, moreFit, nodes: up, servers: up, freeServers };
   };
   const nudgeAll = () => { for (const n of nodes.values()) if (n.up || n.id === 'main') call(n.id, 'POST', '/nudge', {}, 4000).catch(() => {}); };
   const nudgeBot = (bot) => call(nodeOf(bot), 'POST', '/nudge', {}, 4000).catch(() => {});
 
-  return { scheduleNow, hello, call, callBot, target, nodeOf, place, tick, snapshot, pingAll, capacity, nudgeAll, nudgeBot, secretFor, validId, start() { tick(); setInterval(tick, 8000); }, assignCache: assign };
+  return { scheduleNow, hello, call, callBot, target, nodeOf, place, userNode, tick, snapshot, pingAll, capacity, nudgeAll, nudgeBot, secretFor, validId, start() { tick(); setInterval(tick, 8000); }, assignCache: assign };
 };

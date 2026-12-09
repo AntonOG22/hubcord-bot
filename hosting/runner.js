@@ -34,7 +34,8 @@ const clampInt = (v, lo, hi, dflt) => { const n = Math.floor(Number(v)); return 
 const memOf = (b) => (b && b.mem) || MEM_MB;
 const hardOf = (b) => memOf(b) + (HARD_MEM_MB - MEM_MB);
 const diskOf = (b) => (b && b.disk) || DISK_MB;
-function applyQuota(b, q) { q = q && typeof q === 'object' ? q : {}; b.mem = clampInt(q.mem, MEM_MB, MAX_Q_MEM, MEM_MB); b.disk = clampInt(q.disk, DISK_MB, MAX_Q_DISK, DISK_MB); }
+// d = the bot's entry from the panel: d.mem is the memory the owner gave this bot, d.quota.disk the account's disk limit
+function applyQuota(b, d) { d = d && typeof d === 'object' ? d : {}; const q = d.quota && typeof d.quota === 'object' ? d.quota : {}; b.mem = clampInt(d.mem, 64, MAX_Q_MEM, 300); b.disk = clampInt(q.disk, DISK_MB, MAX_Q_DISK, DISK_MB); }
 const CPU_LIMIT = Number(process.env.BOT_CPU) || 0.8;   // average share of one core, sustained
 const UID_BASE = Number(process.env.UID_BASE) || 20000;
 const INSTALL_TIMEOUT_MS = 180000;
@@ -330,24 +331,24 @@ async function reconcile() {
     for (const id of [...bots.keys()]) if (!want.has(id)) await stopBot(id);
     for (const d of desired) {
       let b = bots.get(d.id);
-      if (b) applyQuota(b, d.quota);
+      if (b) applyQuota(b, d);
       if (b && b.rev !== undefined && b.rev !== d.rev && b.slot.id === d.id && b.state !== 'queued') { log(`rev changed for ${d.id}: ${b.rev} -> ${d.rev}, restarting`); await stopBot(d.id); await new Promise((r) => setTimeout(r, 300)); b = null; }
       if (b && b.state !== 'queued') continue;
       const slot = allocSlot();
       const mb = memBudget();
-      const dq = { mem: clampInt((d.quota || {}).mem, MEM_MB, MAX_Q_MEM, MEM_MB) };
+      const dq = { mem: clampInt(d.mem, 64, MAX_Q_MEM, 300) };
       const need = Math.max(Math.min(dq.mem, seenMb.get(d.id) || DEFAULT_BOT_MB), INSTALL_NEED_MB);
       const fits = mb.free >= need && mb.installing === 0;
       if (!slot || !fits) {
         if (!b) {
-          b = newBot(d.id, null); b.state = 'queued'; applyQuota(b, d.quota); bots.set(d.id, b);
+          b = newBot(d.id, null); b.state = 'queued'; applyQuota(b, d); bots.set(d.id, b);
           pushLog(b, 'sys', !slot ? 'Waiting for a free slot on the platform…' : 'Waiting for free memory on the platform. Your bot starts by itself as soon as another bot stops or needs less memory.');
           await report(b, 'queued');
         }
         continue;
       }
       if (!b) { b = newBot(d.id, slot); bots.set(d.id, b); } else b.slot = slot;
-      applyQuota(b, d.quota);
+      applyQuota(b, d);
       slot.id = d.id;
       launch(b).catch((e) => { log('launch error', e.message); release(b); });
     }
