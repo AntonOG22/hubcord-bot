@@ -6,6 +6,7 @@ const express = require('express');
 const helmet = require('helmet');
 const cookieSession = require('cookie-session');
 const rateLimit = require('express-rate-limit');
+const { autofix } = require('./lib/autofix');
 const { db, encrypt, decrypt, signedFetch, verifySigned, validEnvKey, validPath, validStart } = require('./lib/common');
 const { zipToFiles } = require('./lib/zip');
 const { makeZip } = require('./lib/zipwrite');
@@ -460,6 +461,22 @@ app.put('/api/bots/:id/env', requireUser, limitWrite, loadBot, wrap(async (req, 
   await db('h_env_put', { bot_id: req.bot.id, items: [...out].map(([key, value_enc]) => ({ key, value_enc })) });
   audit(req.user.id, req.bot.id, 'env_updated', `${out.size} variables`);
   res.json({ ok: true, count: out.size });
+}));
+
+// ---------- rule-based auto-fix (no AI): checks the code, proposes verified fixes, applies on request ----------
+const limitFix = rateLimit({ windowMs: 60000, limit: 12, keyGenerator: (r) => r.session?.uid || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'Slow down a little.' } });
+app.post('/api/bots/:id/autofix', requireUser, limitFix, loadBot, wrap(async (req, res) => {
+  const files = await db('h_files_get', { bot_id: req.bot.id });
+  let logText = '';
+  try { const r = await runner('GET', `/bots/${req.bot.id}/logs?after=0`, undefined, 6000); logText = r.lines.slice(-80).map((l) => l.m).join('\n'); } catch {}
+  const r = await autofix(files, req.bot.runtime, logText);
+  const out = r.fixes.filter((f) => validPath(f.path) && typeof f.content === 'string' && f.content.length <= 500000);
+  if ((req.body || {}).apply === true) {
+    for (const f of out) await db('h_file_put', { bot_id: req.bot.id, path: f.path, content: f.content });
+    audit(req.user.id, req.bot.id, 'autofix', out.map((f) => f.path).join(',').slice(0, 200));
+    dash.invalidate(req.bot.slug);
+  }
+  res.json({ applied: (req.body || {}).apply === true && out.length > 0, fixes: out.map((f) => ({ path: f.path, notes: f.notes })), notes: r.notes });
 }));
 
 // ---------- live logs / stats (proxied to the runner) ----------

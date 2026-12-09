@@ -121,6 +121,7 @@ function pushLog(b, s, m) { b.seq++; b.logs.push({ n: b.seq, t: Date.now(), s, m
 // ---------- panel communication ----------
 const panel = (method, p, body) => signedFetch(PANEL_URL, SECRET, method, p, body, 15000);
 async function report(b, status, lastExit) {
+  if (b.stopping && status !== 'stopped') return; // a stop request wins over late status updates
   b.state = status; b.pending = { status, lastExit: lastExit || null }; // kept until the panel confirms; resent by the watchdog if it did not arrive
   for (let i = 0; i < 2; i++) { try { await panel('POST', '/internal/status', { id: b.id, status, last_exit: lastExit || null, restarts: b.restarts }); if (b.pending && b.pending.status === status) b.pending = null; return; } catch {} }
 }
@@ -207,16 +208,19 @@ async function install(b) {
 function allocSlot() { return slots.find((s) => !s.id); }
 
 async function launch(b) {
-  b.stopping = false; b.killReason = null; b.cpuHigh = 0; b.overSince = 0; b.lockIt = false;
+  b.stopping = false; b.killReason = null; b.cpuHigh = 0; b.overSince = 0; b.lockIt = false; b.launching = true;
   await report(b, 'installing');
+  if (b.stopping) return release(b);
   const bundle = await panel('GET', `/internal/bundle/${b.id}`).catch(() => null);
-  if (!bundle) { release(b); return; }
+  if (!bundle || b.stopping) { release(b); return; }
   b.autoRestart = bundle.auto_restart !== false; b.rev = bundle.rev; b.runtime = bundle.runtime; b.env = bundle.env; b.platform = bundle.platform || {}; b.slug = bundle.slug;
   if (!validStart(bundle.runtime, bundle.start_cmd)) { addLog(b, 'sys', 'Start command rejected.'); await report(b, 'error', 'Invalid start command'); release(b); return; }
   await writeFiles(b, bundle.files);
+  if (b.stopping) return release(b);
   b.logs = []; b.seq = b.seq || 0;
   pushLog(b, 'sys', `Deploying revision ${b.rev}…`);
   if (!(await install(b))) { if (!b.stopping) { await report(b, 'error', b.killReason || 'Dependency install failed'); } release(b); return; }
+  if (b.stopping) return release(b);
   await startProcess(b, bundle.start_cmd);
 }
 
@@ -226,9 +230,10 @@ async function startProcess(b, startCmd) {
   const { cmd, args } = resolveCmd(b.runtime, startCmd);
   b.phase = 'run';
   await report(b, 'starting');
+  if (b.stopping) return release(b);
   pushLog(b, 'sys', `Starting: ${startCmd}`);
   const child = run(b, cmd, args, false);
-  b.child = child; b.startedAt = Date.now();
+  b.child = child; b.startedAt = Date.now(); b.launching = false;
   const confirm = setTimeout(() => { if (b.child === child && !b.stopping) report(b, 'running'); }, 6000);
   child.on('close', async (code, signal) => {
     clearTimeout(confirm);
@@ -272,7 +277,7 @@ async function stopBot(id) {
   if (b.timer) { clearTimeout(b.timer); b.timer = null; }
   if (b.state === 'queued') { bots.delete(id); report(b, 'stopped').catch(() => {}); return; }
   killBot(b);
-  if (!b.child) { await waitGone(b); release(b); }
+  if (!b.child && !b.launching) { await waitGone(b); release(b); } // a bot that is still launching releases itself at its next checkpoint
 }
 
 // ---------- reconcile with the panel (desired state lives in the database) ----------

@@ -169,12 +169,28 @@
     $('#tab').innerHTML = '<div class="panel" id="todo" style="margin-bottom:14px;display:none"></div>' +
       '<div class="gs"><div class="g"><span>State</span><b id="gS">–</b></div><div class="g"><span>Memory</span><b id="gM">–</b><div id="sM"></div></div><div class="g"><span>CPU · Uptime</span><b id="gC">–</b><div id="sC"></div></div></div>' +
       '<div class="hint hidden" id="hint"></div>' +
-      '<div class="ctools"><input class="in" id="cF" placeholder="Filter the output…" autocomplete="off" /><label class="chk sm"><input type="checkbox" id="cFol" checked /> Follow</label><button class="btn btn-g sm" id="cCopy">Copy</button><button class="btn btn-g sm" id="cDl">Download</button><button class="btn btn-g sm" id="cClr">Clear view</button></div>' +
+      '<div class="ctools"><input class="in" id="cF" placeholder="Filter the output…" autocomplete="off" /><label class="chk sm"><input type="checkbox" id="cFol" checked /> Follow</label><button class="btn btn-p sm" id="cFix">Auto-fix</button><button class="btn btn-g sm" id="cCopy">Copy</button><button class="btn btn-g sm" id="cDl">Download</button><button class="btn btn-g sm" id="cClr">Clear view</button></div>' +
+      '<div class="panel hidden" id="afx" style="margin-bottom:12px"></div>' +
       '<div class="term" id="term"><div class="ln"><span class="t">Waiting for output…</span></div></div>' +
       '<form class="cin" id="cForm"><span class="pr">&gt;</span><input class="in mono" id="cIn" maxlength="500" autocomplete="off" placeholder="Send a line to your bot\'s standard input (optional)" /><button class="btn btn-g sm" type="submit">Send</button></form>' +
       '<div class="note">The log is kept in memory and cleared when the bot is deployed again. Your bot only receives typed lines if it reads standard input.</div>';
     var after = 0, lines = [], term = $('#term'), hM = [], hC = [], dirty = true, filter = '', envNames = null;
     var HINTS = [[/Cannot find module|ModuleNotFoundError|No module named/i, 'A package is missing. Node: add it to package.json under dependencies. Python: add it to requirements.txt. Then press Restart.'], [/TOKEN_INVALID|invalid token|Improper token|An invalid token/i, 'Discord rejected your token. Open the Environment tab, check that DISCORD_TOKEN is the Bot token (not the client secret), save, then Restart.'], [/Used disallowed intents|PrivilegedIntents|disallowed intents/i, 'Your bot asks for an intent that is switched off. In the Discord Developer Portal open your app, Bot page, and enable the Message Content / Server Members intent, or remove it from your code.'], [/EADDRINUSE|address already in use/i, 'Your bot tries to open a web port that is already used. Use process.env.PORT, and only if you want a web dashboard.'], [/out of memory|heap out of memory|MemoryError|Memory limit/i, 'Your bot uses more memory than allowed. Cache less data, or remove unused libraries.'], [/SyntaxError|IndentationError/i, 'There is a typo in your code. The line above shows the file and line number. Fix it in the Files tab and press Restart.'], [/KeyError|undefined.*DISCORD_TOKEN|environ/i, 'A variable is missing. Add it in the Environment tab, then Restart.'], [/ENOENT|can.t open file|no such file/i, 'A file was not found. Check the start command in Settings and the file name in the Files tab.'], [/Missing Permissions|DiscordAPIError\[50013\]/i, 'The bot lacks a permission on that server. Re-invite it with more permissions (Environment tab has an invite link builder) or raise its role.'], [/Missing Access|DiscordAPIError\[50001\]/i, 'The bot cannot see that channel or server. Check the channel permissions for the bot role.']];
+    $('#cFix').onclick = async function () {
+      var b = this, box = $('#afx'); b.disabled = true; b.textContent = 'Checking…';
+      function show(r, applied) {
+        var h = '<h3>Auto-fix <span class="muted" style="font-weight:400;font-size:12px">· rules, no AI</span></h3>';
+        if (r.fixes.length) h += '<ul class="todo">' + r.fixes.map(function (f) { return '<li class="ok"><i>✓</i><span><b class="mono">' + esc(f.path) + '</b><br>' + f.notes.map(esc).join('<br>') + '</span></li>'; }).join('') + '</ul>';
+        if (r.notes.length) h += '<p class="note">' + r.notes.map(esc).join('<br>') + '</p>';
+        if (!r.fixes.length && !r.notes.length) h += '<p class="note">I checked every JavaScript/Python file, package.json and the missing packages and found nothing to repair. If the bot still misbehaves, look at the console output or use the AI helper.</p>';
+        if (r.fixes.length) h += applied ? '<p class="note">Applied. Restarting your bot…</p>' : '<button class="btn btn-p sm" id="afxGo">Apply these fixes and restart</button> <button class="btn btn-g sm" id="afxNo">Not now</button>';
+        box.innerHTML = h; box.classList.remove('hidden');
+        var go = $('#afxGo'); if (go) go.onclick = async function () { go.disabled = true; try { var r2 = await api('POST', '/api/bots/' + bot.id + '/autofix', { apply: true }); show(r2, true); await api('POST', '/api/bots/' + bot.id + '/power', { action: 'restart' }); toast('Fixes applied, bot restarting'); } catch (e) { toast(e.message || 'Could not apply'); go.disabled = false; } };
+        var no = $('#afxNo'); if (no) no.onclick = function () { box.classList.add('hidden'); };
+      }
+      try { show(await api('POST', '/api/bots/' + bot.id + '/autofix', {}), false); } catch (e) { toast(e.message || 'Check failed'); }
+      b.disabled = false; b.textContent = 'Auto-fix';
+    };
     function hintFor(text) { for (var i = 0; i < HINTS.length; i++) if (HINTS[i][0].test(text)) return HINTS[i][1]; return null; }
     function draw() {
       if (!dirty) return; dirty = false;
