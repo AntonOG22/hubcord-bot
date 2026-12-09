@@ -104,7 +104,11 @@ function memBudget() {
   return { total, base: Math.round(base), committed: Math.round(committed), free: Math.round(free), installing, running };
 }
 function killUid(uid, errs) {
-  for (const p of procs()) if (p.uid === uid) { try { process.kill(p.pid, 'SIGKILL'); } catch (e) { if (errs && e.code !== 'ESRCH') errs.push('uid:' + e.code); } }
+  let denied = false;
+  for (const p of procs()) if (p.uid === uid) { try { process.kill(p.pid, 'SIGKILL'); } catch (e) { if (e.code === 'EPERM') denied = true; else if (e.code !== 'ESRCH' && errs) errs.push('uid:' + e.code); } }
+  // Some hosts (Render) take CAP_KILL away from root. A process may always signal its own uid, so a short helper that runs
+  // as the bot's uid ends every process of that uid ("kill -9 -1" from a non-root user only reaches its own processes).
+  if (denied && uid >= UID_BASE) { try { spawnSync('/bin/bash', ['-c', 'kill -9 -1'], { uid, gid: uid, timeout: 3000, stdio: 'ignore' }); } catch (e) { if (errs) errs.push('helper:' + (e.code || e.message)); } }
 }
 function dirSizeMb(dir) {
   let total = 0;
@@ -165,10 +169,10 @@ function run(b, cmd, args, install) {
 function killBot(b, reason) {
   if (reason && !b.killReason) b.killReason = reason;
   const errs = [];
-  try { if (b.child && b.child.pid) process.kill(-b.child.pid, 'SIGKILL'); } catch (e) { errs.push('group:' + e.code); }
+  try { if (b.child && b.child.pid) process.kill(-b.child.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') errs.push('group:' + e.code); }
   try { if (b.child && b.child.pid) process.kill(b.child.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') errs.push('pid:' + e.code); }
   killUid(b.slot.uid, errs);
-  if (errs.length && !b.killErrLogged) { b.killErrLogged = true; pushLog(b, 'sys', 'kill problem: ' + errs.join(',')); }
+  if (errs.some((x) => x.startsWith('helper') || x.startsWith('uid')) && !b.killErrLogged) { b.killErrLogged = true; pushLog(b, 'sys', 'kill problem: ' + errs.join(',')); }
 }
 async function waitGone(b) { for (let i = 0; i < 20; i++) { if (!procs().some((p) => p.uid === b.slot.uid)) return; killUid(b.slot.uid); await new Promise((r) => setTimeout(r, 100)); } }
 
