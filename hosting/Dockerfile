@@ -5,6 +5,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY . .
 # Bots run as other users inside this container: they must not be able to read the platform code. Only the two guard files they load on start stay readable.
-RUN chmod -R go-rwx /app && chmod a+x /app /app/lib /app/lib/guard-py && chmod a+r /app/lib/guard-node.js /app/lib/guard-py/sitecustomize.py
+RUN chgrp -R 1000 /app && chmod -R u+rwX,g+rX,o-rwx /app && chmod a+x /app /app/lib /app/lib/guard-py && chmod a+r /app/lib/guard-node.js /app/lib/guard-py/sitecustomize.py
 ENV NODE_ENV=production
 CMD ["node", "start.js"]

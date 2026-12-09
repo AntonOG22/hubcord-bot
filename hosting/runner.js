@@ -17,7 +17,7 @@ const PANEL_URL = process.env.PANEL_URL || '';
 const SECRET = process.env.RUNNER_SECRET || '';
 const BASE = process.env.BOTS_DIR || '/var/hosting';
 // Marker of the runner code; raise it with every change to the runner so the admin map shows which servers run the newest one.
-const BUILD = 'r15';
+const BUILD = 'r16';
 const MAX_BOTS = Number(process.env.MAX_BOTS) || 2;
 const MEM_MB = Number(process.env.BOT_MEM_MB) || 128;
 const HARD_MEM_MB = Number(process.env.BOT_HARD_MEM_MB) || 200; // above this a bot is stopped at once and locked until its files change
