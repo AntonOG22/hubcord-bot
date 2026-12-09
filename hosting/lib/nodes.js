@@ -25,7 +25,7 @@ module.exports = function createNodes(o) {
   const validId = (id) => id === 'main' || /^w[0-9]{1,2}$/.test(String(id));
 
   // keep only plain numbers/booleans from what a worker reports about itself
-  const cleanInfo = (i) => { if (!i || typeof i !== 'object') return null; const o = {}; for (const k of ['max', 'running', 'memMb', 'totalMb', 'freeMb', 'moreFit']) { const v = Number(i[k]); if (!Number.isFinite(v) || v < 0 || v > 1e6) return null; o[k] = v; } o.egress = !!i.egress; o.isolated = !!i.isolated; o.build = String(i.build || '').replace(/[^0-9a-f]/g, '').slice(0, 7); o.nodeVersion = String(i.nodeVersion || '').replace(/[^0-9a-zA-Z.v-]/g, '').slice(0, 12); return o; };
+  const cleanInfo = (i) => { if (!i || typeof i !== 'object') return null; const o = {}; for (const k of ['max', 'running', 'memMb', 'totalMb', 'freeMb', 'moreFit']) { const v = Number(i[k]); if (!Number.isFinite(v) || v < 0 || v > 1e6) return null; o[k] = v; } o.egress = !!i.egress; o.isolated = !!i.isolated; o.build = String(i.build || '').replace(/[^0-9a-zA-Z._-]/g, '').slice(0, 12); o.nodeVersion = String(i.nodeVersion || '').replace(/[^0-9a-zA-Z.v-]/g, '').slice(0, 12); return o; };
 
   function hello(id, url, info) {
     if (id === 'main' || !validId(id) || !URL_OK(url, SUFFIX)) return false;

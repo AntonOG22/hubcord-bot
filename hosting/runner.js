@@ -16,6 +16,8 @@ const NODE_URL = process.env.NODE_URL || '';
 const PANEL_URL = process.env.PANEL_URL || '';
 const SECRET = process.env.RUNNER_SECRET || '';
 const BASE = process.env.BOTS_DIR || '/var/hosting';
+// Marker of the runner code; raise it with every change to the runner so the admin map shows which servers run the newest one.
+const BUILD = 'r12';
 const MAX_BOTS = Number(process.env.MAX_BOTS) || 2;
 const MEM_MB = Number(process.env.BOT_MEM_MB) || 128;
 const HARD_MEM_MB = Number(process.env.BOT_HARD_MEM_MB) || 200; // above this a bot is stopped at once and locked until its files change
@@ -469,7 +471,7 @@ app.post('/nudge', (req, res) => { reconcile(); res.json({ ok: true }); });
 function infoPayload() {
   const mb = memBudget(), per = Math.max(DEFAULT_BOT_MB, 1);
   const more = Math.max(0, Math.min(MAX_BOTS - mb.running - mb.installing, mb.free >= INSTALL_NEED_MB ? Math.floor((mb.free - 0) / per) : 0));
-  return { node: NODE_ID, isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, nodeVersion: process.version, build: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7), totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress };
+  return { node: NODE_ID, isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, nodeVersion: process.version, build: BUILD, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress };
 }
 app.get('/info', (req, res) => { res.json(infoPayload()); });
 app.get('/bots/:id/logs', (req, res) => {
