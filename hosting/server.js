@@ -158,7 +158,7 @@ let platCache = { t: 0, v: null };
 app.get('/api/platform', wrap(async (req, res) => {
   if (Date.now() - platCache.t > 5000) {
     let v = { available: false };
-    try { const i = await runner('GET', '/info', undefined, 2500); v = { available: true, slots: i.max, running: i.running }; } catch {}
+    try { const i = await runner('GET', '/info', undefined, 2500); v = { available: true, slots: i.max, running: i.running, freeMb: i.freeMb, moreFit: i.moreFit }; } catch {}
     platCache = { t: Date.now(), v };
   }
   res.json({ ...platCache.v, dmAvailable: !!EMERALD_BOT_TOKEN, emeraldUrl: EMERALD_URL });
@@ -270,6 +270,7 @@ async function doPower(user, botRow, action) {
   if (action !== 'stop' && !(await db('h_files_list', { bot_id: botRow.id })).length) throw Object.assign(new Error('Add some files first.'), { status: 400 });
   const bot = await db('h_bot_desired', { id: botRow.id, owner: user.id, desired: action === 'stop' ? 'stopped' : 'running', bump: action === 'restart' });
   audit(user.id, bot.id, 'bot_' + action, bot.name);
+  if (action === 'stop') { await db('h_bot_status', { id: bot.id, status: 'stopped', last_exit: null, restarts: 0 }).catch(() => {}); bot.status = 'stopped'; }
   nudge();
   return bot;
 }
@@ -357,18 +358,27 @@ app.post('/api/bots/:id/dm-test', requireUser, requireCookie, loadBot, limitHook
   res.json({ ok: true });
 }));
 // live status of the developer (public, cached; data comes from the Lanyard presence API)
-let devCache = { t: 0, v: { tracked: false } };
+// The profile (picture, name, tag) is always shown, even when Discord says offline or the status service is down. Live status is added on top when available.
+const DEV_PROFILE = { username: 'Anton23456', handle: 'anton234560105', avatar: 'https://cdn.discordapp.com/avatars/1496498092004868279/5db79298bb9baffe223a02d989e9061b.png?size=128', tag: 'ANBS', tagBadge: 'https://cdn.discordapp.com/guild-tag-badges/1494720909645189252/344636899e7eb3b32b36250bb97bd6bf.png?size=64' };
+let devProfile = { ...DEV_PROFILE };
+let devCache = { t: 0, v: { ...DEV_PROFILE, live: false, status: 'offline', customStatus: null, activities: [], platform: null } };
 app.get('/api/public/dev-presence', wrap(async (req, res) => {
   res.set('Cache-Control', 'public, max-age=10');
   if (Date.now() - devCache.t > 15000) {
-    let v = { tracked: false };
+    let v = { ...devProfile, live: false, status: 'offline', customStatus: null, activities: [], platform: null };
     try {
       const j = await (await fetch('https://api.lanyard.rest/v1/users/' + DEV_ID, { signal: AbortSignal.timeout(5000) })).json();
       if (j.success) {
         const d = j.data, u = d.discord_user || {}, act = (d.activities || []).filter((a) => a.type !== 4), cs = (d.activities || []).find((a) => a.type === 4);
         const t = (x, n) => (x == null ? null : String(x).slice(0, n));
-        v = { tracked: true, status: ['online', 'idle', 'dnd'].includes(d.discord_status) ? d.discord_status : 'offline', username: t(u.global_name || u.username || 'Developer', 40), handle: t(u.username, 40),
-          avatar: u.avatar && /^[a-f0-9_]+$/i.test(u.avatar) && /^\d+$/.test(String(u.id)) ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : null,
+        const pg = u.primary_guild || {};
+        devProfile = {
+          username: t(u.global_name || u.username, 40) || devProfile.username, handle: t(u.username, 40) || devProfile.handle,
+          avatar: u.avatar && /^[a-f0-9_]+$/i.test(u.avatar) && /^\d+$/.test(String(u.id)) ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : devProfile.avatar,
+          tag: t(pg.tag, 8) || devProfile.tag,
+          tagBadge: pg.badge && /^[a-f0-9_]+$/i.test(pg.badge) && /^\d+$/.test(String(pg.identity_guild_id)) ? `https://cdn.discordapp.com/guild-tag-badges/${pg.identity_guild_id}/${pg.badge}.png?size=64` : devProfile.tagBadge,
+        };
+        v = { ...devProfile, live: true, status: ['online', 'idle', 'dnd'].includes(d.discord_status) ? d.discord_status : 'offline',
           customStatus: cs ? { text: t(cs.state, 80) || '', emoji: cs.emoji ? t(cs.emoji.name, 20) : null } : null,
           activities: act.slice(0, 3).map((a) => ({ name: t(a.name, 60), details: t(a.details, 80), state: t(a.state, 80), type: a.type })),
           platform: d.active_on_discord_mobile ? 'mobile' : d.active_on_discord_desktop ? 'desktop' : d.active_on_discord_web ? 'web' : null };

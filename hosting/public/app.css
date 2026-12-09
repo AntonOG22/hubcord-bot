@@ -273,3 +273,8 @@ body.lite .pm{transition:none}
 .sbn{margin:2px 12px 0;color:var(--mut);font-size:.8rem}
 .side .usage{flex:none;margin-top:auto}
 button.nv{font:600 .9rem Inter,system-ui,sans-serif;color:var(--dim)}button.nv:hover{color:#fff}
+/* sidebar scrolls all the way down, also on iPad/iPhone where 100vh is taller than the visible area */
+.side{height:100vh;height:100dvh;max-height:100dvh;padding-bottom:calc(28px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overflow-y:auto}
+.side .usage{margin-bottom:4px}
+
+.dev-name-row{display:flex;align-items:center;gap:8px}.dev-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.08);color:#d4dcd8}.dev-tag[hidden]{display:none}.dev-tag img{border-radius:3px}

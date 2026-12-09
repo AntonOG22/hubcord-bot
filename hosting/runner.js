@@ -15,6 +15,11 @@ const BASE = process.env.BOTS_DIR || '/var/hosting';
 const MAX_BOTS = Number(process.env.MAX_BOTS) || 2;
 const MEM_MB = Number(process.env.BOT_MEM_MB) || 128;
 const INSTALL_MEM_MB = Number(process.env.INSTALL_MEM_MB) || 250;
+// Capacity is decided by real memory, not by a fixed number: MAX_BOTS is only the ceiling (number of sandbox slots).
+const RESERVE_MB = Number(process.env.RESERVE_MB) || 70;           // always keep this much free for the panel, the runner and spikes
+const INSTALL_NEED_MB = Number(process.env.INSTALL_NEED_MB) || 170; // free memory needed to start a bot (npm install peaks here)
+const DEFAULT_BOT_MB = Number(process.env.DEFAULT_BOT_MB) || 80;    // guess for a bot that has not run yet; replaced by what it really used
+const TOTAL_MB_ENV = Number(process.env.TOTAL_MEM_MB) || 0;
 const DISK_MB = Number(process.env.BOT_DISK_MB) || 150;
 const CPU_LIMIT = Number(process.env.BOT_CPU) || 0.8;   // average share of one core, sustained
 const UID_BASE = Number(process.env.UID_BASE) || 20000;
@@ -61,6 +66,29 @@ function procs() {
   }
   return out;
 }
+const seenMb = new Map(); // bot id -> highest memory it used so far (learned, kept in RAM only)
+function totalMb() {
+  if (TOTAL_MB_ENV) return TOTAL_MB_ENV;
+  try { const m = fs.readFileSync('/sys/fs/cgroup/memory.max', 'utf8').trim(); if (m !== 'max') return Math.round(Number(m) / 1048576); } catch {}
+  return 512;
+}
+// How much memory is really free for bots right now, counting what starting bots will still grow into.
+function memBudget() {
+  const all = procs();
+  const lo = UID_BASE, hi = UID_BASE + MAX_BOTS;
+  let base = 0; const used = new Map();
+  for (const p of all) { if (p.uid >= lo && p.uid < hi) used.set(p.uid, (used.get(p.uid) || 0) + p.rss); else base += p.rss; }
+  let committed = 0, installing = 0, running = 0;
+  for (const b of bots.values()) {
+    if (!b.slot || !b.slot.id) continue;
+    const now = used.get(b.slot.uid) || 0;
+    if (b.phase === 'install' || (b.phase === 'idle' && !b.child)) { installing++; committed += Math.max(now, INSTALL_NEED_MB); }
+    else { running++; committed += Math.max(now, Math.min(MEM_MB, seenMb.get(b.id) || DEFAULT_BOT_MB)); }
+  }
+  const total = totalMb();
+  const free = total - RESERVE_MB - base - committed;
+  return { total, base: Math.round(base), committed: Math.round(committed), free: Math.round(free), installing, running };
+}
 function killUid(uid) {
   for (const p of procs()) if (p.uid === uid) { try { process.kill(p.pid, 'SIGKILL'); } catch {} }
 }
@@ -85,15 +113,22 @@ function pushLog(b, s, m) { b.seq++; b.logs.push({ n: b.seq, t: Date.now(), s, m
 // ---------- panel communication ----------
 const panel = (method, p, body) => signedFetch(PANEL_URL, SECRET, method, p, body, 15000);
 async function report(b, status, lastExit) {
-  b.state = status;
-  for (let i = 0; i < 2; i++) { try { await panel('POST', '/internal/status', { id: b.id, status, last_exit: lastExit || null, restarts: b.restarts }); return; } catch {} }
+  b.state = status; b.pending = { status, lastExit: lastExit || null }; // kept until the panel confirms; resent by the watchdog if it did not arrive
+  for (let i = 0; i < 2; i++) { try { await panel('POST', '/internal/status', { id: b.id, status, last_exit: lastExit || null, restarts: b.restarts }); if (b.pending && b.pending.status === status) b.pending = null; return; } catch {} }
+}
+async function resendReports() {
+  for (const b of [...bots.values()]) {
+    if (!b.pending) continue;
+    const p = b.pending;
+    try { await panel('POST', '/internal/status', { id: b.id, status: p.status, last_exit: p.lastExit, restarts: b.restarts }); if (b.pending === p) b.pending = null; } catch {}
+  }
 }
 
 // ---------- process execution ----------
 function baseEnv(b, install) {
   const home = path.join(b.slot.dir, 'home');
   const env = { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: home, TMPDIR: path.join(b.slot.dir, 'tmp'), LANG: 'C.UTF-8', NODE_ENV: 'production', npm_config_cache: path.join(b.slot.dir, '.npm'), npm_config_update_notifier: 'false', npm_config_fund: 'false', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1', PYTHONPATH: path.join(b.slot.dir, 'app', '.libs') };
-  if (b.runtime === 'node') env.NODE_OPTIONS = `--max-old-space-size=${Math.max(48, Math.floor((install ? INSTALL_MEM_MB : MEM_MB) * 0.7))}`;
+  if (b.runtime === 'node') env.NODE_OPTIONS = `--max-old-space-size=${Math.max(48, Math.floor((install ? INSTALL_MEM_MB : MEM_MB) * 0.7))} --max-semi-space-size=2`;
   for (const [k, v] of Object.entries(b.env || {})) if (validEnvKey(k) && typeof v === 'string') env[k] = v;
   if (!install) for (const k of ['EMERALD_SECRET', 'EMERALD_BASE']) if (b.platform && typeof b.platform[k] === 'string') env[k] = b.platform[k];
   if (!install) env.PORT = String(WEB_PORT_BASE + slots.indexOf(b.slot));
@@ -213,9 +248,12 @@ async function startProcess(b, startCmd) {
 
 function release(b) {
   if (b.timer) clearTimeout(b.timer);
-  b.slot.id = null;
+  if (b.released) return; // a bot is released exactly once, a late second call must not free someone else's slot
+  b.released = true;
+  if (b.slot && b.slot.id === b.id) b.slot.id = null;
   b.child = null; b.phase = 'idle';
-  if (b.state !== 'queued') bots.delete(b.id);
+  if (b.state !== 'queued' && bots.get(b.id) === b) bots.delete(b.id);
+  if (b.stopping) report(b, 'stopped').catch(() => {}); // tell the panel the bot is really off
 }
 
 async function stopBot(id) {
@@ -223,7 +261,7 @@ async function stopBot(id) {
   if (!b) return;
   b.stopping = true;
   if (b.timer) { clearTimeout(b.timer); b.timer = null; }
-  if (b.state === 'queued') { bots.delete(id); return; }
+  if (b.state === 'queued') { bots.delete(id); report(b, 'stopped').catch(() => {}); return; }
   killBot(b);
   if (!b.child) { await waitGone(b); release(b); }
 }
@@ -236,13 +274,25 @@ async function reconcile() {
   try {
     const desired = await panel('GET', '/internal/desired');
     const want = new Map(desired.map((d) => [d.id, d]));
+    for (const sl of slots) if (sl.id) { const o = bots.get(sl.id); if (!o || o.slot !== sl) sl.id = null; } // free slots that no live bot owns
+    await resendReports();
     for (const id of [...bots.keys()]) if (!want.has(id)) await stopBot(id);
     for (const d of desired) {
       let b = bots.get(d.id);
-      if (b && b.rev !== undefined && b.rev !== d.rev && b.slot.id === d.id && b.state !== 'queued') { await stopBot(d.id); await new Promise((r) => setTimeout(r, 300)); b = null; }
+      if (b && b.rev !== undefined && b.rev !== d.rev && b.slot.id === d.id && b.state !== 'queued') { log(`rev changed for ${d.id}: ${b.rev} -> ${d.rev}, restarting`); await stopBot(d.id); await new Promise((r) => setTimeout(r, 300)); b = null; }
       if (b && b.state !== 'queued') continue;
       const slot = allocSlot();
-      if (!slot) { if (!b) { b = newBot(d.id, null); b.state = 'queued'; bots.set(d.id, b); pushLog(b, 'sys', 'Waiting for free capacity on the platform…'); await report(b, 'queued'); } continue; }
+      const mb = memBudget();
+      const need = Math.max(Math.min(MEM_MB, seenMb.get(d.id) || DEFAULT_BOT_MB), INSTALL_NEED_MB);
+      const fits = mb.free >= need && mb.installing === 0;
+      if (!slot || !fits) {
+        if (!b) {
+          b = newBot(d.id, null); b.state = 'queued'; bots.set(d.id, b);
+          pushLog(b, 'sys', !slot ? 'Waiting for a free slot on the platform…' : 'Waiting for free memory on the platform. Your bot starts by itself as soon as another bot stops or needs less memory.');
+          await report(b, 'queued');
+        }
+        continue;
+      }
       if (!b) { b = newBot(d.id, slot); bots.set(d.id, b); } else b.slot = slot;
       slot.id = d.id;
       launch(b).catch((e) => { log('launch error', e.message); release(b); });
@@ -266,6 +316,7 @@ function watchdog() {
     const cpu = Math.max(0, u.ticks - prev) / 100 / dt;
     lastTicks.set(b.slot.uid, u.ticks);
     b.stats = { rss: Math.round(u.rss), cpu: Math.round(cpu * 100) };
+    if (b.phase === 'run' && Date.now() - b.startedAt > 45000 && u.rss > (seenMb.get(b.id) || 0)) { seenMb.set(b.id, Math.round(u.rss * 1.1)); if (seenMb.size > 300) seenMb.delete(seenMb.keys().next().value); }
     const limit = b.phase === 'install' ? INSTALL_MEM_MB : MEM_MB;
     if (u.rss > limit) { killBot(b, `Memory limit exceeded (${Math.round(u.rss)} MB of ${limit} MB)`); continue; }
     b.cpuHist.push(cpu); if (b.cpuHist.length > 12) b.cpuHist.shift();
@@ -289,7 +340,11 @@ app.use(express.json({ limit: '10kb', verify: (req, res, buf) => { req.rawBody =
 app.get('/health', (req, res) => res.json({ ok: true }));
 app.use(verifySigned(SECRET));
 app.post('/nudge', (req, res) => { reconcile(); res.json({ ok: true }); });
-app.get('/info', (req, res) => res.json({ isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, node: process.version }));
+app.get('/info', (req, res) => {
+  const mb = memBudget(), per = Math.max(DEFAULT_BOT_MB, 1);
+  const more = Math.max(0, Math.min(MAX_BOTS - mb.running - mb.installing, mb.free >= INSTALL_NEED_MB ? Math.floor((mb.free - 0) / per) : 0));
+  res.json({ isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, node: process.version, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more });
+});
 app.get('/bots/:id/logs', (req, res) => {
   const b = bots.get(req.params.id);
   const after = Math.max(0, parseInt(req.query.after, 10) || 0);
