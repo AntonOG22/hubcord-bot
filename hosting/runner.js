@@ -200,9 +200,22 @@ async function writeFiles(b, files) {
   try { fs.chmodSync(dir, 0o700); } catch {}
 }
 
-function resolveCmd(runtime, startCmd) {
+// "npm start" and "npm run x" would need a shell (npm runs scripts through "sh -c"), and bots may not start shells. So the runner reads the
+// script from package.json itself and starts the program directly when it is a plain "node file [options]" command.
+function resolveCmd(b, runtime, startCmd) {
   const parts = startCmd.trim().split(/\s+/);
   if (runtime === 'python' && parts[0] === 'python') parts[0] = 'python3';
+  if (runtime === 'node' && parts[0] === 'npm') {
+    const name = parts[1] === 'run' ? parts[2] : 'start';
+    let script = null;
+    try { const pkg = JSON.parse(fs.readFileSync(path.join(b.slot.dir, 'app', 'package.json'), 'utf8')); if (pkg && pkg.scripts && typeof pkg.scripts[name] === 'string') script = pkg.scripts[name].trim(); } catch {}
+    if (script === null && name === 'start' && fs.existsSync(path.join(b.slot.dir, 'app', 'server.js'))) script = 'node server.js';
+    if (script === null) return { error: `package.json has no "${name}" script. Add one like "${name}": "node index.js", or change the start command to "node index.js".` };
+    const t = script.split(/\s+/);
+    const safe = /^(node|nodejs)$/.test(t[0]) && t.length >= 2 && t.length <= 12 && t.slice(1).every((x) => /^[A-Za-z0-9_./:=@+-]{1,120}$/.test(x) && !x.startsWith('/') && !x.includes('..'));
+    if (!safe) return { error: `The "${name}" script in package.json ("${script.slice(0, 80)}") is not a plain "node <file>" command. Shell features are not available here. Use a script like "node index.js", or set the start command to "node index.js".` };
+    return { cmd: 'node', args: t.slice(1) };
+  }
   return { cmd: parts[0], args: parts.slice(1) };
 }
 
@@ -249,7 +262,9 @@ async function launch(b) {
 async function startProcess(b, startCmd) {
   if (b.stopping) return release(b);
   b.startCmd = startCmd;
-  const { cmd, args } = resolveCmd(b.runtime, startCmd);
+  const rc = resolveCmd(b, b.runtime, startCmd);
+  if (rc.error) { pushLog(b, 'sys', rc.error); b.launching = false; await report(b, 'error', rc.error.slice(0, 280)); return release(b); }
+  const { cmd, args } = rc;
   b.phase = 'run';
   await report(b, 'starting');
   if (b.stopping) return release(b);
