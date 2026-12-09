@@ -4,12 +4,12 @@
 // Pure function, no I/O, no code is executed.
 
 const BLOCK = [
-  ['Crypto mining', /stratum\+(?:tcp|ssl)|\bxmrig\b|coin-?hive|cryptonight|randomx|nicehash|minexmr|nanopool\.org|supportxmr|2miners|f2pool|ethermine|moneroocean|\bminerd\b|cpuminer/i],
+  ['Crypto mining', /stratum\+(?:tcp|ssl)|\bxmrig\b|coin-?hive|cryptonight|\brandomx\b|nicehash|minexmr|nanopool\.org|supportxmr|2miners|f2pool|ethermine|moneroocean|\bminerd\b|cpuminer/i],
   ['Network attack / flooding (DDoS tool)', /\bslowloris\b|\bhping3?\b|\bbooter\b|\bstresser\b|udp[\s_-]*flood|syn[\s_-]*flood|http[\s_-]*flood|\bddos\b|\bloic\b|\bhoic\b|dos[\s_-]*attack/i],
   ['Port scanning / exploitation tools', /\bnmap\b|\bmasscan\b|\bzmap\b|\bsqlmap\b|metasploit|\bnikto\b|hydra\s+-[lLpP]|\bbrute[\s_-]*forc(?:e|ing)\b/i],
   ['Reverse shell / remote access', /\/dev\/tcp\/|\bnc\s+(?:-e|-c)\b|bash\s+-i\s*>&|sh\s+-i\s*<&|\bsocat\b.*exec|reverse[\s_-]*shell|pty\.spawn\s*\(\s*['"]\/bin\/(?:ba)?sh/i],
   ['Token / password stealing', /Local Storage[\\/]+leveldb|\\Discord\\(?:Local Storage|Cookies)|discord(?:ptb|canary)?[\\/]+Local Storage|Login Data|Web Data\b.*(?:chrome|brave|opera|edge)|\bgrab(?:ber)?\b.*\btokens?\b|token[\s_-]*(?:grabber|stealer|logger)|\bstealer\b|\bkeylogger\b|\bcookie[\s_-]*stealer\b/i],
-  ['Discord nuke / raid tool', /\bnuk(?:e|er|ing)\b.*(?:server|guild|channels)|server[\s_-]*nuk|\braid(?:er|ing)?\b.*(?:server|guild)|mass[\s_-]*(?:ban|kick)all|channels\.cache\.forEach\([^)]*\.delete\(|guild\.channels\.cache\.map\([^)]*\.delete\(/i],
+  ['Discord nuke / raid tool', /(?<!anti[\s_-]?)\bnuk(?:e|ing)\s+(?:the\s+|this\s+|a\s+|every\s+)?(?:server|guild|channels?)\b|(?<!anti[\s_-]?)\bserver[\s_-]*nuk(?:e|er|ing)\b|(?<!anti[\s_-]?)\braid(?:ing)?\s+(?:the\s+|this\s+|a\s+)?(?:server|guild)\b|mass[\s_-]*(?:ban|kick)all|channels\.cache\.forEach\([^)]*\.delete\(|guild\.channels\.cache\.map\([^)]*\.delete\(/i],
   ['Self-bot / user-token automation', /selfbot|self-bot|discord\.js-selfbot|discord-selfbot|discord\.py-self|user[\s_-]*token[\s_-]*login|bot\s*:\s*false.*login/i],
   ['Download-and-run payloads', /(?:curl|wget)\s+[^\n|;]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b|powershell\s+-(?:enc|e|w\s+hidden)|Invoke-Expression|IEX\s*\(/i],
   ['Proxy / VPN / tunnel service', /\bngrok\b|\bcloudflared\b|\bfrp[cs]\b|\bshadowsocks\b|\bv2ray\b|\bopenvpn\b|\bwireguard\b|\btailscale\b|\btor\s+(?:relay|node|bridge)\b|\bsocks5?\s+(?:proxy\s+)?server\b/i],
@@ -19,7 +19,7 @@ const BLOCK = [
 const WARN = [
   ['Very long encoded string', /['"`][A-Za-z0-9+\/=]{600,}['"`]/],
   ['Phishing / scam page', /free[\s_-]*nitro|nitro[\s_-]*gift.*(?:claim|http)|discord[\s_-]*gift.*(?:claim|http)|steam[\s_-]*(?:gift|giveaway).*login|verify[\s_-]*your[\s_-]*account.*(?:password|token)/i],
-  ['Mass DM / spam pattern', /members\.(?:cache\.)?forEach\([^)]*\.send\(|for\s*\([^)]*member[^)]*\)\s*\{?[^}]{0,80}\.send\(|dm[\s_-]*all|mass[\s_-]*dm|spam(?:mer)?\b/i],
+  ['Mass DM / spam pattern', /members\.(?:cache\.)?forEach\([^)]*\.send\(|for\s*\([^)]*member[^)]*\)\s*\{?[^}]{0,80}\.send\(|dm[\s_-]*all|mass[\s_-]*dm|(?<!anti[\s_-]?)\bspam(?:mer|bot)\b|(?<!anti[\s_-]?)\bspam[\s_-]+(?:the\s+)?(?:everyone|channels?|dms?)\b/i],
   ['Sends data to an unknown webhook', /discord(?:app)?\.com\/api\/webhooks\/\d{15,}\/[\w-]{30,}/],
   ['Reads the host environment or files outside the project', /process\.env\b[^;\n]{0,40}(?:JSON\.stringify|Object\.(?:keys|entries))|\/proc\/\d*\/?(?:environ|self)|\/etc\/(?:passwd|shadow)|\/var\/hosting|\.\.\/\.\.\/\.\./],
   ['Spawns shell commands', /child_process|\bos\.system\s*\(|subprocess\.(?:Popen|run|call|check_output)\s*\(|\bexecSync\s*\(/],
