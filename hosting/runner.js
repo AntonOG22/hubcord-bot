@@ -14,6 +14,8 @@ const SECRET = process.env.RUNNER_SECRET || '';
 const BASE = process.env.BOTS_DIR || '/var/hosting';
 const MAX_BOTS = Number(process.env.MAX_BOTS) || 2;
 const MEM_MB = Number(process.env.BOT_MEM_MB) || 128;
+const HARD_MEM_MB = Number(process.env.BOT_HARD_MEM_MB) || 200; // above this a bot is stopped at once and locked until its files change
+const OVER_GRACE_MS = 10000; // above MEM_MB for this long: stopped
 const INSTALL_MEM_MB = Number(process.env.INSTALL_MEM_MB) || 250;
 // Capacity is decided by real memory, not by a fixed number: MAX_BOTS is only the ceiling (number of sandbox slots).
 const RESERVE_MB = Number(process.env.RESERVE_MB) || 70;           // always keep this much free for the panel, the runner and spikes
@@ -205,7 +207,7 @@ async function install(b) {
 function allocSlot() { return slots.find((s) => !s.id); }
 
 async function launch(b) {
-  b.stopping = false; b.killReason = null; b.cpuHigh = 0;
+  b.stopping = false; b.killReason = null; b.cpuHigh = 0; b.overSince = 0; b.lockIt = false;
   await report(b, 'installing');
   const bundle = await panel('GET', `/internal/bundle/${b.id}`).catch(() => null);
   if (!bundle) { release(b); return; }
@@ -241,6 +243,7 @@ async function startProcess(b, startCmd) {
     if (b.killReason || b.crashes.length > 5 || b.autoRestart === false) {
       b.restarts = b.crashes.length;
       pushLog(b, 'sys', b.killReason ? `Stopped by the platform: ${b.killReason}.` : b.autoRestart === false ? 'Auto-restart is off, so the bot stays stopped. Press Start to run it again.' : 'Crashed too many times. Fix the problem and press Start.');
+      if (b.lockIt) { try { await panel('POST', '/internal/lock', { id: b.id }); } catch {} }
       await report(b, 'crashed', b.killReason || `Crashed repeatedly (${why})`);
       return release(b);
     }
@@ -323,8 +326,14 @@ function watchdog() {
     lastTicks.set(b.slot.uid, u.ticks);
     b.stats = { rss: Math.round(u.rss), cpu: Math.round(cpu * 100) };
     if (b.phase === 'run' && Date.now() - b.startedAt > 45000 && u.rss > (seenMb.get(b.id) || 0)) { seenMb.set(b.id, Math.round(u.rss * 1.1)); if (seenMb.size > 300) seenMb.delete(seenMb.keys().next().value); }
-    const limit = b.phase === 'install' ? INSTALL_MEM_MB : MEM_MB;
-    if (u.rss > limit) { killBot(b, `Memory limit exceeded (${Math.round(u.rss)} MB of ${limit} MB)`); continue; }
+    if (b.phase === 'install') { if (u.rss > INSTALL_MEM_MB) { killBot(b, `Memory limit exceeded while installing (${Math.round(u.rss)} MB of ${INSTALL_MEM_MB} MB)`); continue; } }
+    else {
+      if (u.rss > HARD_MEM_MB) { b.lockIt = true; killBot(b, `Memory far over the limit (${Math.round(u.rss)} MB, hard limit ${HARD_MEM_MB} MB). The bot is locked until you change its files`); continue; }
+      if (u.rss > MEM_MB) {
+        if (!b.overSince) { b.overSince = now; pushLog(b, 'sys', `Warning: using ${Math.round(u.rss)} MB, the limit is ${MEM_MB} MB. The bot is stopped if this lasts 10 seconds.`); }
+        else if (now - b.overSince >= OVER_GRACE_MS) { killBot(b, `Memory limit exceeded for 10 s (${Math.round(u.rss)} MB of ${MEM_MB} MB)`); continue; }
+      } else b.overSince = 0;
+    }
     b.cpuHist.push(cpu); if (b.cpuHist.length > 12) b.cpuHist.shift();
     const avg = b.cpuHist.reduce((a, c) => a + c, 0) / b.cpuHist.length;
     b.cpuHigh = b.cpuHist.length >= 12 && avg > CPU_LIMIT ? b.cpuHigh + 1 : 0;

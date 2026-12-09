@@ -116,7 +116,7 @@ const audit = (actor, bot_id, action, detail) => db('h_audit_add', { actor, bot_
 const runner = (method, p, body, ms) => signedFetch(RUNNER_URL, RUNNER_SECRET, method, p, body, ms);
 const nudge = () => { if (RUNNER_URL) runner('POST', '/nudge', {}, 4000).catch(() => {}); };
 
-const DB_ERRORS = { bot_limit: [409, 'Free limit reached: every account can host 3 bots.'], too_many_tokens: [400, 'You can have at most 5 API tokens.'], platform_full: [503, 'The platform is full right now. Please try again later.'], slug_taken: [409, 'That address is already taken.'], slug_reserved: [400, 'That address is reserved.'], too_many_files: [413, 'Too many files (max 300).'], too_large: [413, 'Project is too large (max 4 MB of text).'], banned: [403, 'This account is suspended.'], too_many_vars: [400, 'Too many variables (max 30).'] };
+const DB_ERRORS = { bot_limit: [409, 'Free limit reached: every account can host 3 bots.'], too_many_tokens: [400, 'You can have at most 5 API tokens.'], platform_full: [503, 'The platform is full right now. Please try again later.'], slug_taken: [409, 'That address is already taken.'], slug_reserved: [400, 'That address is reserved.'], too_many_files: [413, 'Too many files (max 300).'], too_large: [413, 'Project is too large (max 4 MB of text).'], banned: [403, 'This account is suspended.'], mem_locked: [423, 'This bot was locked because it used far too much memory. Change its code (for example fix a memory leak), then you can start it again.'], too_many_vars: [400, 'Too many variables (max 30).'] };
 
 // ---------- auth (Discord OAuth2, identify scope only) ----------
 function redirectUri() { return `${PUBLIC_URL || ''}/auth/callback`; }
@@ -594,6 +594,11 @@ internal.get('/bundle/:id', wrap(async (req, res) => {
   const env = {};
   for (const e of await db('h_env_get', { bot_id: bot.id })) { try { env[e.key] = decrypt(e.value_enc); } catch {} }
   res.json({ platform: { EMERALD_SECRET: dash.secretFor(bot.id), EMERALD_BASE: `${PUBLIC_URL}/d/${bot.slug}` }, id: bot.id, rev: bot.rev, auto_restart: bot.auto_restart !== false, slug: bot.slug, runtime: bot.runtime, start_cmd: bot.start_cmd, files: await db('h_files_get', { bot_id: bot.id }), env });
+}));
+internal.post('/lock', wrap(async (req, res) => {
+  if (!UUID.test(String((req.body || {}).id))) return res.status(400).json({ error: 'bad_request' });
+  await db('h_bot_lock', { id: req.body.id });
+  res.json({ ok: true });
 }));
 internal.post('/status', wrap(async (req, res) => {
   const b = req.body || {};

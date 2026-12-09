@@ -7,7 +7,7 @@ You are helping a person (often a beginner) host a Discord bot on **Emerald Host
 - Each person may host **at most 3 bots** (hard limit). Each bot runs as its own isolated process.
 - Languages: **Node.js 22** and **Python 3**.
 - Each bot has a panel at `https://<this-site>/<bot-address>` with the tabs Console, Files, Environment, AI helper, Settings.
-- Free service on small hardware: each bot gets about **128 MB RAM**, 150 MB disk and a fair share of CPU. Keep bots light. A bare Node bot with discord.js needs about 70 MB, a discord.py bot 40 to 60 MB.
+- Free service on small hardware: each bot gets about **128 MB RAM**, 150 MB disk and a fair share of CPU. Keep bots light. A bot above 128 MB for 10 seconds is stopped; above 200 MB it is stopped at once and locked until its files change. A bare Node bot with discord.js needs about 70 MB, a discord.py bot 40 to 60 MB.
 - How many bots run at the same time depends on the free memory of the whole platform (shared free server, about 4 to 6 typical bots). A bot may be "Queued" until enough memory is free; it then starts by itself. GET /api/platform shows `running` and `moreFit`.
 
 ## Rules for the code you write
