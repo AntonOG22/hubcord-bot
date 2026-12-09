@@ -13,9 +13,11 @@ const BLOCK = [
   ['Self-bot / user-token automation', /selfbot|self-bot|discord\.js-selfbot|discord-selfbot|discord\.py-self|user[\s_-]*token[\s_-]*login|bot\s*:\s*false.*login/i],
   ['Download-and-run payloads', /(?:curl|wget)\s+[^\n|;]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b|powershell\s+-(?:enc|e|w\s+hidden)|Invoke-Expression|IEX\s*\(/i],
   ['Proxy / VPN / tunnel service', /\bngrok\b|\bcloudflared\b|\bfrp[cs]\b|\bshadowsocks\b|\bv2ray\b|\bopenvpn\b|\bwireguard\b|\btailscale\b|\btor\s+(?:relay|node|bridge)\b|\bsocks5?\s+(?:proxy\s+)?server\b/i],
+  ['Obfuscated or hidden code', /eval\s*\(\s*(?:atob|Buffer\.from|unescape|decodeURIComponent)\s*\(|new\s+Function\s*\(\s*(?:atob|Buffer\.from)|eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k|(?:exec|eval)\s*\(\s*(?:base64\.b64decode|codecs\.decode|zlib\.decompress|marshal\.loads|bytes\.fromhex)|marshal\.loads\s*\(\s*base64|(?:_0x[0-9a-f]{4,6}\b.*){6,}|(?:\\x[0-9a-f]{2}){24,}|(?:\\u[0-9a-f]{4}){24,}|\bpyarmor\b|javascript-obfuscator|obfuscator\.io/i],
   ['File sharing / torrent', /\bwebtorrent\b|\btransmission-daemon\b|\bqbittorrent\b|\baria2c?\b|\blibtorrent\b|\bbittorrent\b/i],
 ];
 const WARN = [
+  ['Very long encoded string', /['"`][A-Za-z0-9+\/=]{600,}['"`]/],
   ['Phishing / scam page', /free[\s_-]*nitro|nitro[\s_-]*gift.*(?:claim|http)|discord[\s_-]*gift.*(?:claim|http)|steam[\s_-]*(?:gift|giveaway).*login|verify[\s_-]*your[\s_-]*account.*(?:password|token)/i],
   ['Mass DM / spam pattern', /members\.(?:cache\.)?forEach\([^)]*\.send\(|for\s*\([^)]*member[^)]*\)\s*\{?[^}]{0,80}\.send\(|dm[\s_-]*all|mass[\s_-]*dm|spam(?:mer)?\b/i],
   ['Sends data to an unknown webhook', /discord(?:app)?\.com\/api\/webhooks\/\d{15,}\/[\w-]{30,}/],

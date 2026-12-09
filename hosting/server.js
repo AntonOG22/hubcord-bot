@@ -7,6 +7,8 @@ const helmet = require('helmet');
 const cookieSession = require('cookie-session');
 const rateLimit = require('express-rate-limit');
 const { autofix } = require('./lib/autofix');
+const legal = require('./lib/legal');
+const images = require('./lib/images');
 const { scan: modScan, summary: modSummary } = require('./lib/moderation');
 const { db, encrypt, decrypt, signedFetch, verifySigned, validEnvKey, validPath, validStart } = require('./lib/common');
 const { zipToFiles } = require('./lib/zip');
@@ -49,7 +51,7 @@ app.use((req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.path.startsWith('/internal/') || /^Bearer ehk_/.test(req.headers.authorization || '')) return next();
   const origin = req.headers.origin;
   if (PUBLIC_URL ? origin !== PUBLIC_URL : (origin && new URL(origin).host !== req.headers.host)) return res.status(403).json({ error: 'bad_origin' });
-  if (req.path !== '/auth/logout' && !/^application\/(json|zip|octet-stream)/.test(req.headers['content-type'] || '') && req.headers['content-length'] !== '0' && req.headers['content-length'] !== undefined) return res.status(415).json({ error: 'bad_content_type' });
+  if (req.path !== '/auth/logout' && !/^(application\/(json|zip|octet-stream)|image\/(png|jpeg|gif|webp)$)/.test(req.headers['content-type'] || '') && req.headers['content-length'] !== '0' && req.headers['content-length'] !== undefined) return res.status(415).json({ error: 'bad_content_type' });
   next();
 });
 
@@ -118,7 +120,7 @@ const audit = (actor, bot_id, action, detail) => db('h_audit_add', { actor, bot_
 const runner = (method, p, body, ms) => signedFetch(RUNNER_URL, RUNNER_SECRET, method, p, body, ms);
 const nudge = () => { if (RUNNER_URL) runner('POST', '/nudge', {}, 4000).catch(() => {}); };
 
-const DB_ERRORS = { bot_limit: [409, 'Free limit reached: every account can host 3 bots.'], too_many_tokens: [400, 'You can have at most 5 API tokens.'], platform_full: [503, 'The platform is full right now. Please try again later.'], slug_taken: [409, 'That address is already taken.'], slug_reserved: [400, 'That address is reserved.'], too_many_files: [413, 'Too many files (max 300).'], too_large: [413, 'Project is too large (max 4 MB of text).'], banned: [403, 'This account is suspended.'], mem_locked: [423, 'This bot was locked because it used far too much memory. Change its code (for example fix a memory leak), then you can start it again.'], too_many_vars: [400, 'Too many variables (max 30).'] };
+const DB_ERRORS = { img_count: [409, 'You can store at most 15 images.'], img_quota: [409, 'Your image storage is full (8 MB). Delete some images first.'], bot_limit: [409, 'Free limit reached: every account can host 3 bots.'], too_many_tokens: [400, 'You can have at most 5 API tokens.'], platform_full: [503, 'The platform is full right now. Please try again later.'], slug_taken: [409, 'That address is already taken.'], slug_reserved: [400, 'That address is reserved.'], too_many_files: [413, 'Too many files (max 300).'], too_large: [413, 'Project is too large (max 4 MB of text).'], banned: [403, 'This account is suspended.'], mem_locked: [423, 'This bot was locked because it used far too much memory. Change its code (for example fix a memory leak), then you can start it again.'], too_many_vars: [400, 'Too many variables (max 30).'] };
 
 // ---------- auth (Discord OAuth2, identify scope only) ----------
 function redirectUri() { return `${PUBLIC_URL || ''}/auth/callback`; }
@@ -154,7 +156,7 @@ app.get('/api/me', wrap(async (req, res) => {
   if (!req.session?.uid) return res.status(401).json({ error: 'login_required' });
   const u = await loadUser(req.session.uid);
   if (!u || u.banned) { req.session = null; return res.status(401).json({ error: 'login_required' }); }
-  res.json({ id: u.id, username: u.username, avatar: u.avatar, admin: ADMINS.has(u.id), limits: { bots: 3, memoryMb: Number(process.env.BOT_MEM_MB) || 128 } });
+  res.json({ id: u.id, username: u.username, avatar: u.avatar, admin: ADMINS.has(u.id), terms_ok: (u.terms_v || 0) >= legal.TERMS_V, terms_v: legal.TERMS_V, limits: { bots: 3, memoryMb: Number(process.env.BOT_MEM_MB) || 128 } });
 }));
 let platCache = { t: 0, v: null };
 app.get('/api/platform', wrap(async (req, res) => {
@@ -198,13 +200,16 @@ async function fetchGithubZip(repo) {
 }
 const importZip = (buf) => { try { return zipToFiles(buf); } catch (e) { throw Object.assign(new Error({ zip_too_many_files: 'Too many files (max 300).', zip_too_large: 'Project is too large (max 4 MB of text).', zip_too_many_entries: 'Archive has too many entries.' }[e.message] || 'That is not a valid zip file.'), { status: 400 }); } };
 
-app.post('/api/bots', requireUser, limitCreate, wrap(async (req, res) => {
+const needTerms = (req, res, next) => ((req.user.terms_v || 0) >= legal.TERMS_V || ADMINS.has(String(req.user.id)) ? next() : res.status(403).json({ error: 'terms_required' }));
+const SLUG_BAD = /(?:^|-)(?:discord|nitro|steam|official|support|staff|moderator|mod|admin|emerald|ddos|hack|hacker|nuke|nuker|raid|grabber|stealer|phish|phishing|cheat|exploit|porn|nsfw|xxx|nazi|rat|botnet|miner|crypto)(?:-|$)/i;
+app.post('/api/bots', requireUser, needTerms, limitCreate, wrap(async (req, res) => {
   const b = req.body || {};
   const name = String(b.name || '').trim().replace(/[\u0000-\u001f]/g, '');
   const slug = String(b.slug || slugify(name));
   const runtime = b.runtime, source = b.source || 'empty';
   if (!name || name.length > 40) return res.status(400).json({ error: 'Name must be 1–40 characters.' });
   if (!SLUG_RE.test(slug)) return res.status(400).json({ error: 'Address must be 3–30 characters: letters, numbers and dashes.' });
+  if (['images', 'report', 'rules', 'terms', 'privacy', 'account', 'activity'].includes(slug) || (SLUG_BAD.test(slug) && !ADMINS.has(req.user.id)) || (SLUG_BAD.test(name.replace(/\s+/g, '-')) && !ADMINS.has(req.user.id))) return res.status(400).json({ error: 'That name or address is not allowed (it looks like impersonation or forbidden software). Please choose another.' });
   if (!['node', 'python'].includes(runtime)) return res.status(400).json({ error: 'Choose Node.js or Python.' });
   if (!['empty', 'github', 'upload'].includes(source)) return res.status(400).json({ error: 'Bad source.' });
   const template = ['discordjs', 'discordpy', 'dashjs', 'dashpy', 'modjs', 'funjs'].includes(b.template) ? b.template : null;
@@ -288,7 +293,7 @@ async function doPower(user, botRow, action) {
   nudge();
   return bot;
 }
-app.post('/api/bots/:id/power', requireUser, limitPower, loadBot, wrap(async (req, res) => {
+app.post('/api/bots/:id/power', requireUser, limitPower, loadBot, (req, res, next) => ((req.body || {}).action === 'stop' ? next() : needTerms(req, res, next)), wrap(async (req, res) => {
   const action = (req.body || {}).action;
   if (!['start', 'stop', 'restart'].includes(action)) return res.status(400).json({ error: 'Bad action.' });
   res.json(pub(await doPower(req.user, req.bot, action)));
@@ -640,6 +645,73 @@ internal.post('/status', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 app.use('/internal', internal);
+
+// ---------- terms, legal pages, reports ----------
+app.post('/api/terms/accept', requireUser, limitWrite, wrap(async (req, res) => {
+  if ((req.body || {}).v !== legal.TERMS_V) return res.status(400).json({ error: 'Please reload the page and try again.' });
+  await db('h_terms_accept', { id: req.user.id, v: legal.TERMS_V });
+  userCache.delete(req.user.id); audit(req.user.id, null, 'terms_accepted', 'v' + legal.TERMS_V);
+  res.json({ ok: true });
+}));
+for (const k of ['terms', 'privacy', 'rules']) app.get('/' + k, (req, res) => { res.set('Cache-Control', 'public, max-age=300').type('html').send(legal.page(k)); });
+app.get('/report', (req, res) => { res.set('Cache-Control', 'no-cache').type('html').send(legal.reportPage()); });
+const limitReport = rateLimit({ windowMs: 3600000, limit: 6, keyGenerator: (r) => clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'You sent several reports already. Please try again later.' } });
+app.post('/api/report', limitReport, wrap(async (req, res) => {
+  const b = req.body || {};
+  if (b.hp) return res.json({ ok: true }); // honeypot field: bots fill it, people do not see it
+  const type = ['image', 'bot', 'security', 'privacy', 'other'].includes(b.type) ? b.type : 'other';
+  const reason = String(b.reason || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 500), target = String(b.target || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200), contact = String(b.contact || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80);
+  if (reason.length < 5) return res.status(400).json({ error: 'Please describe the problem in a few words.' });
+  const rep = 'rep:' + crypto.createHmac('sha256', IP_KEY).update(clientIp(req)).digest('hex').slice(0, 12);
+  const im = /\/i\/([a-f0-9]{16})/.exec(target);
+  if (type === 'image' && im) { const rr = await db('h_img_report', { id: im[1], reporter: rep, reason }).catch(() => null); if (rr && rr.reports >= 3) imgCache.delete(im[1]); }
+  await audit(rep, null, 'mod_report', `${type} ${target.slice(0, 80)} | ${reason.slice(0, 120)}${contact ? ' | ' + contact.slice(0, 30) : ''}`.slice(0, 295));
+  res.json({ ok: true });
+}));
+
+// ---------- image hosting (PNG/JPG/GIF/WebP only, checked, public links /i/<id>.<ext>) ----------
+const limitUpload = rateLimit({ windowMs: 3600000, limit: 30, keyGenerator: (r) => r.session?.uid || r.user?.id || clientIp(r), standardHeaders: true, legacyHeaders: false, message: { error: 'Too many uploads. Please try again later.' } });
+app.get('/api/images', requireUser, wrap(async (req, res) => { res.json({ images: await db('h_img_list', { owner: req.user.id }), base: PUBLIC_URL || '', limits: { count: 15, bytes: 8000000, each: images.MAX_BYTES } }); }));
+app.post('/api/images', requireUser, needTerms, limitUpload, express.raw({ type: ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/octet-stream'], limit: '1100kb' }), wrap(async (req, res) => {
+  const buf = req.body;
+  const v = images.validate(buf);
+  if (v.error) return res.status(400).json({ error: v.error });
+  const name = images.safeName(decodeURIComponent(String(req.headers['x-name'] || 'image').slice(0, 120)).replace(/\.[a-z0-9]{2,4}$/i, ''));
+  const r = await db('h_img_put', { owner: req.user.id, name, mime: v.mime, size: buf.length, w: v.w, h: v.h, data: buf.toString('base64') });
+  audit(req.user.id, null, 'image_upload', `${name}.${v.ext} ${Math.round(buf.length / 1024)} KB`);
+  res.json({ id: r.id, url: `${PUBLIC_URL || ''}/i/${r.id}.${v.ext}`, name, w: v.w, h: v.h, size: buf.length });
+}));
+app.delete('/api/images/:id', requireUser, limitWrite, wrap(async (req, res) => {
+  if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(400).json({ error: 'Bad id.' });
+  await db('h_img_delete', { id: req.params.id, owner: req.user.id }); imgCache.delete(req.params.id);
+  res.json({ ok: true });
+}));
+app.get('/api/admin/images', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_img_admin', {})); }));
+app.post('/api/admin/images/:id', requireUser, requireAdmin, limitWrite, wrap(async (req, res) => {
+  if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(400).json({ error: 'Bad id.' });
+  const a = (req.body || {}).action;
+  if (a === 'delete') await db('h_img_delete', { id: req.params.id }); else await db('h_img_admin', { id: req.params.id, hide: a === 'hide' });
+  imgCache.delete(req.params.id); audit(req.user.id, null, 'admin_image_' + a, req.params.id);
+  res.json({ ok: true });
+}));
+const imgCache = new Map(); let imgCacheBytes = 0;
+const limitImgView = rateLimit({ windowMs: 60000, limit: 300, keyGenerator: (r) => clientIp(r), standardHeaders: true, legacyHeaders: false });
+app.get(/^\/i\/([a-f0-9]{16})\.(png|jpg|gif|webp)$/, limitImgView, wrap(async (req, res) => {
+  const id = req.params[0], ext = req.params[1];
+  let e = imgCache.get(id);
+  if (!e || Date.now() - e.at > 120000) {
+    const r = await db('h_img_get', { id });
+    if (!r) { if (e) { imgCacheBytes -= e.buf.length; imgCache.delete(id); } return res.status(404).type('text').send('Not found'); }
+    if (e) imgCacheBytes -= e.buf.length;
+    e = { buf: Buffer.from(r.data, 'base64'), mime: r.mime, at: Date.now() };
+    imgCache.set(id, e); imgCacheBytes += e.buf.length;
+    while (imgCacheBytes > 24e6 && imgCache.size) { const k = imgCache.keys().next().value; imgCacheBytes -= imgCache.get(k).buf.length; imgCache.delete(k); }
+  }
+  const want = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[e.mime];
+  if (want !== ext) return res.status(404).type('text').send('Not found');
+  res.set({ 'Content-Type': e.mime, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'cross-origin', 'Cache-Control': 'public, max-age=3600', 'Content-Disposition': 'inline; filename="image.' + ext + '"', 'Content-Length': e.buf.length });
+  res.end(req.method === 'HEAD' ? undefined : e.buf);
+}));
 
 // ---------- static site + client-side routes (/dashboard, /<bot-slug>) ----------
 const PUB = path.join(__dirname, 'public');

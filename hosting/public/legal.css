@@ -1,0 +1,20 @@
+*{box-sizing:border-box}html{background:#07110d}
+body{margin:0;font:16px/1.7 Inter,system-ui,sans-serif;color:#cfdad4;background:radial-gradient(900px 500px at 50% -10%,rgba(46,230,138,.10),transparent 70%),#07110d}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;max-width:880px;margin:0 auto;padding:20px 22px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;font:700 17px Manrope,Inter,sans-serif;text-decoration:none}
+nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+nav a{color:#9db1a7;text-decoration:none;padding:7px 12px;border-radius:9px;font-size:14px}
+nav a:hover,nav a.on{background:rgba(255,255,255,.08);color:#fff}
+nav a.go{background:#2ee68a;color:#04150d;font-weight:600}
+main{max-width:760px;margin:0 auto;padding:18px 22px 40px}
+h1{font:800 34px/1.15 Manrope,Inter,sans-serif;color:#fff;margin:.3em 0 .1em}
+h2{font:700 20px Manrope,Inter,sans-serif;color:#fff;margin:1.8em 0 .4em}
+p,li{color:#b7c6be}ul{padding-left:1.2em}li{margin:.35em 0}
+a{color:#4be9a0}.lead{font-size:18px;color:#d6e2db}.muted{color:#7d9288;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}th,td{border:1px solid rgba(255,255,255,.1);padding:9px 11px;text-align:left;vertical-align:top}th{background:rgba(255,255,255,.05);color:#fff}
+label{display:block;margin:16px 0;color:#d6e2db;font-weight:500}
+input,select,textarea{display:block;width:100%;margin-top:7px;padding:11px 13px;background:#0d1b15;border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#fff;font:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid #2ee68a;outline-offset:1px}
+button{margin-top:6px;padding:12px 22px;border:0;border-radius:10px;background:#2ee68a;color:#04150d;font:700 15px Inter,sans-serif;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}.note{min-height:1.5em}
+footer{max-width:760px;margin:0 auto;padding:20px 22px 60px;color:#7d9288;font-size:14px;border-top:1px solid rgba(255,255,255,.08)}footer a{color:#9db1a7}

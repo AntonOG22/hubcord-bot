@@ -3,7 +3,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var RESERVED = ['', 'dashboard', 'new', 'activity', 'admin', 'account', 'help'];
+  var RESERVED = ['', 'images', 'dashboard', 'new', 'activity', 'admin', 'account', 'help'];
   var LANG = { node: 'Node.js', python: 'Python' };
   var ST = { running: ['on', 'Online'], stopped: ['off', 'Offline'], queued: ['q', 'Queued'], starting: ['bld', 'Starting'], installing: ['bld', 'Installing'], crashed: ['bad', 'Stopped'], error: ['bad', 'Error'] };
   var me = null, bots = [], timers = [];
@@ -19,7 +19,7 @@
     var r = await fetch(path, opts), j = null;
     try { j = await r.json(); } catch (e) {}
     if (r.status === 401 && path !== '/api/me') { me = null; go('/'); throw new Error('Please log in again.'); }
-    if (!r.ok) throw new Error((j && j.error) || 'Something went wrong.');
+    if (!r.ok) { if (j && j.error === 'terms_required') { showTerms(); throw new Error('Please accept the terms first.'); } throw new Error((j && j.error) || 'Something went wrong.'); }
     return j;
   }
 
@@ -59,6 +59,7 @@
     if (seg === '') return landing();
     if (!me) { location.href = '/auth/login'; return; }
     show('app');
+    if (me.terms_ok === false) showTerms();
     watchCrashes();
     try { if (!localStorage.getItem('tour') && !window.__toured) { window.__toured = true; setTimeout(tour, 600); } } catch (e) {}
     $('#me').innerHTML = '<span class="av">' + (me.avatar ? '<img src="' + esc(me.avatar) + '" alt="" width="30" height="30" style="border-radius:50%;display:block">' : esc((me.username || '?')[0].toUpperCase())) + '</span>' + esc(me.username);
@@ -66,8 +67,8 @@
     if (me.admin) $('#navAdmin').classList.remove('hidden');
     try { bots = await api('GET', '/api/bots'); } catch (e) { bots = []; }
     sidebar();
-    var page = { dashboard: pgDash, new: pgNew, activity: pgActivity, admin: pgAdmin, account: pgAccount, help: pgHelp }[seg];
-    if (page) { $('#crumb').innerHTML = '<b>' + esc({ dashboard: 'My bots', new: 'New bot', activity: 'Activity', admin: 'Admin', account: 'Account', help: 'Help and rules' }[seg]) + '</b>'; return page(); }
+    var page = { dashboard: pgDash, new: pgNew, activity: pgActivity, admin: pgAdmin, account: pgAccount, help: pgHelp, images: pgImages }[seg];
+    if (page) { $('#crumb').innerHTML = '<b>' + esc({ dashboard: 'My bots', new: 'New bot', activity: 'Activity', admin: 'Admin', account: 'Account', help: 'Help and rules', images: 'Images' }[seg]) + '</b>'; return page(); }
     var bot = bots.filter(function (b) { return b.slug === seg; })[0];
     if (!bot) return notFound();
     $('#crumb').innerHTML = '<a href="/dashboard" data-nav style="color:var(--dim)">My bots</a> / <b>' + esc(bot.name) + '</b>';
@@ -418,6 +419,54 @@
         ['Rules', 'No mining, spam, selfbots, DDoS or scanning tools, proxies or anything against the Discord Terms. Violations are stopped and accounts can be suspended. Creating extra accounts to get more bots is not allowed.']].map(function (x) { return '<div class="card"><h3>' + x[0] + '</h3><p>' + x[1] + '</p></div>'; }).join('') + '</div>';
     $('#hg').onclick = async function () { try { var r = await fetch('/ai-guide.md'); copyText(await r.text()); } catch (e) { toast('Could not load the guide'); } };
   }
+
+  // ---------- terms gate ----------
+  function showTerms() {
+    if ($('#tm')) return;
+    var d = document.createElement('div'); d.id = 'tm'; d.className = 'tm'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'tmT');
+    d.innerHTML = '<div class="tmb"><h2 id="tmT">Before you continue</h2><p>Emerald Hosting is free and shared, so a few rules apply. Please read them once:</p><ul><li><a href="/terms" target="_blank" rel="noopener">Terms of Service</a></li><li><a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></li><li><a href="/rules" target="_blank" rel="noopener">Acceptable Use Rules</a> (no mining, spam, selfbots, attacks, stealing, illegal or harmful images)</li></ul><label class="chk"><input type="checkbox" id="tmC" /> I have read and accept all three.</label><div class="rowb"><button class="btn btn-p" id="tmA" disabled>Accept and continue</button><button class="btn btn-g" id="tmL">Log out</button></div></div>';
+    document.body.appendChild(d);
+    var c = $('#tmC'), a = $('#tmA'); c.focus();
+    c.onchange = function () { a.disabled = !c.checked; };
+    $('#tmL').onclick = function () { fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).then(function () { location.href = '/'; }); };
+    a.onclick = async function () { a.disabled = true; try { await api('POST', '/api/terms/accept', { v: me.terms_v }); me.terms_ok = true; d.remove(); toast('Thank you'); } catch (e) { toast(e.message); a.disabled = false; } };
+  }
+
+  // ---------- images ----------
+  var EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+  async function pgImages() {
+    $('#view').innerHTML = '<div class="vh"><div><h1>Images</h1><p>Upload PNG, JPG, GIF or WebP images and use the public link in your bot (for example in embeds).</p></div></div>' +
+      '<div class="panel"><label class="drop" id="drop" for="imF"><b>Click or drop an image here</b><span>PNG, JPG, GIF, WebP · up to 1 MB each · 15 images · 8 MB in total</span><input type="file" id="imF" accept="image/png,image/jpeg,image/gif,image/webp" hidden /></label><div class="note" id="imN">Images get a public link. Anyone with the link can see them, so never upload anything private. Allowed content is described in the <a href="/rules" target="_blank" rel="noopener">rules</a>; images can be reported.</div></div>' +
+      '<div class="panel" style="margin-top:14px"><h3>Your images <span class="muted" id="imQ" style="font-weight:400"></span></h3><div class="igrid" id="imG"><div class="empty">Loading…</div></div></div>';
+    async function load() {
+      var r = await api('GET', '/api/images'), tot = r.images.reduce(function (a, i) { return a + i.size; }, 0);
+      $('#imQ').textContent = '· ' + r.images.length + ' of ' + r.limits.count + ' · ' + (tot / 1048576).toFixed(1) + ' of ' + (r.limits.bytes / 1048576) + ' MB';
+      $('#imG').innerHTML = r.images.length ? r.images.map(function (i) {
+        var u = location.origin + '/i/' + i.id + '.' + EXT[i.mime];
+        return '<div class="ic2"><a href="' + esc(u) + '" target="_blank" rel="noopener" class="th"><img src="' + esc(u) + '" alt="" loading="lazy" width="160" height="120" /></a><b title="' + esc(i.name) + '">' + esc(i.name) + '</b><small>' + i.w + '×' + i.h + ' · ' + Math.round(i.size / 1024) + ' KB' + (i.hidden ? ' · <span style="color:#ff8a8a">hidden (reported)</span>' : '') + '</small><div class="rowb"><button class="btn btn-g sm" data-cp="' + esc(u) + '">Copy link</button><button class="btn btn-d sm" data-del="' + esc(i.id) + '">Delete</button></div></div>';
+      }).join('') : '<div class="empty">No images yet.</div>';
+      $$('[data-cp]').forEach(function (b) { b.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.cp) : Promise.reject()).then(function () { toast('Link copied'); }, function () { toast(b.dataset.cp); }); }; });
+      $$('[data-del]').forEach(function (b) { b.onclick = async function () { if (!confirm('Delete this image? Its link stops working.')) return; try { await api('DELETE', '/api/images/' + b.dataset.del); toast('Deleted'); load(); } catch (e) { toast(e.message); } }; });
+    }
+    async function up(file) {
+      if (!file) return;
+      if (!EXT[file.type]) return toast('Only PNG, JPG, GIF and WebP images.');
+      if (file.size > 1000000) return toast('That image is larger than 1 MB.');
+      $('#imN').textContent = 'Uploading…';
+      try {
+        var r = await fetch('/api/images', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': file.type, 'x-name': encodeURIComponent(file.name) }, body: file });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok) { if (j.error === 'terms_required') { showTerms(); } throw new Error(j.error || 'Upload failed.'); }
+        $('#imN').innerHTML = 'Uploaded. Link: <span class="mono">' + esc(j.url) + '</span>'; toast('Uploaded'); load();
+      } catch (e) { $('#imN').textContent = e.message; toast(e.message); }
+    }
+    var dz = $('#drop'); $('#imF').onchange = function () { up(this.files[0]); this.value = ''; };
+    ['dragover', 'dragenter'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('on'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove('on'); }); });
+    dz.addEventListener('drop', function (e) { up(e.dataTransfer.files[0]); });
+    try { await load(); } catch (e) { $('#imG').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+  }
+
   async function pgAdmin() {
     if (!me.admin) return notFound();
     $('#view').innerHTML = '<div class="vh"><div><h1>Admin</h1><p>All bots on the platform.</p></div></div><div class="panel" id="adm"><div class="empty">Loading…</div></div>';
@@ -427,6 +476,10 @@
       $$('[data-stop]').forEach(function (b) { b.onclick = async function () { try { await api('POST', '/api/admin/stop/' + b.dataset.stop, {}); toast('Stopped'); pgAdmin(); } catch (e) { toast(e.message); } }; });
       $$('[data-doff]').forEach(function (b) { b.onclick = async function () { try { await api('POST', '/api/admin/dash/' + b.dataset.doff, { off: true }); toast('Dashboard switched off'); } catch (e) { toast(e.message); } }; });
       $$('[data-ban]').forEach(function (b) { b.onclick = async function () { if (!confirm('Ban this user and stop all their bots?')) return; try { await api('POST', '/api/admin/ban', { id: b.dataset.ban }); toast('Banned'); pgAdmin(); } catch (e) { toast(e.message); } }; });
+      var ai = await api('GET', '/api/admin/images').catch(function () { return []; });
+      $('#view').insertAdjacentHTML('beforeend', '<div class="panel" style="margin-top:14px"><h3>Images</h3><p>Most reported first. Reported images are hidden automatically after 3 reports.</p><div class="igrid">' + (ai.length ? ai.map(function (i) { return '<div class="ic2"><a class="th" href="/i/' + esc(i.id) + '.png" target="_blank" rel="noopener"><span class="muted">' + esc(i.id) + '</span></a><b>' + esc(i.name) + '</b><small>user ' + esc(i.owner) + ' · ' + Math.round(i.size / 1024) + ' KB · ' + i.reports + ' reports' + (i.hidden ? ' · hidden' : '') + '</small>' + (i.reasons.length ? '<small>' + i.reasons.map(esc).join(' | ') + '</small>' : '') + '<div class="rowb"><button class="btn btn-g sm" data-ih="' + esc(i.id) + '" data-hv="' + (i.hidden ? 'show' : 'hide') + '">' + (i.hidden ? 'Show' : 'Hide') + '</button><button class="btn btn-d sm" data-idel="' + esc(i.id) + '">Delete</button><button class="btn btn-d sm" data-ban="' + esc(i.owner) + '">Ban owner</button></div></div>'; }).join('') : '<div class="empty">No images.</div>') + '</div></div>');
+      $$('[data-ih]').forEach(function (b) { b.onclick = async function () { try { await api('POST', '/api/admin/images/' + b.dataset.ih, { action: b.dataset.hv }); pgAdmin(); } catch (e) { toast(e.message); } }; });
+      $$('[data-idel]').forEach(function (b) { b.onclick = async function () { if (!confirm('Delete this image?')) return; try { await api('POST', '/api/admin/images/' + b.dataset.idel, { action: 'delete' }); pgAdmin(); } catch (e) { toast(e.message); } }; });
       var fl = await api('GET', '/api/admin/flags').catch(function () { return []; });
       $('#view').insertAdjacentHTML('beforeend', '<div class="panel" style="margin-top:14px"><h3>Moderation log</h3><p>Automatic scan before every start. “block” stops the bot, “warn” is only logged. Three blocks in 7 days suspend the account automatically.</p>' + (fl.length ? fl.slice(0, 40).map(function (f) { return '<div class="bk"><div><b>' + esc(f.action.replace('mod_', '')) + '</b> <small>' + esc(f.bot || '–') + ' · user ' + esc(f.actor) + ' · ' + new Date(f.at).toLocaleString('en-GB') + '</small><small>' + esc(f.detail) + '</small></div>' + (f.actor && /^[0-9]{5,30}$/.test(f.actor) ? '<button class="btn btn-d sm" data-ban="' + esc(f.actor) + '">Ban user</button>' : '') + '</div>'; }).join('') : '<div class="empty">Nothing flagged yet.</div>') + '</div>');
       $$('#view [data-ban]').forEach(function (b) { if (b.dataset.bound) return; b.dataset.bound = 1; b.onclick = async function () { if (!confirm('Ban this user and stop all their bots?')) return; try { await api('POST', '/api/admin/ban', { id: b.dataset.ban }); toast('Banned'); pgAdmin(); } catch (e) { toast(e.message); } }; });
