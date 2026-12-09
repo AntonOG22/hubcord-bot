@@ -22,6 +22,12 @@ function start(name, file, env, opts) {
   children[name] = c;
   c.on('exit', (code, sig) => { console.log(`[supervisor] ${name} exited (${code || sig}), restarting in 3 s`); setTimeout(() => start(name, file, env, opts), 3000); });
 }
-start('panel', 'server.js', panelEnv, { uid: PANEL_UID, gid: PANEL_UID });
-start('runner', 'runner.js', runnerEnv, {});
+if (E.ROLE === 'worker') {
+  // worker node: only the runner, reachable over HTTPS (every request is HMAC-signed); the panel lives on the main service
+  Object.assign(runnerEnv, { RUNNER_PORT: PORT, RUNNER_HOST: '0.0.0.0', NODE_ID: E.NODE_ID, PANEL_URL: E.PANEL_URL, NODE_URL: E.RENDER_EXTERNAL_URL || E.NODE_URL });
+  start('runner', 'runner.js', runnerEnv, {});
+} else {
+  start('panel', 'server.js', panelEnv, { uid: PANEL_UID, gid: PANEL_UID });
+  start('runner', 'runner.js', runnerEnv, {});
+}
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { for (const c of Object.values(children)) { c.removeAllListeners('exit'); try { c.kill(s); } catch {} } setTimeout(() => process.exit(0), 1500); });

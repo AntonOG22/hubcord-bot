@@ -6,9 +6,13 @@ const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const express = require('express');
-const { signedFetch, verifySigned, validEnvKey, validPath, validStart } = require('./lib/common');
+const http = require('http');
+const { signedFetch, verifySigned, validEnvKey, validPath, validStart, sig, SKEW_MS } = require('./lib/common');
 
 const PORT = Number(process.env.RUNNER_PORT) || 10001;
+const NODE_ID = process.env.NODE_ID || 'main'; // 'main' = the service that also runs the panel; workers are w1, w2, ...
+const HOST = process.env.RUNNER_HOST || '127.0.0.1'; // workers listen publicly (every request is signed)
+const NODE_URL = process.env.NODE_URL || '';
 const PANEL_URL = process.env.PANEL_URL || '';
 const SECRET = process.env.RUNNER_SECRET || '';
 const BASE = process.env.BOTS_DIR || '/var/hosting';
@@ -29,7 +33,7 @@ const INSTALL_TIMEOUT_MS = 180000;
 const TICK = 5000;
 
 const log = (...a) => console.log('[runner]', ...a);
-const WEB_PORT_BASE = 21000;
+const WEB_PORT_BASE = Number(process.env.WEB_PORT_BASE) || 21000;
 const slots = Array.from({ length: MAX_BOTS }, (_, i) => ({ uid: UID_BASE + i, id: null, dir: path.join(BASE, 'slot' + i) }));
 const bots = new Map(); // id -> bot
 let isolated = false;
@@ -119,7 +123,7 @@ function addLog(b, stream, text) {
 function pushLog(b, s, m) { b.seq++; b.logs.push({ n: b.seq, t: Date.now(), s, m }); if (b.logs.length > 400) b.logs.shift(); }
 
 // ---------- panel communication ----------
-const panel = (method, p, body) => signedFetch(PANEL_URL, SECRET, method, p, body, 15000);
+const panel = (method, p, body) => signedFetch(PANEL_URL, SECRET, method, p, body, 15000, { 'x-node': NODE_ID });
 async function report(b, status, lastExit) {
   if (b.stopping && status !== 'stopped') return; // a stop request wins over late status updates
   b.state = status; b.pending = { status, lastExit: lastExit || null }; // kept until the panel confirms; resent by the watchdog if it did not arrive
@@ -356,6 +360,25 @@ function watchdog() {
 // ---------- HTTP ----------
 const app = express();
 app.disable('x-powered-by');
+if (NODE_ID !== 'main') { app.set('trust proxy', 1); app.use(require('express-rate-limit')({ windowMs: 60000, limit: 900, standardHeaders: false, legacyHeaders: false, message: { error: 'rate_limited' } })); }
+// dashboard traffic for bots on this node (streamed, so it must come before the JSON body parser)
+const seenWeb = new Map();
+app.use('/web/:id', (req, res) => {
+  const ts = String(req.headers['x-ts'] || ''), got = String(req.headers['x-sig'] || '');
+  if (!SECRET || !/^\d{13}$/.test(ts) || !/^[0-9a-f]{64}$/.test(got) || Math.abs(Date.now() - Number(ts)) > SKEW_MS) return res.status(401).json({ error: 'unauthorized' });
+  const want = sig(SECRET, req.method, req.originalUrl, ts, 'stream');
+  if (!require('crypto').timingSafeEqual(Buffer.from(want), Buffer.from(got)) || seenWeb.has(got)) return res.status(401).json({ error: 'unauthorized' });
+  const now = Date.now(); for (const [k, t] of seenWeb) if (now - t > SKEW_MS * 2) seenWeb.delete(k); seenWeb.set(got, now);
+  const b = bots.get(req.params.id);
+  if (!b || !b.slot || !b.slot.id || b.state !== 'running') return res.status(502).json({ error: 'not_running' });
+  const port = WEB_PORT_BASE + slots.indexOf(b.slot);
+  const headers = { ...req.headers, host: `127.0.0.1:${port}` }; delete headers['x-ts']; delete headers['x-sig'];
+  const up = http.request({ host: '127.0.0.1', port, method: req.method, path: req.url || '/', headers, timeout: 25000 }, (ur) => { res.writeHead(ur.statusCode, ur.headers); ur.pipe(res); });
+  up.on('timeout', () => up.destroy(new Error('timeout')));
+  up.on('error', () => { if (!res.headersSent) res.status(502).json({ error: 'bot_unreachable' }); else res.destroy(); });
+  res.on('close', () => up.destroy());
+  req.pipe(up);
+});
 app.use(express.json({ limit: '10kb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.get('/health', (req, res) => res.json({ ok: true }));
 app.use(verifySigned(SECRET));
@@ -363,7 +386,7 @@ app.post('/nudge', (req, res) => { reconcile(); res.json({ ok: true }); });
 app.get('/info', (req, res) => {
   const mb = memBudget(), per = Math.max(DEFAULT_BOT_MB, 1);
   const more = Math.max(0, Math.min(MAX_BOTS - mb.running - mb.installing, mb.free >= INSTALL_NEED_MB ? Math.floor((mb.free - 0) / per) : 0));
-  res.json({ isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, node: process.version, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress });
+  res.json({ node: NODE_ID, isolated, max: MAX_BOTS, running: [...bots.values()].filter((b) => b.child).length, memMb: MEM_MB, node: process.version, totalMb: mb.total, freeMb: Math.max(0, mb.free), moreFit: more, egress });
 });
 app.get('/bots/:id/logs', (req, res) => {
   const b = bots.get(req.params.id);
@@ -426,7 +449,12 @@ async function main() {
   log(`uid=${process.getuid ? process.getuid() : '?'} isolation=${isolated} maxBots=${MAX_BOTS} mem=${MEM_MB}MB`);
   if (!isolated) log('REFUSING to run bots: cannot drop privileges. Bots stay stopped.');
   else { prepareDirs(); try { applyEgress(); } catch (e) { log('egress setup failed: ' + e.message); } }
-  app.listen(PORT, '127.0.0.1', () => log('listening on 127.0.0.1:' + PORT + ' (internal only)'));
+  app.listen(PORT, HOST, () => log(`node ${NODE_ID} listening on ${HOST}:${PORT}` + (HOST === '127.0.0.1' ? ' (internal only)' : ' (signed requests only)')));
+  if (NODE_ID !== 'main') {
+    // a worker announces itself to the main node (and keeps doing so); the main node then schedules bots onto it
+    const hello = () => panel('POST', '/internal/node/hello', { url: NODE_URL }).catch((e) => log('hello failed: ' + (e.message || e)));
+    setTimeout(hello, 1500); setInterval(hello, 20000);
+  }
   setInterval(watchdog, TICK);
   setInterval(reconcile, 15000);
   setTimeout(reconcile, 1500);

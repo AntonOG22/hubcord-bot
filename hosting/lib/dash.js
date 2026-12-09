@@ -5,6 +5,8 @@
 // because dashboards bring their own HTML. To keep them from touching the panel (same
 // origin!), every response is sandboxed into an opaque origin and cookies are stripped.
 const http = require('http');
+const https = require('https');
+const { sig } = require('./common');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 
@@ -85,7 +87,7 @@ h1{margin:0 0 10px;font-size:1.4rem}p{color:#93a39b;line-height:1.6;font-size:.9
     const c = portCache.get(bot.id);
     if (c && c.exp > Date.now()) return c.port;
     let port = null;
-    try { port = (await runner('GET', `/bots/${bot.id}/port`, undefined, 3000)).port; } catch {}
+    try { port = (await o.callBot(bot, 'GET', `/bots/${bot.id}/port`, undefined, 3000)).port; } catch {}
     portCache.set(bot.id, { port, exp: Date.now() + (port ? 5000 : 2000) });
     return port;
   }
@@ -248,7 +250,15 @@ h1{margin:0 0 10px;font-size:1.4rem}p{color:#93a39b;line-height:1.6;font-size:.9
     let upQuery = '';
     if (req.url.includes('?')) { upQuery = req.url.slice(req.url.indexOf('?')); }
     if (/[?&]_ec=/.test(upQuery)) { const qs = new URLSearchParams(upQuery.slice(1)); qs.delete('_ec'); const t = qs.toString(); upQuery = t ? '?' + t : ''; }
-    const up = http.request({ host: '127.0.0.1', port, method: req.method, path: (rest || '/') + upQuery, headers, timeout: 25000 }, (ur) => {
+    // the bot may run on another node: then the request goes (signed, over HTTPS) to that node, which hands it to the bot's local port
+    const tgt = o.target(bot);
+    let client = http, ropts = { host: '127.0.0.1', port, method: req.method, path: (rest || '/') + upQuery, headers, timeout: 25000 };
+    if (tgt) {
+      const u = new URL(tgt.url), p2 = `/web/${bot.id}${rest || '/'}${upQuery}`, ts = String(Date.now());
+      headers['x-ts'] = ts; headers['x-sig'] = sig(tgt.secret, req.method, p2, ts, 'stream'); headers.host = u.host;
+      client = u.protocol === 'http:' ? http : https; ropts = { host: u.hostname, port: Number(u.port) || 443, method: req.method, path: p2, headers, timeout: 25000 };
+    }
+    const up = client.request(ropts, (ur) => {
       const out = {};
       for (const [k, v] of Object.entries(ur.headers)) {
         if (HOP.has(k) || k === 'set-cookie' || k === 'content-security-policy' || k === 'content-security-policy-report-only' || k === 'strict-transport-security' || k === 'x-frame-options' || k === 'referrer-policy' || k === 'access-control-allow-origin' || k === 'access-control-allow-credentials') continue;

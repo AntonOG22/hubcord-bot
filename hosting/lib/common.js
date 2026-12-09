@@ -49,10 +49,10 @@ function sig(secret, method, path, ts, body) {
   const h = crypto.createHash('sha256').update(body || '').digest('hex');
   return crypto.createHmac('sha256', secret).update(`${ts}\n${method.toUpperCase()}\n${path}\n${h}`).digest('hex');
 }
-async function signedFetch(base, secret, method, path, bodyObj, timeoutMs = 10000) {
+async function signedFetch(base, secret, method, path, bodyObj, timeoutMs = 10000, extra) {
   const body = bodyObj === undefined ? '' : JSON.stringify(bodyObj);
   const ts = String(Date.now());
-  const headers = { 'x-ts': ts, 'x-sig': sig(secret, method, path, ts, body) };
+  const headers = { 'x-ts': ts, 'x-sig': sig(secret, method, path, ts, body), ...(extra || {}) };
   if (body) headers['content-type'] = 'application/json';
   const r = await fetch(base.replace(/\/$/, '') + path, { method, headers, body: body || undefined, signal: AbortSignal.timeout(timeoutMs) });
   const text = await r.text();
@@ -92,4 +92,6 @@ function validStart(runtime, cmd) {
   return false;
 }
 
-module.exports = { db, encrypt, decrypt, signedFetch, verifySigned, validEnvKey, validPath, validStart };
+// per-node secret: a worker can only prove its own identity, never another node's
+const nodeSecret = (master, id) => crypto.createHmac('sha256', master).update('node:' + id).digest('hex');
+module.exports = { db, encrypt, decrypt, signedFetch, verifySigned, sig, nodeSecret, SKEW_MS, validEnvKey, validPath, validStart };

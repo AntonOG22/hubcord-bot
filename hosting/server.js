@@ -29,7 +29,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const dash = require('./lib/dash')(app, {
-  db, runner: (...a) => runner(...a), PUBLIC_URL, PROD, CLIENT_ID, CLIENT_SECRET, ENC_KEY: process.env.ENC_KEY, clientIp: (r) => clientIp(r),
+  db, runner: (...a) => runner(...a), callBot: (...a) => nodes.callBot(...a), target: (b) => nodes.target(b), PUBLIC_URL, PROD, CLIENT_ID, CLIENT_SECRET, ENC_KEY: process.env.ENC_KEY, clientIp: (r) => clientIp(r),
 });
 app.use(helmet({
   contentSecurityPolicy: {
@@ -118,7 +118,8 @@ const loadBot = wrap(async (req, res, next) => {
 const pub = (b) => ({ dash_enabled: !!b.dash_enabled, dash_access: b.dash_access || 'login', dash_allow: Array.isArray(b.dash_allow) ? b.dash_allow : [], dash_admin_off: !!b.dash_admin_off, auto_restart: b.auto_restart !== false, notify_dm: !!b.notify_dm, has_webhook: !!b.webhook_enc, id: b.id, name: b.name, slug: b.slug, runtime: b.runtime, start_cmd: b.start_cmd, source: b.source, repo: b.repo, desired: b.desired, status: b.status, restarts: b.restarts, last_exit: b.last_exit, created_at: b.created_at });
 const audit = (actor, bot_id, action, detail) => db('h_audit_add', { actor, bot_id, action, detail }).catch(() => {});
 const runner = (method, p, body, ms) => signedFetch(RUNNER_URL, RUNNER_SECRET, method, p, body, ms);
-const nudge = () => { if (RUNNER_URL) runner('POST', '/nudge', {}, 4000).catch(() => {}); };
+const nodes = require('./lib/nodes')({ RUNNER_URL, RUNNER_SECRET, audit, log: (m) => console.log('[nodes] ' + m) });
+const nudge = () => { if (RUNNER_URL) nodes.nudgeAll(); };
 
 const DB_ERRORS = { img_count: [409, 'You can store at most 15 images.'], img_quota: [409, 'Your image storage is full (8 MB). Delete some images first.'], bot_limit: [409, 'Free limit reached: every account can host 3 bots.'], too_many_tokens: [400, 'You can have at most 5 API tokens.'], platform_full: [503, 'The platform is full right now. Please try again later.'], slug_taken: [409, 'That address is already taken.'], slug_reserved: [400, 'That address is reserved.'], too_many_files: [413, 'Too many files (max 300).'], too_large: [413, 'Project is too large (max 4 MB of text).'], banned: [403, 'This account is suspended.'], mem_locked: [423, 'This bot was locked because it used far too much memory. Change its code (for example fix a memory leak), then you can start it again.'], too_many_vars: [400, 'Too many variables (max 30).'] };
 
@@ -162,7 +163,7 @@ let platCache = { t: 0, v: null };
 app.get('/api/platform', wrap(async (req, res) => {
   if (Date.now() - platCache.t > 5000) {
     let v = { available: false };
-    try { const i = await runner('GET', '/info', undefined, 2500); v = { available: true, slots: i.max, running: i.running, freeMb: i.freeMb, moreFit: i.moreFit }; } catch {}
+    const cap = nodes.capacity(); v = { available: cap.available, slots: cap.slots, running: cap.running, freeMb: cap.freeMb, moreFit: cap.moreFit };
     platCache = { t: Date.now(), v };
   }
   res.json({ ...platCache.v, dmAvailable: !!EMERALD_BOT_TOKEN, emeraldUrl: EMERALD_URL });
@@ -289,8 +290,9 @@ async function doPower(user, botRow, action) {
   if (action !== 'stop' && !ADMINS.has(String(user.id))) await moderate(user, botRow);
   const bot = await db('h_bot_desired', { id: botRow.id, owner: user.id, desired: action === 'stop' ? 'stopped' : 'running', bump: action === 'restart' });
   audit(user.id, bot.id, 'bot_' + action, bot.name);
+  if (action !== 'stop') await nodes.scheduleNow();
   if (action === 'stop') { await db('h_bot_status', { id: bot.id, status: 'stopped', last_exit: null, restarts: 0 }).catch(() => {}); bot.status = 'stopped'; }
-  nudge();
+  nodes.nudgeBot(bot);
   return bot;
 }
 app.post('/api/bots/:id/power', requireUser, limitPower, loadBot, (req, res, next) => ((req.body || {}).action === 'stop' ? next() : needTerms(req, res, next)), wrap(async (req, res) => {
@@ -303,7 +305,7 @@ const limitStdin = rateLimit({ windowMs: 60000, limit: 40, keyGenerator: (r) => 
 app.post('/api/bots/:id/stdin', requireUser, loadBot, limitStdin, wrap(async (req, res) => {
   const line = (req.body || {}).line;
   if (typeof line !== 'string' || !line.length || line.length > 500) return res.status(400).json({ error: 'Type something up to 500 characters.' });
-  try { await runner('POST', `/bots/${req.bot.id}/stdin`, { line }, 5000); } catch (e) { return res.status(e.status === 429 ? 429 : 409).json({ error: e.status === 429 ? 'The bot is not reading its input.' : 'The bot is not running.' }); }
+  try { await nodes.callBot(req.bot, 'POST', `/bots/${req.bot.id}/stdin`, { line }, 5000); } catch (e) { return res.status(e.status === 429 ? 429 : 409).json({ error: e.status === 429 ? 'The bot is not reading its input.' : 'The bot is not running.' }); }
   res.json({ ok: true });
 }));
 
@@ -429,6 +431,7 @@ app.post('/api/bots/:id/deploy', requireUser, limitPower, loadBot, wrap(async (r
   if (!imp.files.length) return res.status(400).json({ error: 'No usable text files found in that repository.' });
   await db('h_files_replace', { bot_id: req.bot.id, files: imp.files });
   const bot = await db('h_bot_desired', { id: req.bot.id, owner: req.user.id, desired: 'running', bump: true });
+  await nodes.scheduleNow();
   audit(req.user.id, bot.id, 'bot_deploy', req.bot.repo);
   nudge();
   res.json(pub(bot));
@@ -486,7 +489,7 @@ const limitFix = rateLimit({ windowMs: 60000, limit: 12, keyGenerator: (r) => r.
 app.post('/api/bots/:id/autofix', requireUser, limitFix, loadBot, wrap(async (req, res) => {
   const files = await db('h_files_get', { bot_id: req.bot.id });
   let logText = '';
-  try { const r = await runner('GET', `/bots/${req.bot.id}/logs?after=0`, undefined, 6000); logText = r.lines.slice(-80).map((l) => l.m).join('\n'); } catch {}
+  try { const r = await nodes.callBot(req.bot, 'GET', `/bots/${req.bot.id}/logs?after=0`, undefined, 6000); logText = r.lines.slice(-80).map((l) => l.m).join('\n'); } catch {}
   const r = await autofix(files, req.bot.runtime, logText);
   const out = r.fixes.filter((f) => validPath(f.path) && typeof f.content === 'string' && f.content.length <= 500000);
   if ((req.body || {}).apply === true) {
@@ -501,7 +504,7 @@ app.post('/api/bots/:id/autofix', requireUser, limitFix, loadBot, wrap(async (re
 app.get('/api/bots/:id/logs', requireUser, loadBot, wrap(async (req, res) => {
   const after = Math.max(0, parseInt(req.query.after, 10) || 0);
   if (!RUNNER_URL) return res.status(503).json({ error: 'runner_unavailable' });
-  try { res.json(await runner('GET', `/bots/${req.bot.id}/logs?after=${after}`, undefined, 6000)); } catch { res.status(502).json({ error: 'runner_unavailable' }); }
+  try { res.json(await nodes.callBot(req.bot, 'GET', `/bots/${req.bot.id}/logs?after=${after}`, undefined, 6000)); } catch { res.status(502).json({ error: 'runner_unavailable' }); }
 }));
 app.get('/api/activity', requireUser, wrap(async (req, res) => { res.json(await db('h_audit_list', { actor: req.user.id })); }));
 
@@ -554,7 +557,7 @@ app.post('/api/bots/:id/ai', requireUser, requireCookie, loadBot, limitAi, wrap(
       case 'read_file': { if (!validPath(a.path)) return { error: 'Bad path.' }; const f = (await db('h_files_get', { bot_id: bot.id })).find((x) => x.path === a.path); return f ? { path: f.path, content: f.content.slice(0, 20000), truncated: f.content.length > 20000 } : { error: 'File not found.' }; }
       case 'write_file': { if (!validPath(a.path) || typeof a.content !== 'string' || a.content.length > 500000 || a.content.includes('\u0000')) return { error: 'Bad path or content (text only, max 500 KB).' }; await db('h_file_put', { bot_id: bot.id, path: a.path, content: a.content }); audit(req.user.id, bot.id, 'ai_write_file', a.path); return { ok: true }; }
       case 'delete_file': { if (!validPath(a.path)) return { error: 'Bad path.' }; await db('h_file_delete', { bot_id: bot.id, path: a.path }); audit(req.user.id, bot.id, 'ai_delete_file', a.path); return { ok: true }; }
-      case 'get_logs': { try { const r = await runner('GET', `/bots/${bot.id}/logs?after=0`, undefined, 6000); return { state: r.state, lines: r.lines.slice(-60).map((l) => l.m) }; } catch { return { error: 'Logs are not available right now.' }; } }
+      case 'get_logs': { try { const r = await nodes.callBot(bot, 'GET', `/bots/${bot.id}/logs?after=0`, undefined, 6000); return { state: r.state, lines: r.lines.slice(-60).map((l) => l.m) }; } catch { return { error: 'Logs are not available right now.' }; } }
       case 'get_status': { const b = await db('h_bot_get', { id: bot.id, owner: req.user.id }); return { status: b.status, desired: b.desired, restarts: b.restarts, last_exit: b.last_exit }; }
       case 'list_env_names': return (await db('h_env_get', { bot_id: bot.id })).map((e) => e.key);
       case 'restart_bot': { const b = await doPower(req.user, bot, 'restart'); return { status: b.status, note: 'Restart requested. It takes a few seconds; check get_logs.' }; }
@@ -589,6 +592,7 @@ app.post('/api/admin/ip-allow', requireUser, requireAdmin, limitWrite, wrap(asyn
   audit(req.user.id, null, 'admin_ip_allow', allow !== false ? 'allow' : 'remove');
   res.json({ ok: true });
 }));
+app.get('/api/admin/nodes', requireUser, requireAdmin, wrap(async (req, res) => { res.json(nodes.snapshot()); }));
 app.get('/api/admin/flags', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_mod_flags', {})); }));
 app.get('/api/admin/bots', requireUser, requireAdmin, wrap(async (req, res) => { res.json(await db('h_admin_list', {})); }));
 app.post('/api/admin/ban', requireUser, requireAdmin, limitWrite, wrap(async (req, res) => {
@@ -621,12 +625,21 @@ async function notifyWebhook(botId, status, reason) {
 
 // ---------- internal API for the runner (HMAC-signed, not usable from a browser) ----------
 const internal = express.Router();
-internal.use(verifySigned(RUNNER_SECRET));
-internal.get('/desired', wrap(async (req, res) => { res.json(await db('h_desired_list', {})); }));
+// every node signs with its own derived secret; the node id header only selects which secret to check against
+internal.use((req, res, next) => {
+  const id = String(req.headers['x-node'] || 'main');
+  if (!nodes.validId(id)) return res.status(401).json({ error: 'unauthorized' });
+  verifySigned(nodes.secretFor(id))(req, res, () => { req.nodeId = id; next(); });
+});
+internal.post('/node/hello', wrap(async (req, res) => {
+  if (req.nodeId === 'main' || !nodes.hello(req.nodeId, String((req.body || {}).url || ''))) return res.status(400).json({ error: 'bad_request' });
+  res.json({ ok: true });
+}));
+internal.get('/desired', wrap(async (req, res) => { res.json((await db('h_desired_list', {})).filter((b) => b.node === req.nodeId).map(({ status, node, ...rest }) => rest)); }));
 internal.get('/bundle/:id', wrap(async (req, res) => {
   if (!UUID.test(req.params.id)) return res.status(400).json({ error: 'bad_id' });
   const bot = await db('h_bot_get', { id: req.params.id });
-  if (!bot || bot.desired !== 'running') return res.status(404).json({ error: 'not_found' });
+  if (!bot || bot.desired !== 'running' || bot.node !== req.nodeId) return res.status(404).json({ error: 'not_found' });
   { const mr = modScan(await db('h_files_get', { bot_id: bot.id })); if (mr.blocks.length) { await audit(bot.owner_id, bot.id, 'mod_runner_block', modSummary(mr.blocks).slice(0, 280)); await db('h_bot_status', { id: bot.id, status: 'error', last_exit: ('Blocked by moderation: ' + modSummary(mr.blocks)).slice(0, 290), restarts: 0 }).catch(() => {}); return res.status(404).json({ error: 'not_found' }); } }
   const env = {};
   for (const e of await db('h_env_get', { bot_id: bot.id })) { try { env[e.key] = decrypt(e.value_enc); } catch {} }
@@ -640,6 +653,7 @@ internal.post('/lock', wrap(async (req, res) => {
 internal.post('/status', wrap(async (req, res) => {
   const b = req.body || {};
   if (!UUID.test(String(b.id)) || !['stopped', 'queued', 'installing', 'starting', 'running', 'crashed', 'error'].includes(b.status)) return res.status(400).json({ error: 'bad_request' });
+  { const cur = nodes.nodeOf({ id: b.id }); const known = nodes.assignCache.has(b.id); if (known && cur !== req.nodeId) return res.status(409).json({ error: 'not_your_bot' }); }
   await db('h_bot_status', { id: b.id, status: b.status, last_exit: b.last_exit ? String(b.last_exit).slice(0, 300) : null, restarts: Number.isInteger(b.restarts) ? b.restarts : null });
   if (b.status === 'crashed' || b.status === 'error') notifyWebhook(b.id, b.status, b.last_exit).catch(() => {});
   res.json({ ok: true });
@@ -757,7 +771,7 @@ app.use((err, req, res, next) => {
 });
 
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`[panel] listening on ${PORT}`));
+  app.listen(PORT, () => { console.log(`[panel] listening on ${PORT}`); if (RUNNER_URL) setTimeout(() => nodes.start(), 1000); });
   // Free hosting sleeps after ~15 min without inbound traffic; a light self-request through the public URL keeps the bots running.
   if (PUBLIC_URL && PROD) setInterval(() => { fetch(PUBLIC_URL + '/api/health', { signal: AbortSignal.timeout(15000) }).catch(() => {}); }, 8 * 60 * 1000);
 }
