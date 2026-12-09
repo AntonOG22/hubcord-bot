@@ -27,10 +27,10 @@
         var el = en.target; io.unobserve(el); el.classList.add('in');
         setTimeout(function () { el.classList.remove('rv', 'in'); el.style.removeProperty('--d'); }, 1200);
       });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    }, { threshold: 0, rootMargin: '0px 0px 700px 0px' });
     document.querySelectorAll('#landing .card, #landing .head, #landing .free > *, #landing details, #landing .final, #landing .lim div, #landing .demo').forEach(function (el) {
       var i = Array.prototype.indexOf.call(el.parentNode.children, el);
-      el.classList.add('rv'); el.style.setProperty('--d', (i % 6) * 70 + 'ms'); io.observe(el);
+      el.classList.add('rv'); el.style.setProperty('--d', Math.min(i, 3) * 40 + 'ms'); io.observe(el);
     });
   }
 
