@@ -2,17 +2,17 @@
 #landing-screen { --accent:#3ecf8e; --font-display:'Manrope',sans-serif; --bg:#060a08; --ac:#3ecf8e; --ac2:#7af0c0; --tx:#eef5f1; --dim:#93a39b; --card:rgba(16,23,20,.72); --bd:rgba(255,255,255,.09); }
 #landing-screen * { box-sizing: border-box; }
 #landing-screen { scroll-behavior: smooth; }
-#landing-screen { margin:0; background:var(--bg); color:var(--tx); font-family:'Inter',system-ui,sans-serif; overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+#landing-screen { margin:0; background:var(--bg); color:var(--tx); font-family:'Inter',system-ui,sans-serif; overflow-x:clip; -webkit-font-smoothing:antialiased; }
 #landing-screen h1, #landing-screen h2, #landing-screen h3, #landing-screen .x-brand, #landing-screen .x-btn { font-family:'Manrope',sans-serif; }
 #landing-screen a { color:inherit; text-decoration:none; }
 #landing-screen section, #landing-screen header, #landing-screen footer, #landing-screen nav, #landing-screen .x-marquee { position:relative; z-index:2; }
 
 /* aurora + cursor */
 #landing-screen .x-aurora { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
-#landing-screen .x-aurora i { position:absolute; width:60vmax; height:60vmax; border-radius:50%; filter:blur(90px); opacity:.35; animation:drift 22s ease-in-out infinite; }
-#landing-screen .x-aurora i:nth-child(1) { background:#12a86a; left:-18vmax; top:-22vmax; }
-#landing-screen .x-aurora i:nth-child(2) { background:#0b6b66; right:-22vmax; top:8vmax; animation-delay:-8s; opacity:.28; }
-#landing-screen .x-aurora i:nth-child(3) { background:#35e0a1; left:25vw; bottom:-38vmax; animation-delay:-14s; opacity:.18; }
+#landing-screen .x-aurora i { position:absolute; width:90vmax; height:90vmax; border-radius:50%; opacity:.5; }
+#landing-screen .x-aurora i:nth-child(1) { background:radial-gradient(circle closest-side,rgba(18,168,106,.55),transparent); left:-18vmax; top:-22vmax; }
+#landing-screen .x-aurora i:nth-child(2) { background:radial-gradient(circle closest-side,rgba(11,107,102,.6),transparent); right:-22vmax; top:8vmax; animation-delay:-8s; opacity:.28; }
+#landing-screen .x-aurora i:nth-child(3) { background:radial-gradient(circle closest-side,rgba(53,224,161,.35),transparent); left:25vw; bottom:-38vmax; animation-delay:-14s; opacity:.18; }
 @keyframes drift { 0%,100% { transform:translate(0,0) scale(1); } 50% { transform:translate(6vmax,4vmax) scale(1.12); } }
 #landing-screen .x-cursor { position:fixed; left:0; top:0; width:520px; height:520px; margin:-260px 0 0 -260px; border-radius:50%; z-index:1; pointer-events:none;
   background:radial-gradient(circle, rgba(62,207,142,.13), transparent 62%); transition:opacity .3s; opacity:0; }
@@ -43,14 +43,14 @@
 #landing-screen .x-pill i { width:7px; height:7px; border-radius:50%; background:var(--ac); box-shadow:0 0 0 0 var(--ac); animation:ping 2s infinite; }
 @keyframes ping { 70% { box-shadow:0 0 0 9px transparent; } 100% { box-shadow:0 0 0 0 transparent; } }
 #landing-screen .x-hero h1 { font-size:clamp(2.6rem, 7.4vw, 5.6rem); line-height:1.02; letter-spacing:-.045em; margin:22px 0 20px; font-weight:800; }
-#landing-screen .x-grad { background:linear-gradient(100deg,#7af0c0 0%,#3ecf8e 40%,#3be0d2 70%,#7af0c0 100%); background-size:220% auto; -webkit-background-clip:text; background-clip:text; color:transparent; animation:shine 6s linear infinite; }
+#landing-screen .x-grad { background:linear-gradient(100deg,#7af0c0 0%,#3ecf8e 40%,#3be0d2 70%,#7af0c0 100%); background-size:220% auto; -webkit-background-clip:text; background-clip:text; color:transparent;  }
 @keyframes shine { to { background-position:220% center; } }
 #landing-screen .x-lead { max-width:680px; margin:0 auto 32px; font-size:1.1rem; line-height:1.65; color:var(--dim); }
 #landing-screen .x-cta { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
 
 /* 3D stage */
 #landing-screen .x-stage { position:relative; margin:76px auto 0; max-width:1060px; perspective:1600px; }
-#landing-screen .x-frame { position:relative; border-radius:20px; overflow:hidden; background:#0b100e; border:1px solid rgba(255,255,255,.12);
+#landing-screen .x-frame { will-change:transform; position:relative; border-radius:20px; overflow:hidden; background:#0b100e; border:1px solid rgba(255,255,255,.12);
   transform:rotateX(var(--rx,16deg)) rotateY(var(--ry,0deg)) scale(var(--sc,.9)); transform-origin:50% 100%; transition:transform .12s ease-out;
   box-shadow:0 60px 120px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(62,207,142,.08), 0 0 140px -30px rgba(62,207,142,.45); }
 #landing-screen .x-frame img { display:block; width:100%; height:auto; }
@@ -122,7 +122,7 @@
 
 /* final */
 #landing-screen .x-final { position:relative; text-align:center; padding:160px 22px 130px; overflow-x:clip; }
-#landing-screen .x-final::before { content:""; position:absolute; left:50%; top:50%; width:1000px; height:1000px; margin:-500px 0 0 -500px; pointer-events:none; background:radial-gradient(circle closest-side, rgba(62,207,142,.24), rgba(62,207,142,.08) 55%, transparent 100%); animation:breathe 6s ease-in-out infinite; }
+#landing-screen .x-final::before { content:""; position:absolute; left:50%; top:50%; width:1000px; height:1000px; margin:-500px 0 0 -500px; pointer-events:none; background:radial-gradient(circle closest-side, rgba(62,207,142,.24), rgba(62,207,142,.08) 55%, transparent 100%);  }
 @keyframes breathe { 50% { transform:scale(1.15); opacity:.7; } }
 #landing-screen .x-final-gem { position:relative; width:120px; height:120px; margin-bottom:10px; filter:drop-shadow(0 20px 50px rgba(62,207,142,.6)); animation:floaty 6s ease-in-out infinite; }
 #landing-screen .x-final h2 { position:relative; font-size:clamp(2rem,5vw,3.6rem); letter-spacing:-.04em; margin:0 0 30px; }
@@ -153,3 +153,8 @@
 #landing-screen .x-banner { position:relative; z-index:3; max-width:720px; margin:96px auto -70px; padding:0 22px; }
 #landing-screen .x-footer { border-top:1px solid var(--bd); }
 #dot-bg { width:100%; height:100%; }
+
+#landing-screen .x-cursor { will-change:transform; }
+#landing-screen .x-gem, #landing-screen .x-final-gem { will-change:transform; filter:none; }
+#landing-screen .x-nav { -webkit-backdrop-filter:none; backdrop-filter:none; background:rgba(10,15,13,.92); }
+#landing-screen .x-track { will-change:transform; }
