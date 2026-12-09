@@ -162,3 +162,5 @@
 #landing-screen .x-btn:hover svg.dci { transform:none; }
 #landing-screen .x-host-card { max-width:720px; margin:0 auto; text-align:center; padding:34px 28px; border-radius:24px; background:rgba(255,255,255,.04); border:1px solid var(--bd); }
 #landing-screen .x-host-card p { color:var(--dim); font-size:1.05rem; line-height:1.6; margin:0 0 22px; }
+/* keep the banner margin inside the page; otherwise it pushes the body down and a bright strip shows above the nav */
+#landing-screen { display:flow-root; }
