@@ -31,6 +31,8 @@ const CPU_LIMIT = Number(process.env.BOT_CPU) || 0.8;   // average share of one 
 const UID_BASE = Number(process.env.UID_BASE) || 20000;
 const INSTALL_TIMEOUT_MS = 180000;
 const TICK = 5000;
+const GUARD_NODE = path.join(__dirname, 'lib', 'guard-node.js');
+const GUARD_PY = path.join(__dirname, 'lib', 'guard-py');
 
 const log = (...a) => console.log('[runner]', ...a);
 const WEB_PORT_BASE = Number(process.env.WEB_PORT_BASE) || 21000;
@@ -143,6 +145,7 @@ function baseEnv(b, install) {
   const env = { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: home, TMPDIR: path.join(b.slot.dir, 'tmp'), LANG: 'C.UTF-8', NODE_ENV: 'production', npm_config_cache: path.join(b.slot.dir, '.npm'), npm_config_update_notifier: 'false', npm_config_fund: 'false', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1', PYTHONPATH: path.join(b.slot.dir, 'app', '.libs') };
   if (b.runtime === 'node') env.NODE_OPTIONS = `--max-old-space-size=${Math.max(48, Math.floor((install ? INSTALL_MEM_MB : MEM_MB) * 0.7))} --max-semi-space-size=2`;
   for (const [k, v] of Object.entries(b.env || {})) if (validEnvKey(k) && typeof v === 'string') env[k] = v;
+  if (!install) { env.NODE_OPTIONS = (env.NODE_OPTIONS ? env.NODE_OPTIONS + ' ' : '') + `--require=${GUARD_NODE}`; env.PYTHONPATH = GUARD_PY + ':' + env.PYTHONPATH; }
   if (!install) for (const k of ['EMERALD_SECRET', 'EMERALD_BASE']) if (b.platform && typeof b.platform[k] === 'string') env[k] = b.platform[k];
   if (!install) env.PORT = String(WEB_PORT_BASE + slots.indexOf(b.slot));
   return env;
@@ -192,7 +195,7 @@ async function install(b) {
   const app = path.join(b.slot.dir, 'app');
   let job = null;
   if (b.runtime === 'node' && fs.existsSync(path.join(app, 'package.json'))) job = ['npm', ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-progress', '--loglevel=error']];
-  if (b.runtime === 'python' && fs.existsSync(path.join(app, 'requirements.txt'))) job = ['python3', ['-m', 'pip', 'install', '--no-cache-dir', '--disable-pip-version-check', '--break-system-packages', '--target', path.join(app, '.libs'), '-r', 'requirements.txt']];
+  if (b.runtime === 'python' && fs.existsSync(path.join(app, 'requirements.txt'))) job = ['python3', ['-m', 'pip', 'install', '--no-cache-dir', '--disable-pip-version-check', '--break-system-packages', '--only-binary=:all:', '--target', path.join(app, '.libs'), '-r', 'requirements.txt']];
   if (!job) return true;
   addLog(b, 'sys', 'Installing dependencies…');
   b.phase = 'install';
@@ -212,7 +215,7 @@ async function install(b) {
 function allocSlot() { return slots.find((s) => !s.id); }
 
 async function launch(b) {
-  b.stopping = false; b.killReason = null; b.cpuHigh = 0; b.overSince = 0; b.lockIt = false; b.launching = true;
+  b.stopping = false; b.killReason = null; b.cpuHigh = 0; b.overSince = 0; b.lockIt = false; b.strike = false; b.launching = true;
   await report(b, 'installing');
   if (b.stopping) return release(b);
   const bundle = await panel('GET', `/internal/bundle/${b.id}`).catch(() => null);
@@ -252,7 +255,7 @@ async function startProcess(b, startCmd) {
     if (b.killReason || b.crashes.length > 5 || b.autoRestart === false) {
       b.restarts = b.crashes.length;
       pushLog(b, 'sys', b.killReason ? `Stopped by the platform: ${b.killReason}.` : b.autoRestart === false ? 'Auto-restart is off, so the bot stays stopped. Press Start to run it again.' : 'Crashed too many times. Fix the problem and press Start.');
-      if (b.lockIt) { try { await panel('POST', '/internal/lock', { id: b.id }); } catch {} }
+      if (b.lockIt) { try { await panel('POST', '/internal/lock', { id: b.id, reason: String(b.killReason || '').slice(0, 200), strike: !!b.strike }); } catch {} }
       await report(b, 'crashed', b.killReason || `Crashed repeatedly (${why})`);
       return release(b);
     }
@@ -320,6 +323,43 @@ async function reconcile() {
 }
 function newBot(id, slot) { return { id, slot, state: 'starting', logs: [], seq: 0, rate: { t: 0, n: 0, dropped: 0 }, crashes: [], restarts: 0, startedAt: 0, stats: { rss: 0, cpu: 0 }, cpuHist: [], cpuHigh: 0, phase: 'idle' }; }
 
+// ---------- outside view of every bot's sockets (cannot be bypassed from inside the bot) ----------
+const NET_BAD_PORTS = new Set([22, 23, 25, 465, 587, 2525, 6666, 6667, 6697, 3333, 4444, 5555, 7777, 14433, 14444, 45700]);
+function hexIp(h) {
+  if (h.length === 8) { const b = Buffer.from(h, 'hex'); return [b[3], b[2], b[1], b[0]]; }
+  const w = []; for (let i = 0; i < 4; i++) { const b = Buffer.from(h.slice(i * 8, i * 8 + 8), 'hex'); w.push(b[3], b[2], b[1], b[0]); }
+  if (w.slice(0, 10).every((x) => x === 0) && w[10] === 255 && w[11] === 255) return w.slice(12); // ::ffff:a.b.c.d
+  return w; // 16 bytes
+}
+function netBlocked(a) {
+  if (a.length === 4) return a[0] === 0 || a[0] === 10 || a[0] === 127 || (a[0] === 100 && a[1] >= 64 && a[1] <= 127) || (a[0] === 169 && a[1] === 254) || (a[0] === 172 && a[1] >= 16 && a[1] <= 31) || (a[0] === 192 && a[1] === 168) || a[0] >= 224;
+  const loop = a.slice(0, 15).every((x) => x === 0) && (a[15] === 1 || a[15] === 0);
+  return loop || (a[0] & 0xfe) === 0xfc || (a[0] === 0xfe && (a[1] & 0xc0) === 0x80) || a[0] === 0xff;
+}
+const netIsLoop = (a) => (a.length === 4 && a[0] === 127) || (a.length === 16 && a.slice(0, 15).every((x) => x === 0) && a[15] === 1);
+function scanNet(lo, hi, ownPortOf) {
+  const out = new Map();
+  for (const f of ['/proc/net/tcp', '/proc/net/tcp6']) {
+    let t; try { t = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    const lines = t.split('\n'); lines.shift();
+    for (const ln of lines) {
+      const c = ln.trim().split(/\s+/); if (c.length < 8) continue;
+      const uid = Number(c[7]); if (!(uid >= lo && uid <= hi)) continue;
+      const st = c[3]; if (st === '0A' || st === '06') continue; // listening, time-wait
+      const [lip, lport] = c[1].split(':'), [rip, rport] = c[2].split(':');
+      const lp = parseInt(lport, 16), rp = parseInt(rport, 16), own = ownPortOf(uid);
+      let e = out.get(uid); if (!e) { e = { total: 0, syn: 0, bad: null }; out.set(uid, e); }
+      if (lp === own) continue; // a visitor connected to the bot's own web port
+      e.total++; if (st === '02') e.syn++;
+      const ra = hexIp(rip);
+      if (rp === 53) continue; // DNS over TCP to the platform resolver
+      if (NET_BAD_PORTS.has(rp)) e.bad = e.bad || `connection to port ${rp}`;
+      else if (netBlocked(ra) && !(rp === own && netIsLoop(ra))) e.bad = e.bad || 'connection to a private or internal address';
+    }
+  }
+  return out;
+}
+
 // ---------- watchdog: memory, CPU, disk ----------
 let lastSample = Date.now(), lastTicks = new Map(), diskTick = 0;
 function watchdog() {
@@ -349,6 +389,15 @@ function watchdog() {
     if (b.cpuHigh >= 24) { killBot(b, 'CPU limit exceeded for 2+ minutes'); continue; }
     if (diskTick % 6 === 0 && dirSizeMb(b.slot.dir) > DISK_MB) killBot(b, `Disk limit exceeded (${DISK_MB} MB)`);
   }
+  try {
+    const nets = scanNet(UID_BASE, UID_BASE + MAX_BOTS - 1, (uid) => WEB_PORT_BASE + (uid - UID_BASE));
+    for (const b of bots.values()) {
+      if (!b.slot || !b.slot.id || b.stopping || b.phase !== 'run') continue;
+      const e = nets.get(b.slot.uid); if (!e) continue;
+      if (e.bad) { b.lockIt = true; b.strike = true; killBot(b, `Network policy violated (${e.bad}). The bot is locked until you change its files`); }
+      else if (e.syn > 60 || e.total > 400) { b.lockIt = true; b.strike = true; killBot(b, `Too many connections at once (${e.total}, looks like scanning or flooding). The bot is locked until you change its files`); }
+    }
+  } catch {}
   for (const k of [...lastTicks.keys()]) if (!byUid.has(k)) lastTicks.delete(k);
   // whole-container guard: if memory gets critical, stop the biggest bot
   try {

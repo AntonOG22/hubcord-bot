@@ -647,7 +647,15 @@ internal.get('/bundle/:id', wrap(async (req, res) => {
 }));
 internal.post('/lock', wrap(async (req, res) => {
   if (!UUID.test(String((req.body || {}).id))) return res.status(400).json({ error: 'bad_request' });
-  await db('h_bot_lock', { id: req.body.id });
+  const bot = await db('h_bot_get', { id: req.body.id });
+  if (!bot || (nodes.assignCache.has(bot.id) && nodes.nodeOf(bot) !== req.nodeId)) return res.status(404).json({ error: 'not_found' });
+  await db('h_bot_lock', { id: bot.id });
+  const reason = String(req.body.reason || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200);
+  if (req.body.strike === true) {
+    await audit(bot.owner_id, bot.id, 'mod_block', ('Runtime: ' + reason).slice(0, 280));
+    let strikes = 0; try { strikes = (await db('h_mod_strikes', { actor: bot.owner_id })).n; } catch {}
+    if (strikes >= 3 && !ADMINS.has(String(bot.owner_id))) { await db('h_user_ban', { id: String(bot.owner_id), banned: true }).catch(() => {}); userCache.delete(String(bot.owner_id)); audit(bot.owner_id, null, 'mod_autoban', `${strikes} violations in 7 days`); nudge(); }
+  } else audit(bot.owner_id, bot.id, 'bot_locked', reason);
   res.json({ ok: true });
 }));
 internal.post('/status', wrap(async (req, res) => {

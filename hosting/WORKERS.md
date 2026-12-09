@@ -15,10 +15,18 @@ How it works
 
 Worker service (Docker, same repo and branch as the main service, free plan)
 - `ROLE=worker`
-- `NODE_ID=w1` (w1 ... w99)
+- `NODE_ID=w1` (w1 ... w5 are planned (up to w99 are accepted))
 - `RUNNER_SECRET=<derived secret for that id>`
 - `PANEL_URL=https://<main service url>`
 - `MAX_BOTS=8`, `RESERVE_MB=50`
 - health check path: `/health`
 
 Render sets `RENDER_EXTERNAL_URL` itself; the worker announces it. Only `https://*.onrender.com` is accepted.
+
+Security layers for bots (the Render free plan does not allow a firewall)
+- `lib/guard-node.js` and `lib/guard-py/sitecustomize.py` are preloaded into every bot process: no connections to
+  private/internal addresses (except the bot's own web port), no mail/SSH/IRC/mining ports, no unix sockets, rate limits,
+  no shells, only Node/Python may be started, and children inherit the guard.
+- The runner also reads `/proc/net/tcp*` from outside: a bot with a socket to a private address or a forbidden port, or with
+  far too many connections, is stopped at once and locked until its files change (counts as a strike).
+- `pip` installs wheels only (`--only-binary=:all:`), `npm` runs with `--ignore-scripts`.
