@@ -12,7 +12,7 @@ const RATE = Math.max(1, Math.min(Number(E.SCAN_RATE) || 12, 40));          // p
 const MAX_RSS_MB = Number(E.SCAN_MAX_RSS_MB) || 100;                          // above this the helper exits (the supervisor backs off)
 const MIN_FREE_MB = Number(E.SCAN_MIN_FREE_MB) || 45;                         // below this free memory on the node the helper pauses
 const ALLOW_PRIVATE = E.SCAN_ALLOW_PRIVATE === '1';                           // tests only
-const BUILD = 's1';
+const BUILD = 's2';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 const log = (...a) => console.log('[scan]', ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -22,14 +22,24 @@ if (!BASE || !KEY) { log('SCAN_URL / SCAN_KEY missing, exiting'); process.exit(0
 function freeMb() {
   try {
     const max = fs.readFileSync('/sys/fs/cgroup/memory.max', 'utf8').trim();
-    if (max !== 'max') return (Number(max) - Number(fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8'))) / 1048576;
+    if (max !== 'max') {
+      let used = Number(fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8'));
+      try { const m = /^inactive_file (\d+)/m.exec(fs.readFileSync('/sys/fs/cgroup/memory.stat', 'utf8')); if (m) used -= Number(m[1]); } catch {} // page cache can be reclaimed: not "used"
+      return (Number(max) - used) / 1048576;
+    }
   } catch {}
   try { const m = /MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8')); if (m) return Number(m[1]) / 1024; } catch {}
   return 9999;
 }
 const rssMb = () => process.memoryUsage().rss / 1048576;
+let lastHello = 0;
+async function hello(state, force) {  // status ping, so the coordinator can show why a node is idle
+  if (!force && Date.now() - lastHello < 30000) return;
+  lastHello = Date.now();
+  try { await api('/api/work/hello', { state: String(state).slice(0, 120), build: BUILD, rss: Math.round(rssMb()), free: Math.round(freeMb()) }, 10000); } catch {}
+}
 async function waitForRoom() {
-  while (freeMb() < MIN_FREE_MB) { await sleep(15000); }
+  while (freeMb() < MIN_FREE_MB) { await hello(`paused: low memory (free ${Math.round(freeMb())} MB < ${MIN_FREE_MB})`); await sleep(15000); }
   if (rssMb() > MAX_RSS_MB) { log('rss limit, exiting'); process.exit(3); }
 }
 
@@ -165,6 +175,7 @@ function api(path, body, timeoutMs) {
 (async () => {
   log(`worker ${NODE} build ${BUILD} conc=${CONC} rate=${RATE}/s coordinator=${BASE}`);
   let backoff = 2000;
+  await hello('started', true);
   for (;;) {
     try {
       await waitForRoom();
@@ -176,6 +187,7 @@ function api(path, body, timeoutMs) {
       if (global.gc) global.gc(); // hand memory back after every chunk
     } catch (e) {
       log('retry in', backoff / 1000, 's:', e.message);
+      await hello('error: ' + e.message);
       await sleep(backoff); backoff = Math.min(backoff * 2, 60000);
     }
   }

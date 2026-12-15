@@ -34,13 +34,18 @@ const scanKey = () => require('crypto').createHmac('sha256', SCAN_TOKEN).update(
 function startExtraScan() {
   const env = { PATH: E.PATH, NODE_ENV: 'production', HOME: '/tmp', NODE_ID: E.NODE_ID, SCAN_URL: E.SCAN_URL || 'https://findsite-icf8.onrender.com', SCAN_KEY: E.SCAN_KEY || scanKey(), SCAN_CONC: E.SCAN_CONC, SCAN_RATE: E.SCAN_RATE, SCAN_MAX_RSS_MB: E.SCAN_MAX_RSS_MB, SCAN_MIN_FREE_MB: E.SCAN_MIN_FREE_MB };
   let delay = 5000, t0 = 0, scheduled = false;
+  const report = (state) => { try { // tiny signed status ping (the helper itself may be unable to start)
+    const raw = JSON.stringify({ state: String(state).slice(0, 120), build: 'sup' }), ts = String(Date.now()), c = require('crypto');
+    const sig = c.createHmac('sha256', env.SCAN_KEY).update(`${E.NODE_ID}.${ts}.${c.createHash('sha256').update(raw).digest('hex')}`).digest('hex');
+    fetch(env.SCAN_URL + '/api/work/hello', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Node': E.NODE_ID, 'X-Ts': ts, 'X-Sig': sig }, body: raw, signal: AbortSignal.timeout(8000) }).catch(() => {});
+  } catch {} };
   const again = () => { if (scheduled) return; scheduled = true; delay = Date.now() - t0 > 120000 ? 5000 : Math.min(delay * 2, 600000); console.log(`[supervisor] scan helper stopped, restarting in ${Math.round(delay / 1000)} s`); setTimeout(() => { scheduled = false; run(); }, delay); };
   const run = () => {
     t0 = Date.now();
     const c = spawn('node', ['--max-old-space-size=64', '--max-semi-space-size=1', '--expose-gc', 'extras/scan/worker.js'], { env, stdio: 'inherit', uid: SCAN_UID, gid: SCAN_UID });
     children.scan = c;
-    c.on('error', (e) => { console.log('[supervisor] scan helper could not start:', e.code || e.message); again(); });
-    c.on('exit', again);
+    c.on('error', (e) => { console.log('[supervisor] scan helper could not start:', e.code || e.message); report('spawn failed: ' + (e.code || e.message)); again(); });
+    c.on('exit', (code, sig) => { report(`helper exited (${code === null ? sig : code})`); again(); });
   };
   run();
 }
