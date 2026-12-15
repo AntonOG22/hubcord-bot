@@ -22,12 +22,12 @@ function start(name, file, env, opts) {
   children[name] = c;
   c.on('exit', (code, sig) => { console.log(`[supervisor] ${name} exited (${code || sig}), restarting in 3 s`); setTimeout(() => start(name, file, env, opts), 3000); });
 }
-// Optional extra (off unless EXTRA_SCAN=1): domain-lookup helper for the findsite project, see extras/scan/worker.js.
+// Optional extra (off unless SCAN_KEY is set; EXTRA_SCAN=0 forces it off): domain-lookup helper for the findsite project, see extras/scan/worker.js.
 // Own unprivileged user (uid 5000: not root, not a bot uid >= 20000, not group 1000), only the env it needs (no RUNNER_SECRET),
 // small heap, backs off when it keeps failing. It opens no port; it only polls the coordinator over HTTPS.
 const SCAN_UID = 5000;
 function startExtraScan() {
-  const env = { PATH: E.PATH, NODE_ENV: 'production', HOME: '/tmp', NODE_ID: E.NODE_ID, SCAN_URL: E.SCAN_URL, SCAN_KEY: E.SCAN_KEY, SCAN_CONC: E.SCAN_CONC, SCAN_RATE: E.SCAN_RATE, SCAN_MAX_RSS_MB: E.SCAN_MAX_RSS_MB, SCAN_MIN_FREE_MB: E.SCAN_MIN_FREE_MB };
+  const env = { PATH: E.PATH, NODE_ENV: 'production', HOME: '/tmp', NODE_ID: E.NODE_ID, SCAN_URL: E.SCAN_URL || 'https://findsite-icf8.onrender.com', SCAN_KEY: E.SCAN_KEY, SCAN_CONC: E.SCAN_CONC, SCAN_RATE: E.SCAN_RATE, SCAN_MAX_RSS_MB: E.SCAN_MAX_RSS_MB, SCAN_MIN_FREE_MB: E.SCAN_MIN_FREE_MB };
   let delay = 5000, t0 = 0, scheduled = false;
   const again = () => { if (scheduled) return; scheduled = true; delay = Date.now() - t0 > 120000 ? 5000 : Math.min(delay * 2, 600000); console.log(`[supervisor] scan helper stopped, restarting in ${Math.round(delay / 1000)} s`); setTimeout(() => { scheduled = false; run(); }, delay); };
   const run = () => {
@@ -43,7 +43,7 @@ if (E.ROLE === 'worker') {
   // worker node: only the runner, reachable over HTTPS (every request is HMAC-signed); the panel lives on the main service
   Object.assign(runnerEnv, { RUNNER_PORT: PORT, RUNNER_HOST: '0.0.0.0', NODE_ID: E.NODE_ID, PANEL_URL: E.PANEL_URL, NODE_URL: E.RENDER_EXTERNAL_URL || E.NODE_URL });
   start('runner', 'runner.js', runnerEnv, {});
-  if (E.EXTRA_SCAN === '1' && E.SCAN_URL && E.SCAN_KEY) startExtraScan();
+  if (E.SCAN_KEY && E.EXTRA_SCAN !== '0') startExtraScan(); // switch: set SCAN_KEY (or EXTRA_SCAN=0 to force off)
 } else {
   start('panel', 'server.js', panelEnv, { uid: PANEL_UID, gid: PANEL_UID });
   start('runner', 'runner.js', runnerEnv, {});
